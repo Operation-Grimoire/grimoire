@@ -242,6 +242,9 @@ interface SyncTransaction : ExtensionOutbox {
         }
     }
 
+    /** Before freezing a request, hold unsafe edits. Return true to select again. */
+    suspend fun recheckChapters(entries: List<QueuedEdit>): Boolean = false
+
     /** Asks a mirror, see [SyncMirror.looksFirst]. */
     suspend fun looksFirst(edit: SyncEdit): Boolean = false
 
@@ -779,4 +782,31 @@ internal fun SyncEdit.notAfter(stamp: Hlc): SyncEdit = when {
     this is SyncEdit.PutChapterMarks && firstReadAt != null && firstReadAt > stamp.wallMillis ->
         copy(firstReadAt = stamp.wallMillis)
     else -> this
+}
+
+/** Save each blocked member independently. Surviving marks keep their order and request flags. */
+fun QueuedEdit.splitChapterMarks(
+    blocked: Set<Int>,
+    hold: (index: Int, member: QueuedEdit) -> Unit,
+): QueuedEdit? {
+    require(batch == null)
+    if (blocked.isEmpty()) return this
+    val list = edit as SyncEdit.PutChapterMarks
+    val requests = decodeUnchangedMask(unchangedIndices, list.chapters.size)
+    val survivors = ArrayList<ChapterMark>()
+    val flags = HashSet<Int>()
+    fun part(chapters: List<ChapterMark>, mask: String?) = copy(
+        edit = list.copy(chapters = chapters),
+        requestEpoch = requestEpoch.takeIf { mask != null },
+        unchangedIndices = mask,
+    )
+    for ((index, chapter) in list.chapters.withIndex()) {
+        if (index in blocked) {
+            hold(index, part(listOf(chapter), ALL_UNCHANGED_MASK.takeIf { index in requests }))
+        } else {
+            if (index in requests) flags.add(survivors.size)
+            survivors.add(chapter)
+        }
+    }
+    return if (survivors.isEmpty()) null else part(survivors, encodeUnchangedMask(flags, survivors.size))
 }

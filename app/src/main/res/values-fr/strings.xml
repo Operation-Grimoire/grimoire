@@ -693,6 +693,7 @@
     <string name="novel_edit_details">Modifier les détails</string>
     <string name="novel_download_delete_all_title">Supprimer tous les téléchargements ?</string>
     <string name="novel_download_delete_all_message">Vous pourrez retélécharger les chapitres tant que la source les propose.</string>
+    <string name="download_delete_permanent">Tu ne pourras plus télécharger %1$d de ces chapitres.</string>
     <string name="novel_source_missing_error">La source de ce roman n’est pas installée.</string>
     <string name="novel_migrate_failed_message">Rien n’a été modifié. Réessayez.</string>
     <string name="novel_read_progress">%1$d sur %2$d lus</string>

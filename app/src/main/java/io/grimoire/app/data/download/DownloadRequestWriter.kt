@@ -34,17 +34,16 @@ internal class DownloadRequestWriter(
             it.downloadStatus == ChapterDownloadStatus.DOWNLOADED.ordinal ||
                 it.downloadStatus == ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal
         }.map { it.id } else emptyList()
-        // Leave four bind slots for the shelf lock, status and the two previous states.
-        freshIds.chunked(995).forEach {
+        if (freshIds.isNotEmpty()) {
             chapterDao.queueRequestedDownloads(
-                it, ChapterDownloadStatus.QUEUED.ordinal,
+                freshIds, ChapterDownloadStatus.QUEUED.ordinal,
                 listOf(ChapterDownloadStatus.NONE.ordinal, ChapterDownloadStatus.ERROR.ordinal),
                 unlocked = !startService || unlocked(),
             )
         }
-        refreshIds.chunked(995).forEach {
+        if (refreshIds.isNotEmpty()) {
             chapterDao.queueRequestedDownloads(
-                it, ChapterDownloadStatus.REDOWNLOAD_QUEUED.ordinal,
+                refreshIds, ChapterDownloadStatus.REDOWNLOAD_QUEUED.ordinal,
                 listOf(ChapterDownloadStatus.DOWNLOADED.ordinal, ChapterDownloadStatus.REDOWNLOAD_ERROR.ordinal),
                 unlocked = !startService || unlocked(),
             )

@@ -54,7 +54,8 @@ data class TtsChapterContent(
 
 /** A relative address can be the same in several books, even with no source installed. */
 internal fun TtsNowPlaying.matches(pkg: String, chapter: ChapterEntity): Boolean =
-    this.pkg == pkg && novelId == chapter.novelId && chapterUrl == chapter.url
+    this.pkg == pkg && novelId == chapter.novelId && chapterUrl == chapter.url &&
+        (chapterId == null || chapterId == chapter.id)
 
 internal fun TtsNowPlaying?.activeFor(pkg: String, chapter: ChapterEntity?, state: TtsPlaybackState): Boolean =
     this != null && chapter != null && matches(pkg, chapter) &&

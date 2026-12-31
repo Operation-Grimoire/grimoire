@@ -693,6 +693,7 @@
     <string name="novel_edit_details">Editar detalles</string>
     <string name="novel_download_delete_all_title">¿Eliminar todas las descargas?</string>
     <string name="novel_download_delete_all_message">Puedes volver a descargar los capítulos mientras la fuente los tenga.</string>
+    <string name="download_delete_permanent">No podrás volver a descargar %1$d de estos capítulos.</string>
     <string name="novel_source_missing_error">La fuente de esta novela no está instalada.</string>
     <string name="novel_migrate_failed_message">No se cambió nada. Inténtalo de nuevo.</string>
     <string name="novel_read_progress">%1$d de %2$d leídos</string>

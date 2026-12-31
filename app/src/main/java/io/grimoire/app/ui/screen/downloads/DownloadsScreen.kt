@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.downloads
 
+import io.grimoire.app.ui.screen.browse.DeleteDownloadsDialog
+import io.grimoire.app.ui.screen.browse.DownloadDeletion
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
@@ -57,6 +59,7 @@ fun DownloadsScreen(
     onNavigateBack: () -> Unit,
     onOpenReader: (route: android.os.Bundle) -> Unit,
 ) {
+    val deletion = DeleteDownloadsDialog(viewModel.downloadManager)
     val downloads by viewModel.downloads.collectAsState()
     val storageFull by viewModel.storageFull.collectAsState()
     val isPaused by viewModel.isPaused.collectAsState()
@@ -169,7 +172,7 @@ fun DownloadsScreen(
                         enabled = actions.delete.isNotEmpty(),
                         destructive = true,
                         onClick = {
-                            actions.delete.forEach { viewModel.deleteDownload(it) }
+                            deletion.request(actions.delete)
                             selection.clear()
                         },
                     ),
@@ -225,8 +228,8 @@ fun DownloadsScreen(
                     onOpen = { row -> row.single?.let(openChapter) },
                     onOpenChapter = openChapter,
                     modifier = Modifier.padding(padding),
-                    trailing = { row -> if (!selection.active) DownloadIcon(row.lines, viewModel) },
-                    lineTrailing = { if (!selection.active) DownloadIcon(listOf(it), viewModel) },
+                    trailing = { row -> if (!selection.active) DownloadIcon(row.lines, viewModel, deletion) },
+                    lineTrailing = { if (!selection.active) DownloadIcon(listOf(it), viewModel, deletion) },
                     heading = { part ->
                         val title = stringResource(part.title)
                         when (part) {
@@ -260,7 +263,7 @@ private fun Centered(padding: PaddingValues, content: @Composable () -> Unit) {
 
 /** What can be done with [lines], which are one chapter, or all those of one row. */
 @Composable
-private fun DownloadIcon(lines: List<DownloadedChapter>, viewModel: DownloadsViewModel) {
+private fun DownloadIcon(lines: List<DownloadedChapter>, viewModel: DownloadsViewModel, deletion: DownloadDeletion) {
     val first = lines.first()
     if (!first.editable) return
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -281,7 +284,7 @@ private fun DownloadIcon(lines: List<DownloadedChapter>, viewModel: DownloadsVie
         DownloadPart.DOWNLOADED -> if (lines.size == 1) ActionsMenu(
             MenuAction(stringResource(R.string.downloads_redownload)) { viewModel.redownloadChapters(listOf(first.chapter)) }
                 .takeIf { first.chapter.canDownloadAgain },
-            MenuAction(stringResource(R.string.downloads_delete_download)) { viewModel.deleteDownload(first.chapter) },
+            MenuAction(stringResource(R.string.downloads_delete_download)) { deletion.request(listOf(first.chapter)) },
         )
     }
 }

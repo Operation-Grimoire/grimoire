@@ -14,6 +14,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.grimoire.app.data.download.DownloadManager
+import io.grimoire.app.data.download.DownloadRemoval
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,20 +83,52 @@ internal fun DownloadsSheet(
     }
 }
 
-/** Asks before [DownloadsSheet]'s "Delete all downloads" goes through. */
+internal class DownloadDeletion {
+    class Request(val chapters: List<ChapterEntity>, val all: Boolean)
+    var pending by mutableStateOf<Request?>(null)
+        private set
+
+    fun request(chapters: List<ChapterEntity>, all: Boolean = false) {
+        pending = Request(chapters, all)
+    }
+
+    fun dismiss() { pending = null }
+}
+
+/** Keep the prompt with the screen making the request, including when a hidden book locks. */
 @Composable
-internal fun DeleteDownloadsDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.novel_download_delete_all_title)) },
-        text = { Text(stringResource(R.string.novel_download_delete_all_message)) },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(); onDismiss() }) { Text(stringResource(R.string.action_delete)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
+internal fun DeleteDownloadsDialog(manager: DownloadManager): DownloadDeletion {
+    val deletion = remember(manager) { DownloadDeletion() }
+    val request = deletion.pending ?: return deletion
+    var prompt by remember(request) { mutableStateOf<DownloadRemoval?>(null) }
+    LaunchedEffect(request) {
+        val plan = manager.prepareDeletion(request.chapters)
+        if (plan.chapters.isEmpty()) deletion.dismiss()
+        else if (request.all || plan.restricted.isNotEmpty()) prompt = plan
+        else {
+            manager.deleteDownloads(plan)
+            deletion.dismiss()
+        }
+    }
+    prompt?.let { plan ->
+        AlertDialog(
+            onDismissRequest = deletion::dismiss,
+            title = { Text(stringResource(if (request.all) R.string.novel_download_delete_all_title else R.string.downloads_delete_download)) },
+            text = {
+                Text(if (plan.restricted.isEmpty()) stringResource(R.string.novel_download_delete_all_message)
+                    else stringResource(R.string.download_delete_permanent, plan.restricted.size))
+            },
+            confirmButton = {
+                TextButton(onClick = { manager.deleteDownloads(plan); deletion.dismiss() }) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = deletion::dismiss) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+    return deletion
 }
 
 @Composable

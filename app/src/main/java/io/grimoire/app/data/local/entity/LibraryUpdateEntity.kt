@@ -19,7 +19,7 @@ import androidx.room.PrimaryKey
         childColumns = ["novelId"],
         onDelete = ForeignKey.CASCADE,
     )],
-    indices = [Index("novelId")],
+    indices = [Index("novelId"), Index("chapterId")],
 )
 data class LibraryUpdateEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -36,4 +36,6 @@ data class LibraryUpdateEntity(
     val locked: Boolean = false,
     /** True when this entry came from a chapter flipping from locked to unlocked, not a brand-new URL. */
     val unlockedFromLocked: Boolean = false,
+    /** Null for an older event without a proven local chapter. */
+    val chapterId: Long? = null,
 )

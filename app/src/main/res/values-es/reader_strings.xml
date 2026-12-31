@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Automática</string>
     <string name="reader_orientation_landscape">Horizontal</string>
     <string name="reader_orientation_portrait">Vertical</string>
-    <string name="reader_place_not_saved">No se guarda tu posición de lectura en este capítulo.</string>
+    <string name="reader_place_on_device">Tu progreso en este capítulo se queda en este dispositivo.</string>
+    <string name="reader_no_saved_text">No hay texto guardado para este capítulo en este dispositivo.</string>
     <string name="reader_position_lost">No se encontró tu lugar en este capítulo</string>
     <string name="reader_reload_chapter">Volver a cargar el capítulo</string>
     <string name="reader_settings_animate_grimoire">Animar la palabra “grimoire”</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">Mostrar todos los idiomas</string>
     <string name="tts_usage_summary_reset">%1$,d de %2$,d caracteres usados, se restablece el %3$s</string>
     <string name="tts_voice_paid">Solo con plan de pago</string>
+    <string name="review_saved">Capítulos guardados para revisar (%1$d)</string>
+    <string name="review_delete_all">Eliminar todos</string>
+    <string name="review_delete_question">¿Eliminar todas las copias guardadas de este libro?</string>
+    <string name="review_delete_one">¿Eliminar la copia guardada de «%1$s»?</string>
+    <string name="review_text">Texto</string>
+    <string name="review_mark">Marca de lectura</string>
+    <string name="review_place">Posición</string>
+    <string name="review_shared">El sitio usó un enlace para varios capítulos.</string>
+    <string name="review_changed">El capítulo de este enlace cambió.</string>
+    <string name="review_missing">El capítulo ya no está en la lista.</string>
 </resources>

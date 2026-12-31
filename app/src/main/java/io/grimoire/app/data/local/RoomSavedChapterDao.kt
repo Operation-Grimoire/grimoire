@@ -13,13 +13,27 @@ import javax.inject.Singleton
 
 /** Resolves portable identities and reads the version/body chunks in one Room transaction. */
 @Singleton
-class RoomSavedChapterDao @Inject constructor(private val database: AppDatabase) : SavedChapterDao {
-    private val observationScope = UUID.randomUUID().toString()
+class RoomSavedChapterDao private constructor(
+    private val database: AppDatabase,
+    private val row: ((ChapterKey) -> Long?)?,
+    private val observationScope: String = UUID.randomUUID().toString(),
+) : SavedChapterDao {
+    @Inject constructor(database: AppDatabase) : this(database, null)
+
+    internal fun forRow(id: Long) = forReader { id }
+
+    internal fun forReader(owner: (ChapterKey) -> Long?) = RoomSavedChapterDao(database, owner, observationScope)
+
+    internal suspend fun resolve(key: ChapterKey) = with(database.chapterDao()) {
+        if (row == null) downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull()
+        else row.invoke(key)?.let { atRow(it, key.novel.sourceId, key.novel.url, key.url) }
+    }
+
     override suspend fun read(key: ChapterKey): StoredChapterContent? = readSnapshot(key)?.content
 
     override suspend fun readSnapshot(key: ChapterKey): SavedChapterSnapshot? = database.withTransaction {
         val dao = database.chapterDao()
-        val chapter = dao.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+        val chapter = resolve(key)
             ?: return@withTransaction null
         dao.getContent(chapter.id)?.let { content ->
             SavedChapterSnapshot(content, database.chapterDownloadStateDao().find(chapter.id)?.cacheRevision)
@@ -28,7 +42,7 @@ class RoomSavedChapterDao @Inject constructor(private val database: AppDatabase)
 
     override suspend fun readObserved(key: ChapterKey): ObservedSavedChapter = database.withTransaction {
         val chapters = database.chapterDao()
-        val chapter = chapters.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+        val chapter = resolve(key)
             ?: return@withTransaction ObservedSavedChapter(null, null)
         val states = database.chapterDownloadStateDao()
         val previous = states.find(chapter.id)
@@ -47,7 +61,7 @@ class RoomSavedChapterDao @Inject constructor(private val database: AppDatabase)
         return database.withTransaction {
             val chapters = database.chapterDao()
             val key = observation.key
-            val chapter = chapters.getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+            val chapter = resolve(key)
                 ?: return@withTransaction false
             if (chapter.locked) return@withTransaction false
             val state = database.chapterDownloadStateDao().find(chapter.id) ?: return@withTransaction false

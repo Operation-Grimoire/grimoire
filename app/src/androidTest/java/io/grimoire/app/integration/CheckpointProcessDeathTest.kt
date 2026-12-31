@@ -95,6 +95,7 @@ class CheckpointProcessDeathTest {
         db.chapterDao().insertAll(listOf(targetMetadata, neighborMetadata))
         for (id in listOf(1L, 2L)) db.chapterDao().upsertContent(ChapterContentEntity(id, content))
         db.readingHistoryDao().upsert(history)
+        assertHistory(db)
     }
 
     @Test fun interruptCheckpointSave() = runBlocking<Unit> {
@@ -265,7 +266,19 @@ class CheckpointProcessDeathTest {
         assertEquals(targetMetadata, db.chapterDao().getByUrl(1, target.url))
         assertEquals(neighborMetadata, db.chapterDao().getByUrl(1, neighbor.url))
         for (id in listOf(1L, 2L)) assertEquals(content, db.chapterDao().getContent(id))
-        assertEquals(listOf(history), db.readingHistoryDao().getAll(excludeHidden = false).first())
+        assertHistory(db)
+    }
+
+    private suspend fun assertHistory(db: AppDatabase) {
+        // An old event can open the sole current chapter without storing a new binding.
+        val shown = db.readingHistoryDao().getAll(excludeHidden = false).first()
+        assertEquals(listOf(history.copy(chapterId = targetMetadata.id)), shown)
+        db.openHelper.readableDatabase.query("SELECT id, chapterId FROM reading_history").use { rows ->
+            assertTrue(rows.moveToFirst())
+            assertEquals(history.id, rows.getLong(0))
+            assertTrue(rows.isNull(1))
+            assertFalse(rows.moveToNext())
+        }
     }
 
     private fun writeEvidence(stage: String, details: JSONObject) {

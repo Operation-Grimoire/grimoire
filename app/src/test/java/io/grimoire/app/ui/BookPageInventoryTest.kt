@@ -37,7 +37,7 @@ class BookPageInventoryTest {
                 "ShareNovelDialog",
             ),
             "ReaderScreen" to listOf("AlertDialog", "HiddenBookDialog", "ReaderExitDialog", "ReaderSettingsSheet"),
-            "NovelQuickViewSheet" to listOf("HiddenBookDialog", "ModalBottomSheet", "MoveToCategorySheet"),
+            "NovelQuickViewSheet" to listOf("DeleteDownloadsDialog", "HiddenBookDialog", "ModalBottomSheet", "MoveToCategorySheet"),
             "GlobalSearchScreen" to listOf("NovelQuickViewSheet"),
             "SourceBrowseScreen" to listOf("FilterSheet", "NovelQuickViewSheet"),
             "MigrateScreen" to emptyList(), "WebViewScreen" to emptyList(),

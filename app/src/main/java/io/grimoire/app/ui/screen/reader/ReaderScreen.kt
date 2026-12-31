@@ -172,7 +172,7 @@ fun ReaderScreen(
     }
     val readOnlyChapter by viewModel.readOnlyChapter.collectAsStateWithLifecycle()
     val activeChapter by viewModel.currentChapter.collectAsStateWithLifecycle()
-    val currentChapter = readOnlyChapter ?: activeChapter
+    val currentChapter = activeChapter ?: readOnlyChapter
     val chapterPercent by viewModel.chapterPercent.collectAsStateWithLifecycle()
     val hasPrev by viewModel.hasPrev.collectAsStateWithLifecycle()
     val hasNext by viewModel.hasNext.collectAsStateWithLifecycle()
@@ -547,7 +547,6 @@ fun ReaderScreen(
             chapterPercent = if (readOnlyChapter == null && showChapterProgressPercent) chapterPercent else null,
             novelPercent = if (readOnlyChapter == null && showNovelProgressPercent) (novelProgress * 100).toInt() else null,
         ) {
-            if (readOnlyChapter != null) return@ReaderTopBar
             val read = currentChapter?.read == true
             val markLabel = stringResource(if (read) R.string.reader_mark_unread else R.string.reader_mark_read)
             // Used in every chapter, so it is not in the menu.
@@ -558,6 +557,7 @@ fun ReaderScreen(
             ) {
                 Icon(if (read) AppIcons.CheckCircle else AppIcons.CheckCircleOutlined, contentDescription = markLabel)
             }
+            if (readOnlyChapter != null) return@ReaderTopBar
             val chapterImageUrls = visiblePages.mapNotNull { it.imageUrl }
             val imagesShown = chapterImageUrls.all { it in revealedImageUrls }
             ActionsMenu(
@@ -733,7 +733,7 @@ private fun ReaderNotices(
         readOnlyChapterId != null -> {
             var dismissed by remember(readOnlyChapterId) { mutableStateOf(false) }
             if (!dismissed && hasContent) ReaderNotice(
-                message = stringResource(R.string.reader_place_not_saved),
+                message = stringResource(R.string.reader_place_on_device),
                 colors = colors,
                 onDismiss = { dismissed = true },
                 modifier = modifier,

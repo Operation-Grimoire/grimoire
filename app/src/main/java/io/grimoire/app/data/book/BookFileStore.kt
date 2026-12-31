@@ -43,8 +43,14 @@ class StagedFile internal constructor(
  * it again all need the bytes that were imported, unchanged.
  */
 @Singleton
-class BookFileStore internal constructor(private val root: File) {
-    @Inject constructor(@ApplicationContext context: Context) : this(File(context.filesDir, "books"))
+class BookFileStore internal constructor(private val root: File, private val recoveryDirectory: File? = null) {
+    @Inject constructor(@ApplicationContext context: Context) : this(File(context.filesDir, "books"), context.noBackupFilesDir)
+
+    // The replacement database cannot tell which originals the damaged one owned.
+    internal fun retainingOriginals(): Boolean {
+        val directory = recoveryDirectory ?: return false
+        return directory.listFiles()?.any { it.isDirectory && it.name.startsWith("damaged-") } ?: true
+    }
 
     /** A file and its chapters change together, including while reimporting a removed book. */
     internal val changes = Mutex()
@@ -72,8 +78,11 @@ class BookFileStore internal constructor(private val root: File) {
         // Initializing staging also clears interrupted previews. An active preview
         // necessarily initialized it earlier and is never deleted here.
         staging
+        // Opening the database above can itself finish a reset. Check only afterwards.
+        val retain = retainingOriginals()
         synchronized(candidates) {
             for (candidate in candidates) {
+                if (retain && !candidate.name.endsWith(".part")) continue
                 if (candidate !in owned && (candidate.parentFile == File(root, "text") || candidate.name.endsWith(".part") ||
                         SOURCE_FILE.matches(candidate.name) || IMPORT_FILE.matches(candidate.name))) candidate.delete()
             }

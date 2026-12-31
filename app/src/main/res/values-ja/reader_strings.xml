@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">横向き</string>
     <string name="reader_orientation_portrait">縦向き</string>
-    <string name="reader_place_not_saved">この章の読書位置は保存されません。</string>
+    <string name="reader_place_on_device">この章の読書の進み具合はこの端末にのみ保存されます。</string>
+    <string name="reader_no_saved_text">この端末にはこの章の本文が保存されていません。</string>
     <string name="reader_position_lost">この章の読んでいた場所が見つかりませんでした</string>
     <string name="reader_reload_chapter">章を再読み込み</string>
     <string name="reader_settings_animate_grimoire">「grimoire」という単語をアニメーション表示</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">すべての言語を表示</string>
     <string name="tts_usage_summary_reset">%2$,d 文字中 %1$,d 文字を使用、%3$s にリセット</string>
     <string name="tts_voice_paid">有料プランのみ</string>
+    <string name="review_saved">確認が必要な保存済みの章（%1$d）</string>
+    <string name="review_delete_all">すべて削除</string>
+    <string name="review_delete_question">この本の保存済みコピーをすべて削除しますか？</string>
+    <string name="review_delete_one">「%1$s」の保存済みコピーを削除しますか？</string>
+    <string name="review_text">本文</string>
+    <string name="review_mark">既読情報</string>
+    <string name="review_place">読書位置</string>
+    <string name="review_shared">複数の章に同じリンクが使われていました。</string>
+    <string name="review_changed">リンク先の章が変わりました。</string>
+    <string name="review_missing">一覧から章がなくなりました。</string>
 </resources>

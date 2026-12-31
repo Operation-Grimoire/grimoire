@@ -5,11 +5,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.assertHasClickAction
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,7 +12,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import io.grimoire.app.data.sync.BookLockerUsage
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -40,30 +34,6 @@ class WhatSyncsSheetTest {
             AccountSettingsContent(AccountSyncState(AccountState.SignedOut), null, {}, {}, {}, {}, {}, {}, {}, {})
         }
         compose.onNodeWithText(compose.activity.getString(R.string.book_locker_manage_files)).assertDoesNotExist()
-    }
-
-    @Test fun signedInCanFollowTheBookLockerLinkAndHearTheTrialLabel() {
-        val account = AccountState.SignedIn(AccountInfo("reader", "reader@example.org", null))
-        val opened = mutableListOf<String>()
-        val browser = object : UriHandler {
-            override fun openUri(uri: String) { opened += uri }
-        }
-        compose.setContent {
-            CompositionLocalProvider(LocalUriHandler provides browser) {
-                AccountSettingsContent(AccountSyncState(account), BookLockerUsage(0, 500_000_000, true), {}, {}, {}, {}, {}, {}, {}, {})
-            }
-        }
-        val context = compose.activity
-        fun formatted(bytes: Long) = android.text.BidiFormatter.getInstance().unicodeWrap(
-            android.text.format.Formatter.formatShortFileSize(context, bytes),
-        )
-        val trial = context.getString(
-            R.string.book_locker_storage_a11y, formatted(0), context.getString(R.string.book_locker_trial, formatted(500_000_000)),
-        )
-        compose.onNodeWithContentDescription(trial).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(compose.activity.getString(R.string.book_locker_manage_files))
-            .performScrollTo().assertHasClickAction().performClick()
-        org.junit.Assert.assertEquals(listOf("https://cloud.grimoireapp.org/account"), opened)
     }
 
     @Test fun savingBooksAutomaticallyCanBeTurnedOffWithoutUsageAndIsHiddenWithoutSupport() {

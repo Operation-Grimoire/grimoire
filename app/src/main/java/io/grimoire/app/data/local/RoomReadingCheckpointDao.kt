@@ -20,7 +20,7 @@ class RoomReadingCheckpointDao @Inject constructor(
     override suspend fun register(observation: ChapterStorageObservation, document: CanonicalDocument): ReadingSession? = database.withTransaction {
         if (!canRegisterReadingSession(observation, document) || !saved.isObservationCurrent(observation)) return@withTransaction null
         val key = observation.key
-        val chapter = requireNotNull(database.chapterDao().getByNovelUrl(key.novel.sourceId, key.novel.url, key.url))
+        val chapter = requireNotNull(saved.resolve(key))
         val previous = state(chapter.id, key)
         val session = ReadingSession(UUID.randomUUID().toString(), observation, document, previous?.anchor)
         database.readingCheckpointStateDao().put(ReadingCheckpointEntity(chapter.id,
@@ -31,7 +31,7 @@ class RoomReadingCheckpointDao @Inject constructor(
 
     override suspend fun commit(command: CheckpointCommand): CheckpointCommit = database.withTransaction {
         val key = command.session.observation.key
-        val chapter = database.chapterDao().getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+        val chapter = saved.resolve(key)
         val previous = chapter?.let { state(it.id, key) }
         val result = decideCheckpoint(command, previous, saved.isObservationCurrent(command.session.observation))
         if (result is CheckpointCommit.Committed && !result.replayed) {
@@ -43,7 +43,7 @@ class RoomReadingCheckpointDao @Inject constructor(
     }
 
     override suspend fun read(key: ChapterKey): ReadingAnchor? = database.withTransaction {
-        val chapter = database.chapterDao().getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+        val chapter = saved.resolve(key)
             ?: return@withTransaction null
         if (chapter.locked) return@withTransaction null
         state(chapter.id, key)?.anchor

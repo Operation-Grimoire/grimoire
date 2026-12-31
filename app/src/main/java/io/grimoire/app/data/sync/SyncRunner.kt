@@ -925,7 +925,7 @@ class SyncRunner(
             ) {
                 return@transaction null
             }
-            val adopted = if (LibraryMirror.MIRRORED_RESUMES in tables) {
+            val marker = if (LibraryMirror.MIRRORED_RESUMES in tables) {
                 sql.query(
                     "SELECT m.chapterUrl, m.openedAt FROM ${LibraryMirror.MIRRORED_RESUMES} m " +
                         "JOIN novels n ON n.id = m.novelId WHERE n.sourceId = ? AND n.url = ? " +
@@ -933,7 +933,13 @@ class SyncRunner(
                     listOf(sourceId, novelUrl),
                 ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
             } else null
-            val stored = SyncRecords(sql).resume(novelId)?.let { forContinue(sql, novelRow(sql, sourceId, novelUrl), it) }
+            val local = novelRow(sql, sourceId, novelUrl)
+            val guard = if (sql.hasChapterProtection()) {
+                ExchangeBook.read(sql, local ?: return@transaction null) ?: return@transaction null
+            } else null
+            val stored = SyncRecords(sql).resume(novelId)?.takeUnless { guard?.accepts(it) == false }
+                ?.let { forContinue(sql, local, it) }
+            val adopted = marker?.takeIf { guard?.blocked(it.first) == null }
             val adoptedChapterId = adopted?.first?.let(::syncedChapterUrl)?.let { SyncIds.chapterId(novelId, it) }
             when {
                 // Prefer a remote stored resume over newer local history when it matches the
@@ -979,8 +985,10 @@ class SyncRunner(
         if (SyncLimits.url(novelUrl) == null) return null
         return database.transaction { sql ->
             val here = sql.query("SELECT deviceId FROM sync_state") { it.text(0) }.firstOrNull()
+            val local = novelRow(sql, sourceId, novelUrl) ?: return@transaction null
+            val guard = if (sql.hasChapterProtection()) ExchangeBook.read(sql, local) else null
             SyncRecords(sql).resume(SyncIds.novelId(wireSource, novelUrl))
-                ?.takeIf { it.hlc.deviceId != here && !isOfAnother(sql, novelRow(sql, sourceId, novelUrl), it) }
+                ?.takeIf { it.hlc.deviceId != here && guard?.accepts(it) != false && !isOfAnother(sql, local, it) }
         }
     }
 

@@ -146,11 +146,17 @@ internal fun MainActivity.RestoreRecentsPicture(pictures: RecentsPictures<Activi
         // Let resumed screen collectors recompose, then require an actual submitted frame.
         // A pre-draw alone may be cancelled or still leave the old surface in Recents.
         withFrameNanos { }
-        view.viewTreeObserver.registerFrameCommitCallback {
-            if (view.isAttachedToWindow && view.hasWindowFocus() && lifecycle.currentState == Lifecycle.State.RESUMED) {
-                pictures.drawn(this@RestoreRecentsPicture, request)
+        if (!view.isHardwareAccelerated) return@LaunchedEffect
+        pictures.restore(this@RestoreRecentsPicture, request) { committed ->
+            val observer = view.viewTreeObserver
+            val callback = Runnable {
+                if (view.isAttachedToWindow && view.hasWindowFocus() && lifecycle.currentState == Lifecycle.State.RESUMED) {
+                    committed()
+                }
             }
+            observer.registerFrameCommitCallback(callback)
+            view.invalidate()
+            return@restore { if (observer.isAlive) observer.unregisterFrameCommitCallback(callback) }
         }
-        view.invalidate()
     }
 }

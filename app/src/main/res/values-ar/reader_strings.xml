@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">تلقائي</string>
     <string name="reader_orientation_landscape">أفقي</string>
     <string name="reader_orientation_portrait">عمودي</string>
-    <string name="reader_place_not_saved">لا يُحفظ موضع القراءة في هذا الفصل.</string>
+    <string name="reader_place_on_device">يبقى تقدمك في هذا الفصل على هذا الجهاز.</string>
+    <string name="reader_no_saved_text">لا يوجد نص محفوظ لهذا الفصل على هذا الجهاز.</string>
     <string name="reader_position_lost">تعذّر العثور على موضعك في هذا الفصل</string>
     <string name="reader_reload_chapter">إعادة تحميل الفصل</string>
     <string name="reader_settings_animate_grimoire">تحريك كلمة «grimoire»</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">إظهار كل اللغات</string>
     <string name="tts_usage_summary_reset">تم استخدام %1$,d من %2$,d حرف، ويتجدد في %3$s</string>
     <string name="tts_voice_paid">للخطط المدفوعة فقط</string>
+    <string name="review_saved">فصول محفوظة للمراجعة (%1$d)</string>
+    <string name="review_delete_all">حذف الكل</string>
+    <string name="review_delete_question">هل تريد حذف كل النسخ المحفوظة لهذا الكتاب؟</string>
+    <string name="review_delete_one">هل تريد حذف النسخة المحفوظة من «%1$s»؟</string>
+    <string name="review_text">نص</string>
+    <string name="review_mark">علامة قراءة</string>
+    <string name="review_place">موضع</string>
+    <string name="review_shared">استخدم الموقع رابطًا واحدًا لعدة فصول.</string>
+    <string name="review_changed">تغيّر الفصل الموجود على هذا الرابط.</string>
+    <string name="review_missing">لم يعد الفصل في القائمة.</string>
 </resources>

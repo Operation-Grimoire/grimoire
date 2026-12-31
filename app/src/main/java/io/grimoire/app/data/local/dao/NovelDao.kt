@@ -68,6 +68,7 @@ interface NovelDao {
     @Query("""
         DELETE FROM novels
         WHERE favorite = 0 AND sourceId != 0
+          AND id NOT IN (SELECT novelId FROM chapter_holds WHERE account IS NULL AND novelId IS NOT NULL)
           AND id NOT IN (SELECT novelId FROM novel_files)
           AND lastAccessedAt < :cutoff
           AND id NOT IN (
@@ -116,6 +117,7 @@ interface NovelDao {
     @Query("""
         SELECT COUNT(*) FROM novels
         WHERE favorite = 0 AND sourceId != 0
+          AND id NOT IN (SELECT novelId FROM chapter_holds WHERE account IS NULL AND novelId IS NOT NULL)
           AND id NOT IN (SELECT novelId FROM novel_files)
           AND id NOT IN (
               SELECT DISTINCT novelId FROM chapters

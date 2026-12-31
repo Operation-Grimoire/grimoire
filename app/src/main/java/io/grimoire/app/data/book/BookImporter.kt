@@ -206,15 +206,44 @@ class BookImporter @Inject constructor(
         files.changes.withLock { importOriginal(novelUrl, originalName) }
     }
 
+    /** Rebuild missing local rows from matching originals before merging the saved marks.
+     * Keep the file lock outside Room and publish the book only with its restored category. */
+    internal suspend fun <T> restoreWithOriginals(urls: List<String>, restore: suspend () -> T): T {
+        if (urls.isEmpty() || !files.retainingOriginals()) return database.withTransaction { restore() }
+        return files.changes.withLock {
+            database.withTransaction {
+                for (url in urls.distinct()) {
+                    val key = LocalBooks.parse(url) ?: continue
+                    if (novelDao.getBySourceUrl(LOCAL_SOURCE_ID, url) != null) continue
+                    val file = files.original(url) ?: continue
+                    val parsed = try {
+                        if (LocalBooks.sha256(file) != key.sha256) continue
+                        parseOriginal(file, key.format, null)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        Log.w("BookImporter", "Skipping unreadable original: " + failure.javaClass.simpleName)
+                        continue
+                    }
+                    // A failed write rolls back the entire restore, unlike a single bad input file.
+                    persist(parsed, LOCAL_SOURCE_ID, url, favorite = false, markRead = false, keyed = key.format)
+                }
+                restore()
+            }
+        }
+    }
+
+    private fun parseOriginal(file: File, format: LocalBookFormat, name: String?): ParsedBook = when (format) {
+        LocalBookFormat.EPUB -> EpubParser.parse(file, name).withEachPlaceOnce()
+        LocalBookFormat.TXT -> TxtParser.parse(file, name)
+    }
+
     /** Caller owns [BookFileStore.changes] through publication and rollback. */
     internal suspend fun importOriginal(novelUrl: String, originalName: String?): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {
             val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
             val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
-            val parsed = when (key.format) {
-                LocalBookFormat.EPUB -> EpubParser.parse(original, originalName).withEachPlaceOnce()
-                LocalBookFormat.TXT -> TxtParser.parse(original, originalName)
-            }
+            val parsed = parseOriginal(original, key.format, originalName)
             val existing = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, novelUrl)
             persist(
                 // A title the user or another device gave stays.
@@ -482,7 +511,9 @@ class BookImporter @Inject constructor(
                     database.browsingHistoryDao().deleteByNovel(LOCAL_PKG, existing.url)
                     before.forEachIndexed { index, same ->
                         // Of two entries for one chapter the last one stays: that of the row it takes its state from.
-                        same.asReversed().forEach { database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, it.url, url, urls[index]) }
+                        same.asReversed().forEach {
+                            database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, it.url, url, urls[index], novel.id, same.first().id)
+                        }
                     }
                     left = rows.map { it.url }
                     rows.map { it.id }.filter { it !in kept }.chunked(999).forEach { chapterDao.deleteByIds(it) }

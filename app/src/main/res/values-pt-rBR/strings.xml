@@ -693,6 +693,7 @@
     <string name="novel_edit_details">Editar detalhes</string>
     <string name="novel_download_delete_all_title">Excluir todos os downloads?</string>
     <string name="novel_download_delete_all_message">Você pode baixar os capítulos de novo enquanto a fonte os tiver.</string>
+    <string name="download_delete_permanent">Você não poderá baixar %1$d desses capítulos novamente.</string>
     <string name="novel_source_missing_error">A fonte deste romance não está instalada.</string>
     <string name="novel_migrate_failed_message">Nada foi alterado. Tente de novo.</string>
     <string name="novel_read_progress">%1$d de %2$d lidos</string>

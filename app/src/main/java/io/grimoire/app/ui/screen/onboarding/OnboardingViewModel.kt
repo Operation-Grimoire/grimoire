@@ -50,6 +50,7 @@ sealed interface OnboardingRestoreState {
         val novelCount: Int,
         val chapterCount: Int,
         val pendingSettings: PendingBackupSettings? = null,
+        val reviewed: Int = 0,
     ) : OnboardingRestoreState
     data class Error(val error: BackupError) : OnboardingRestoreState
 }
@@ -218,6 +219,7 @@ class OnboardingViewModel @Inject constructor(
                     pendingSettings = result.pendingSettings,
                     novelCount = result.novelCount,
                     chapterCount = result.chapterCount,
+                    reviewed = result.reviewed,
                 )
             }
             is RestoreResult.Failure -> {

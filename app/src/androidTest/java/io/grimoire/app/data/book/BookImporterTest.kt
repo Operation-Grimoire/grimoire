@@ -340,13 +340,19 @@ class BookImporterTest {
         // The second row of the repeated document is the one that was read.
         val before = old(read = 2)
         database.readingHistoryDao().upsert(
+            ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = before.id, novelUrl = before.url, novelTitle = "A book",
+                chapterUrl = "${before.url}/0", chapterName = "One", openedAt = 0),
+        )
+        database.readingHistoryDao().upsert(
             ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = before.id, novelUrl = before.url, novelTitle = "A book", chapterUrl = "${before.url}/2", chapterName = "One", openedAt = 1),
         )
         val keyed = import(epub())
         assertEquals(before.id, keyed.id)
         val chapters = database.chapterDao().getChaptersOnce(keyed.id)
         assertEquals(listOf("One" to true, "Two" to false), chapters.map { it.name to it.read })
-        assertEquals(chapters[0].url, database.readingHistoryDao().getAll(excludeHidden = false).first().single().chapterUrl)
+        val only = database.readingHistoryDao().getAll(excludeHidden = false).first().single()
+        assertEquals(chapters[0].url, only.chapterUrl)
+        assertEquals(chapters[0].id, only.chapterId)
     }
 
     @Test fun anOldBookThatTakesItsKeyLeavesItsBrowsingEntryAndNoOther() = runBlocking {

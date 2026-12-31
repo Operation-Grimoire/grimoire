@@ -712,6 +712,7 @@
     <string name="novel_edit_details">Редагувати відомості</string>
     <string name="novel_download_delete_all_title">Видалити всі завантаження?</string>
     <string name="novel_download_delete_all_message">Розділи можна завантажити знову, доки вони є в джерелі.</string>
+    <string name="download_delete_permanent">Кількість розділів, які не можна буде завантажити знову, — %1$d.</string>
     <string name="novel_source_missing_error">Джерело цього роману не встановлено.</string>
     <string name="novel_migrate_failed_message">Нічого не змінено. Спробуйте ще раз.</string>
     <string name="novel_read_progress">Прочитано %1$d з %2$d</string>

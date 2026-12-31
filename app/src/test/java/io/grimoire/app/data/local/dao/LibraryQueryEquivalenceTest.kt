@@ -44,6 +44,9 @@ class LibraryQueryEquivalenceTest {
                     novel, "/$book", address(), random.nextInt(5).toLong(),
                 )
             }
+            app.exec("""UPDATE library_updates SET chapterId=(
+                SELECT MIN(id) FROM chapters WHERE novelId=library_updates.novelId AND url=chapterUrl)
+                WHERE novelId=? AND id%4!=0""", novel)
             if (book % 4 == 3) checkQueries()
         }
     }
@@ -55,8 +58,10 @@ class LibraryQueryEquivalenceTest {
         fun rows(query: String, columns: Int) = app.database.sql.query(query) { row ->
             List(columns) { row.long(it) }
         }
+        val matches = """(ch.id=u.chapterId OR (u.chapterId IS NULL AND ch.url NOT IN ('','#')
+            AND (SELECT COUNT(*) FROM chapters q WHERE q.novelId=ch.novelId AND q.url=ch.url)=1))"""
         assertEquals(
-            rows("SELECT DISTINCT ch.id FROM chapters ch JOIN library_updates u ON u.novelId = ch.novelId AND u.chapterUrl = ch.url ORDER BY ch.id", 1),
+            rows("SELECT DISTINCT ch.id FROM chapters ch JOIN library_updates u ON u.novelId = ch.novelId AND u.chapterUrl = ch.url AND $matches WHERE ch.id NOT IN ($UNLISTED_CHAPTERS) ORDER BY ch.id", 1),
             rows("$LOGGED_CHAPTERS_QUERY ORDER BY ch.id", 1),
         )
         assertEquals(
@@ -72,11 +77,11 @@ class LibraryQueryEquivalenceTest {
                 val original = """$shown SELECT COUNT(DISTINCT ch.id) FROM library_updates u
                     JOIN shown n ON n.id = u.novelId
                     JOIN chapters ch ON ch.novelId = u.novelId AND ch.url = u.chapterUrl
-                    WHERE ch.read = 0 AND u.foundAt > $cutoff"""
+                    WHERE $matches AND ch.id NOT IN ($UNLISTED_CHAPTERS) AND ch.read = 0 AND u.foundAt > $cutoff"""
                 fun count(query: String) = app.long(query.replace(":excludeHidden", "$hidden").replace(":foundAfter", "$cutoff"))
-                assertEquals(app.long(original), count(NEW_CHAPTER_COUNT_QUERY))
+                assertEquals(app.long(original), count(BOUND_COUNT.replace(":subscribed", "0")))
                 val subscribed = "$original AND (n.notifyOnNewChapters = 1 OR n.notifyOnNewLockedChapters = 1)"
-                assertEquals(app.long(subscribed), count(SUBSCRIBED_NEW_CHAPTER_COUNT_QUERY))
+                assertEquals(app.long(subscribed), count(BOUND_COUNT.replace(":subscribed", "1")))
             }
 
             val visible = "FROM chapters c JOIN shown n ON n.id = c.novelId"

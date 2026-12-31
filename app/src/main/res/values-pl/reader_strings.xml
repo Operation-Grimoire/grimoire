@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Poziomo</string>
     <string name="reader_orientation_portrait">Pionowo</string>
-    <string name="reader_place_not_saved">Twoja pozycja w tym rozdziale nie jest zapisywana.</string>
+    <string name="reader_place_on_device">Postęp w tym rozdziale pozostaje na tym urządzeniu.</string>
+    <string name="reader_no_saved_text">Na tym urządzeniu nie ma zapisanego tekstu tego rozdziału.</string>
     <string name="reader_position_lost">Nie znaleziono Twojego miejsca w tym rozdziale</string>
     <string name="reader_reload_chapter">Wczytaj rozdział ponownie</string>
     <string name="reader_settings_animate_grimoire">Animuj słowo „grimoire”</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">Pokaż wszystkie języki</string>
     <string name="tts_usage_summary_reset">Wykorzystano %1$,d z %2$,d znaków, odnowienie %3$s</string>
     <string name="tts_voice_paid">Tylko w płatnym planie</string>
+    <string name="review_saved">Zapisane rozdziały do sprawdzenia (%1$d)</string>
+    <string name="review_delete_all">Usuń wszystkie</string>
+    <string name="review_delete_question">Usunąć wszystkie zapisane kopie tej książki?</string>
+    <string name="review_delete_one">Usunąć zapisaną kopię „%1$s”?</string>
+    <string name="review_text">Tekst</string>
+    <string name="review_mark">Stan przeczytania</string>
+    <string name="review_place">Miejsce</string>
+    <string name="review_shared">Strona użyła jednego linku dla kilku rozdziałów.</string>
+    <string name="review_changed">Rozdział pod tym linkiem się zmienił.</string>
+    <string name="review_missing">Rozdział zniknął z listy.</string>
 </resources>

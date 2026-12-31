@@ -194,8 +194,12 @@ class TtsPlaybackManager @Inject constructor(
             if (chapters.isEmpty()) chapters = chapterLoader.loadChapterList(novelId)
             if (chapters.isEmpty()) return@launch fail(TtsFailure.NO_TEXT)
             pendingChapterUrl?.let { url ->
-                val match = chapters.indexOfFirst { it.url == url }
-                if (match >= 0) chapterIndex = match
+                val selected = chapters.getOrNull(chapterIndex)
+                if (selected?.url != url) {
+                    val match = chapters.indices.singleOrNull { chapters[it].url == url }
+                        ?: return@launch fail(TtsFailure.NOT_AVAILABLE)
+                    chapterIndex = match
+                }
             }
 
             novelDao.getById(novelId)?.let {
@@ -364,7 +368,7 @@ class TtsPlaybackManager @Inject constructor(
         chapterIndex = index
         val chapter = chapters.getOrNull(index) ?: return fail(TtsFailure.FAILED)
         // Skip and auto-advance must stop before the URL-based loader or writer sees this address.
-        if (chapter.sharesAddressIn(chapters)) {
+        if (chapter.sharesAddressIn(chapters) || !chapterDao.hasOwnLink(chapter)) {
             stop()
             Toast.makeText(context, R.string.chapter_link_shared, Toast.LENGTH_SHORT).show()
             return
@@ -515,7 +519,7 @@ class TtsPlaybackManager @Inject constructor(
         val place = places?.takeIf { utterances.isNotEmpty() }?.after(utteranceIndex) ?: return
         try {
             val markedRead = if (atChapterEnd) {
-                chapterDao.getByUrl(chapter.novelId, chapter.url)?.read == true
+                chapterDao.getByUrl(chapter.novelId, chapter.url)?.takeIf { it.id == chapter.id }?.read ?: return
             } else {
                 chapter.read
             }
@@ -590,7 +594,7 @@ class TtsPlaybackManager @Inject constructor(
     private fun updateNowPlaying() {
         val chapter = chapters.getOrNull(chapterIndex)
         _nowPlaying.value = chapter?.let {
-            TtsNowPlaying(pkg, novelId, novelTitle, it.url, it.name)
+            TtsNowPlaying(pkg, novelId, novelTitle, it.url, it.name, it.id)
         }
     }
 

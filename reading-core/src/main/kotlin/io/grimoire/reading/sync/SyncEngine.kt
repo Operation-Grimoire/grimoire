@@ -487,6 +487,14 @@ class SyncEngine(
         }
         scan { entry ->
             if (entry.rejection != null) {
+                if (entry.batch == null && recheckChapters(listOf(entry))) {
+                    // A split may have left a safe part in the queue.
+                    val rest = queued(entry.position - 1, 1).firstOrNull() ?: return@scan
+                    if (rest.position != entry.position) return@scan
+                    replace(rest.copy(rejection = null, rejectionDetail = null, rejectionQuotaCode = null))
+                    count++
+                    return@scan
+                }
                 replace(entry.copy(rejection = null, rejectionDetail = null, rejectionQuotaCode = null))
                 count++
             }
@@ -1259,61 +1267,69 @@ class SyncEngine(
         searching: Boolean,
         pushCeiling: Long = Long.MAX_VALUE,
     ): NextSend? {
-        val head = sendable(MAX_BATCH + skip.size).filter { it.position !in skip }
-        // A store may keep its queue back, whatever else it shows of it.
-        if (head.isEmpty()) return null
-        val waiting = unanswered().let { all -> if (all.isEmpty()) emptyList() else all.filter { it.batch == all.first().batch } }
-        if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null || waiting.any { it.edit.placeOf() != null })) {
-            return nextSendFromWaiting(waiting)
-        }
-        // Only send fresh edits present at the start of this round's look() so newly queued places
-        // or resumes wait for the next round's pre-pull before pushing.
-        val cappedHead = head.filter { it.position <= pushCeiling }
-        if (cappedHead.isEmpty()) return null
-        val order = if (room < MAX_BATCH && !searching) {
-            (newestPlaces(limit, pushCeiling).filter { it.position !in skip } + cappedHead).distinctBy { it.position }
-        } else cappedHead
-        val first = order.firstOrNull { entry ->
-            if (entry.batch != null) return@firstOrNull false
-            val marks = entry.edit as? SyncEdit.PutChapterMarks ?: return@firstOrNull true
-            val skipped = skipChapters[entry.position].orEmpty()
-            marks.chapters.any { it.chapterUrl !in skipped }
-        } ?: return null
-
-        val token = SyncIds.random(random)
-        if (first.edit is SyncEdit.PutChapterMarks) {
-            val marks = first.edit
-            if (!first.fallback && chapterMarksSupported && skipChapters.isEmpty()) {
-                val updated = first.copy(batch = token, batchStart = 0, batchSize = 0)
-                replace(updated)
-                return NextSend.WholeList(updated, repeated = false)
+        while (true) {
+            val head = sendable(MAX_BATCH + skip.size).filter { it.position !in skip }
+            // A store may keep its queue back, whatever else it shows of it.
+            if (head.isEmpty()) return null
+            val waiting = unanswered().let { all -> if (all.isEmpty()) emptyList() else all.filter { it.batch == all.first().batch } }
+            if (waiting.isNotEmpty() && (room < MAX_BATCH || head.first().batch != null || waiting.any { it.edit.placeOf() != null })) {
+                return nextSendFromWaiting(waiting)
             }
-            val skipped = skipChapters[first.position].orEmpty()
-            val start = marks.chapters.indexOfFirst { it.chapterUrl !in skipped }
-            if (start < 0) return null
-            val maxContiguous = if (skipped.isEmpty()) marks.chapters.size - start else 1
-            val count = minOf(limit, maxContiguous)
-            val updated = first.copy(batch = token, batchStart = start, batchSize = count)
-            replace(updated)
-            return NextSend.FallbackSlice(updated, start, count, repeated = false)
-        }
+            // Only send fresh edits present at the start of this round's look() so newly queued places
+            // or resumes wait for the next round's pre-pull before pushing.
+            val cappedHead = head.filter { it.position <= pushCeiling }
+            if (cappedHead.isEmpty()) return null
+            val order = if (room < MAX_BATCH && !searching) {
+                (newestPlaces(limit, pushCeiling).filter { it.position !in skip } + cappedHead).distinctBy { it.position }
+            } else cappedHead
+            val first = order.firstOrNull { entry ->
+                if (entry.batch != null) return@firstOrNull false
+                val marks = entry.edit as? SyncEdit.PutChapterMarks ?: return@firstOrNull true
+                val skipped = skipChapters[entry.position].orEmpty()
+                marks.chapters.any { it.chapterUrl !in skipped }
+            } ?: return null
 
-        val startIndex = order.indexOfFirst { it.position == first.position }
-        val members = HashSet<String>()
-        val batch = ArrayList<QueuedEdit>()
-        for (i in startIndex until order.size) {
-            val entry = order[i]
-            val edit = entry.edit
-            if (entry.batch != null || batch.size == limit || edit is SyncEdit.PutChapterMarks) break
-            if (batch.isNotEmpty() && (entry.sourceAttachment() != null || batch.last().sourceAttachment() != null)) break
-            if (edit is SyncEdit.PutNovel && edit.membership != null && !members.add(edit.novelId)) break
-            batch += entry.copy(batch = token)
+            if (first.edit is SyncEdit.PutChapterMarks) {
+                if (recheckChapters(listOf(first))) continue
+                val token = SyncIds.random(random)
+                val marks = first.edit
+                if (!first.fallback && chapterMarksSupported && skipChapters.isEmpty()) {
+                    val updated = first.copy(batch = token, batchStart = 0, batchSize = 0)
+                    replace(updated)
+                    return NextSend.WholeList(updated, repeated = false)
+                }
+                val skipped = skipChapters[first.position].orEmpty()
+                val start = marks.chapters.indexOfFirst { it.chapterUrl !in skipped }
+                if (start < 0) return null
+                val maxContiguous = if (skipped.isEmpty()) marks.chapters.size - start else 1
+                val count = minOf(limit, maxContiguous)
+                val updated = first.copy(batch = token, batchStart = start, batchSize = count)
+                replace(updated)
+                return NextSend.FallbackSlice(updated, start, count, repeated = false)
+            }
+
+            val startIndex = order.indexOfFirst { it.position == first.position }
+            val members = HashSet<String>()
+            val batch = ArrayList<QueuedEdit>()
+            for (i in startIndex until order.size) {
+                val entry = order[i]
+                val edit = entry.edit
+                if (entry.batch != null || batch.size == limit || edit is SyncEdit.PutChapterMarks) break
+                if (batch.isNotEmpty() && (entry.sourceAttachment() != null || batch.last().sourceAttachment() != null)) break
+                if (edit is SyncEdit.PutNovel && edit.membership != null && !members.add(edit.novelId)) break
+                batch += entry
+            }
+            if (batch.isEmpty()) return null
+            // A push that is repeated has to list its edits as it did before: by position.
+            batch.sortBy { it.position }
+            if (recheckChapters(batch)) continue
+            val token = SyncIds.random(random)
+            for (i in batch.indices) {
+                batch[i] = batch[i].copy(batch = token)
+                replace(batch[i])
+            }
+            return NextSend.Singles(batch, repeated = false)
         }
-        if (batch.isEmpty()) return null
-        // A push that is repeated has to list its edits as it did before: by position.
-        batch.sortBy { it.position }
-        batch.forEach { replace(it) }
-        return NextSend.Singles(batch, repeated = false)
     }
 
     /**

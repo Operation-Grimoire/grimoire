@@ -64,7 +64,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
     private val chapterLists: ChapterListRefresher,
     private val browsingHistoryDao: io.grimoire.app.data.local.dao.BrowsingHistoryDao,
     private val categoryDao: CategoryDao,
-    private val downloadManager: DownloadManager,
+    internal val downloadManager: DownloadManager,
     private val authManager: HiddenCategoriesAuthManager,
     private val privacy: io.grimoire.app.data.preferences.IncognitoManager,
     private val analytics: io.grimoire.app.data.analytics.Analytics,
@@ -286,7 +286,6 @@ class NovelQuickViewViewModel @AssistedInject constructor(
 
     fun downloadChapter(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter))
     fun cancelDownload(chapter: ChapterEntity) = downloadManager.cancel(chapter)
-    fun deleteDownload(chapter: ChapterEntity) = downloadManager.deleteDownload(chapter)
     fun redownloadChapter(chapter: ChapterEntity) =
         downloadManager.enqueue(listOf(chapter), force = true)
 

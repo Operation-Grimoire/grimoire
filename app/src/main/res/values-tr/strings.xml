@@ -677,6 +677,7 @@
     <string name="novel_edit_details">Ayrıntıları düzenle</string>
     <string name="novel_download_delete_all_title">Tüm indirmeler silinsin mi?</string>
     <string name="novel_download_delete_all_message">Kaynakta bulundukları sürece bölümleri yeniden indirebilirsiniz.</string>
+    <string name="download_delete_permanent">Bu bölümlerin %1$d tanesini yeniden indiremeyeceksiniz.</string>
     <string name="novel_source_missing_error">Bu romanın kaynağı yüklü değil.</string>
     <string name="novel_migrate_failed_message">Hiçbir şey değişmedi. Tekrar deneyin.</string>
     <string name="novel_read_progress">%2$d bölümden %1$d okundu</string>

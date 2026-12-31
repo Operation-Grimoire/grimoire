@@ -26,6 +26,9 @@ class LoggedChaptersQueryTest {
                 "locked, unlockedFromLocked) VALUES (?, 'pkg', '/n', 'Novel', ?, 'Chapter', 1, 1, 0, 0)",
             listOf(novel, chapter),
         )
+        assertEquals(0, db.sql.query(LOGGED_CHAPTERS_QUERY) { it.long(0) }.size)
+        db.sql.execute("""UPDATE library_updates SET chapterId=(SELECT id FROM chapters
+            WHERE novelId=library_updates.novelId AND url=chapterUrl)""")
         assertEquals(listOf(1L to "/a", 2L to "/b"), db.sql.query(LOGGED_CHAPTERS_QUERY) { it.long(1)!! to it.text(2)!! }.sortedBy { it.first })
     }
 }

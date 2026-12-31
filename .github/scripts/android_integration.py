@@ -32,27 +32,29 @@ TESTS = (
     "theFinalListItsNewsAndAutomaticDownloadCommitTogether",
     "aBadDownloadDoesNotBlockTheNextChapter",
     "downloadsOpensTheOnlySavedCopyBehindASharedLinkOffline",
-    "threeSavedCopiesKeepTheirOwnTextAndLeaveNoReadingState",
+    "threeSavedCopiesKeepTheirOwnTextAndOnlyTheSelectedRowChanges",
     "bookDetailsOpensTheTappedCopyEvenAfterIncognitoEnds",
     "missingLockedAndForeignCopiesReturnToDownloadsWithoutOpeningASibling",
     "aLockedHiddenBookProtectsTheSelectedCopyBeforeAndAfterUnlock",
     "aFreshReaderRestoresTheTappedRowFromSavedNavigation",
     "imageOnlySharedCopyKeepsRetryAndWebsite",
     "damagedSharedCopyKeepsRetryAndWebsite",
-    "restoredSharedCopyStaysReadOnlyAfterSiblingRemoval",
+    "restoredSharedCopyKeepsItsOwnerAfterSiblingRemoval",
     "restoreAfterNextKeepsTheSharedRow",
     "beta423ReaderDestinationRestoresIntoTheCurrentGraph",
     "downloadsStillOpensALockedCopyAtItsOwnLink",
     "anOrdinaryMissingChapterKeepsRetryAndOpenBook",
     "nextOpensSharedTextAndKeepsItWhenTheAddressChanges",
     "readAloudStopsBeforeLoadingASharedLink",
-    "aSharedLinkFetchesOnlyTheSelectedPageWhenItsTextIsAbsent",
+    "aSharedLinkNeverFetchesAReplacementForMissingText",
     "downloadsWaitForResumeAfterAFullDisk",
     "downloadsShowsItsPartsAndWhyChaptersFailed",
     "librarySearchKeepsResultsAndSelectionAfterRecreation",
     "searchedSettingIsTintedUntilItsPageHasShownIt",
     "nextChapterAtTheEndIsClearOfTheBarAtLargeText",
-    "missingUpdateOpensTheBookOrRetriesOnlyThatChapter",
+    "unboundUpdateCannotOpenALaterOwnerOfItsAddress",
+    "updatesAndHistoryOpenTheBoundSibling",
+    "reviewShowsOnlySavedCopiesAndDeletesOneOrAll",
     "privateAndFailedOpensRespectOrderedHistoryClear",
     "historyLeavesOutHiddenNovelsWhileLockedAndClearErasesThem",
     "onlyLibraryUpdatesCountFailuresInARowAndDropProblemsOfFinishedNovels",
@@ -100,6 +102,85 @@ TESTS = (
 PACKAGE = "io.grimoire.app"
 # The PR build runs the entire JVM suite. Require these cases in its Gradle reports.
 UNIT_TESTS = {
+    "io.grimoire.app.data.libraryupdate.ChapterRulesComparisonTest": (
+        "gates",
+        "correctedListings",
+        "ordinary",
+        "doubts",
+        "protectedRefresh",
+        "ordinaryBooksKeepTheWholeMerge",
+        "labelVetoUsesTheMatchersWords",
+    ),
+    "io.grimoire.app.data.local.LegacyEventTargetTest": (
+        "aLockedUpdateCanLoseItsTemporaryTargetWithoutLosingTheBoundOne",
+        "aRolledBackCheckpointCannotBindHistoryOrFollowANewSibling",
+    ),
+    "io.grimoire.app.data.sync.ChapterExchangeTest": (
+        "alreadyQueuedMarksSurviveAListGapEvenInABookWithLocks",
+        "aDoubtThatEndsWithAReplacementCannotReleaseThePreviousOwnersEdit",
+        "onlyTheSameUndisputedChapterCanRecoverAPreviousClaim",
+        "anUnlabelledAccountClaimGetsOnlyItsLabelBackAfterAGap",
+        "interleavedPullsClassifyEachBookOncePerPage",
+        "identicalUnreadSiblingsKeepTheirMultiplicityAcrossFiles",
+        "onlyEligibleMembersOfAPreviouslyQueuedFallbackReachTheService",
+        "expiredUnchangedRequestsAreDroppedAndLaterMarksDoNotEraseAnEarlierDate",
+        "aNewerLocalMarkAndScrollSupersedeOnlyThoseFieldsBeforeCollection",
+        "threeRowsNeverShareAMarkAPlaceOrAReset",
+        "resumeIsResolvedWithoutAChapterStateAndAnUnsafeSuccessorCannotClearIt",
+        "splitThenReleasePreservesRefusalAndRemapsRequestsWithoutTouchingAFrozenSlice",
+        "confirmedOwnerGetsItsEditOnceButNeverItsPredecessors",
+        "verifyRechecksIncomingLabelsWithoutEchoAndSignOutClearsOnlyAccountValues",
+        "freshRestoreAcceptsMissingOwnersButKeepsEveryRepeatedPrivateMemberOnce",
+    ),
+    "io.grimoire.app.data.local.dao.ChapterAccessTest": (
+        "downloadAllGroupsLinksOncePerBook",
+        "missingBindingsUseOnlyTheOneUnrestrictedLiveChapter",
+    ),
+    "io.grimoire.app.data.backup.RecoveryFileTest": (
+        "aFailedCheckDoesNotOfferToReplaceAHealthyLibrary",
+        "resetCanResumeAtEveryFileAndNeverReplacesAnEarlierCopy",
+        "onlyRawRecoveryAsksForRoomForTheDatabase",
+        "v2PreservesOccurrencesAndPrivateFlagsWithOrWithoutSync",
+        "unusualSourceNumbersStillGiveAReadableBackup",
+        "aSplitSurrogateInTheHeaderSurvivesJson",
+        "booksWithOnlyAPlaceOrPrivateUnreadAreKept",
+        "rejectsAChangedBookEvenWhenHeaderAndCountsMatch",
+        "anEmptyLibraryIsStillACompleteFile",
+        "failedWriteOrVerificationNeverReplacesAGoodCopy",
+        "outOfMemoryDuringTheCopyRequestsRecoveryBeforeChangingTheSchema",
+        "rawRecoveryPreservesTheClosedDatabaseAndCommittedWal",
+        "everySchemaStatementCanRollBackAndRetry",
+    ),
+    "io.grimoire.app.ui.screen.settings.backup.IncompleteBackupTest": (
+        "onlyAConfirmedCompleteCopyGetsTheLongerNotice",
+        "savingTheRestRequiresAnExplicitChoiceWithTheCurrentCount",
+    ),
+    "io.grimoire.app.data.backup.BackupChapterExchangeTest": (
+        "copiesOfDepartedChaptersAloneNeverMakeABackupIncomplete",
+        "ordinaryBackupsKeepEveryFieldAndTheChapterOrder",
+        "offlineRestoreKeepsPrivateValuesAndSetsRepeatedLinksAsideOnlyOnce",
+    ),
+    "io.grimoire.app.data.source.ChapterListFetcherTest": (
+        "cursorWalkMatchesTheApiAndRetainsRawPagesForSharedLinks",
+    ),
+    "io.grimoire.app.ui.screen.library.LibrarySelectionTest": (
+        "aSelectedRowAnnouncesSelection",
+        "aSelectedCoverAnnouncesSelection",
+        "aSourceFilterCanStillBeClearedAfterRemovingItsLastBook",
+    ),
+    "io.grimoire.app.ui.screen.settings.account.BookLockerLinkTest": (
+        "signedInCanFollowTheBookLockerLinkAndHearTheTrialLabel",
+    ),
+    "io.grimoire.app.ui.screen.extensions.OfficialOfferTest": (
+        "oneOfficialExtensionInstallsDirectly",
+    ),
+    "io.grimoire.app.data.local.RepoDaoTest": (
+        "competingAddsAndConflictingEditsPreserveOriginalAddresses",
+    ),
+    "io.grimoire.app.data.backup.RestoredCountsTest": (
+        "onlyReviewCopiesNeedDirectionsToTheBookPage",
+        "restoredNovelsAndChaptersChooseTheirOwnPluralForms",
+    ),
     "io.grimoire.app.ui.screen.reader.ReaderTargetTest": (
         "allOwnersCountEvenWhenOnlyOneHasText",
         "evenTheFirstSiblingNeedsAnExactReadOnlyOpening",
@@ -110,6 +191,10 @@ UNIT_TESTS = {
     "io.grimoire.app.ui.BookPageInventoryTest": (
         "linksFromABookNeedAnAccessDecision",
         "newBookDialogsAndSheetsNeedALockReview",
+    ),
+    "io.grimoire.app.domain.auth.RecentsPicturesTest": (
+        "relockRetriesAMissedCommitWithoutAnotherComposition",
+        "unlockingStopsRetriesAndRejectsTheOutstandingCommit",
     ),
     "io.grimoire.app.domain.auth.HiddenCategoriesAuthManagerTest": (
         "recentsClosesBeforeUnlockAndIgnoresAnEarlierFramesCommit",
@@ -126,6 +211,7 @@ UNIT_TESTS = {
     ),
     "io.grimoire.app.data.backup.AutomaticBackupPolicyTest": (
         "notifyOnlyOnceForEachTerminalFailureUntilRecovery",
+        "incompleteFilesNeverRotateCompleteCopies",
     ),
     "io.grimoire.app.data.backup.LibraryRestoreTest": (
         "privateMarksFollowTheExistingBookWithoutExposingItsShelf",
@@ -156,6 +242,7 @@ UNIT_TESTS = {
         "cancellingFailuresKeepsFreshRequestsAndFiltersBookRetries",
     ),
     "io.grimoire.app.data.download.DownloadRequestWriterTest": (
+        "largeBatchLeavesRoomForSqlStatusParameters",
         "relockingAShelfBlocksStaleActionsButAllowsAutomaticDownloads",
         "automaticRequestsWakeOnlyAnUnpausedForegroundQueue",
         "aPartialBookRetryLeavesCancelledErrorsAndSavedTextAlone",
@@ -243,7 +330,13 @@ UNIT_TESTS = {
         "aMarkMadeAfterTheNumbersMovedIsSent",
         "aBackupFromBeforeTheNumbersMovedRestoresItsMarks",
     ),
+    "io.grimoire.app.data.sync.SyncRunnerReconnectTest": (
+        "newerRemoteResumeWinsOverAdoptedMarkerInIncognitoAndWhenChapterNotYetFetched",
+    ),
     "io.grimoire.app.data.sync.LibraryMirrorTest": (
+        "aRecordIsWrittenOverTheRow",
+        "aNovelThatEntersBringsItsPlaceUnlessSyncHasOne",
+        "whatWasReadBeforeLabelsWereSentFillsOnlyWhatTheAccountLacks",
         "historyAndContinueUseTheAddressAfterRenumbering",
     ),
     "io.grimoire.app.data.tts.TtsChapterContentTest": (
@@ -314,7 +407,6 @@ UNIT_TESTS = {
 OFFER_UI_CLASS = "io.grimoire.app.ui.screen.extensions.ExtensionSyncUiTest"
 OFFER_UI_TESTS = (
     "signingOutDisablesTheButtonUntilSuccessOrRetry",
-    "oneOfficialExtensionInstallsDirectly",
     "offersAppearAtTheTopForTheCurrentAccountAndSignOutClosesReview",
     "leavingTheAccountClosesDismissedOffersAndReturningDoesNotReopenThem",
     "anotherAccountsOfferOrACustomRepositoryLoadsNoPicture",
@@ -361,11 +453,25 @@ BOOK_TESTS = (
 )
 BACKUP_CLASS = "io.grimoire.app.data.backup.CategoryRestoreTest"
 BACKUP_TESTS = (
-    "restoredNovelsAndChaptersChooseTheirOwnPluralForms",
     "aRestoreThatAlreadyChangedShelvesDoesNotReportTotalFailure",
     "aVisibleShelfWithTheSameNameDoesNotExposeARestoredHiddenBook",
 )
 SCREEN_TESTS = {
+    "io.grimoire.app.data.local.ChapterProtectionTest": (
+        "oldEventsBindOnlyToOneOrdinaryOwner",
+        "rollbackAndRetryEachBoundary",
+        "storageFullOrUnwritableKeepsTheOldDatabase",
+        "returnedOrdinaryChapterReplacesItsOldHistoryLine",
+        "perRowAccessAndEventsSurviveCollisions",
+        "storedEvidenceAndBodiesOutliveTheRowsAndStaySeparateFromQueuedValues",
+    ),
+    "io.grimoire.app.data.libraryupdate.ProtectedRefreshTest": (
+        "ordinaryListsKeepRowsAndNoticesAcrossRefreshes",
+        "onlyProtectedDisplacementsLeaveCopiesAndTheyCanBeRemovedSeparately",
+        "observationsSurviveThePagingFilterAndClassificationDoesNotClearThem",
+        "placeholderReplacedByReadableChapterStillReportsAnUnlock",
+        "longListsKeepTheirRows",
+    ),
     "io.grimoire.app.ui.cloud.CloudIntroRecreationTest": (
         "popupSurvivesRealActivityRecreationThroughNavHost",
         "orphanSignInRedirectOnAccountRouteDoesNotClearAccountProblem",
@@ -380,13 +486,7 @@ SCREEN_TESTS = {
         "catalogChaptersContainNoPersonalReadingOrDownloadData",
         "mediaTitlesNeedTheCurrentBooksVisibilityAndRespectBothLocks",
     ),
-    "io.grimoire.app.ui.screen.library.LibrarySelectionTest": (
-        "aSelectedCoverAnnouncesSelection",
-        "aSelectedRowAnnouncesSelection",
-        "aSourceFilterCanStillBeClearedAfterRemovingItsLastBook",
-    ),
     "io.grimoire.app.ui.screen.extensions.RepositoryEditTest": (
-        "competingAddsAndConflictingEditsPreserveOriginalAddresses",
         "aSlowIndexCannotPutADisabledRepositoryBackOnScreen",
     ),
 }

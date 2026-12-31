@@ -322,3 +322,39 @@ private fun JsonElement.long(): Long = plain().longOrNull ?: unreadable("long")
 private fun JsonElement.double(): Double = plain().doubleOrNull ?: unreadable("double")
 
 private fun JsonElement.flag(): Boolean = plain().booleanOrNull ?: unreadable("boolean")
+
+/** Private storage for one deferred chapter edit. Never serialize a token or a queue position. */
+fun QueuedEdit.encodeHeldChapter(): String {
+    require(batch == null && batchStart == 0 && batchSize == 0)
+    require(edit is SyncEdit.PutChapterState || edit is SyncEdit.PutResume ||
+        (edit is SyncEdit.PutChapterMarks && edit.chapters.size == 1))
+    return buildJsonObject {
+        put("edit", encodeEdit(edit))
+        put("stamp", encodeHlc(hlc))
+        notBefore?.let { put("after", encodeHlc(it)) }
+        queuedWallMillis?.let { put("wall", it.toString()) }
+        rejection?.let { put("rejection", it.name) }
+        rejectionDetail?.let { put("detail", it) }
+        rejectionQuotaCode?.let { put("quota", it) }
+        if (fallback) put("fallback", "yes")
+        requestEpoch?.let { put("epoch", it) }
+        unchangedIndices?.let { put("mask", it) }
+    }.toString()
+}
+
+fun decodeHeldChapter(payload: String): QueuedEdit {
+    val data = Json.parseToJsonElement(payload) as JsonObject
+    return QueuedEdit(
+        position = 0,
+        edit = decodeEdit(requireNotNull(data.text("edit"))),
+        hlc = decodeHlc(requireNotNull(data.text("stamp"))),
+        notBefore = data.text("after")?.let(::decodeHlc),
+        queuedWallMillis = data.text("wall")?.toLong(),
+        rejection = data.text("rejection")?.let(Rejection::valueOf),
+        rejectionDetail = data.text("detail"),
+        rejectionQuotaCode = data.text("quota"),
+        fallback = data.text("fallback") == "yes",
+        requestEpoch = data.text("epoch"),
+        unchangedIndices = data.text("mask"),
+    )
+}

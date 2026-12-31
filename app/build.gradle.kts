@@ -85,6 +85,7 @@ val grimoireUserPoolId = accountSetting("GRIMOIRE_USER_POOL_ID", "us-east-1_QQIs
 val grimoireAuthClientId = accountSetting("GRIMOIRE_AUTH_CLIENT_ID", "4c2vs4u56v4rim00egbce68j5d")
 
 android {
+    sourceSets.getByName("androidTest").assets.srcDir("schemas")
     namespace = "io.grimoire.app"
     compileSdk {
         version = release(36) {
@@ -132,6 +133,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions.unitTests.isIncludeAndroidResources = true
+    sourceSets.getByName("testDebug").kotlin.srcDirs("src/test/screens", "src/test/shared")
+    sourceSets.getByName("androidTest").kotlin.srcDir("src/test/shared")
 }
 
 kotlin {
@@ -151,6 +155,12 @@ class RoomSchemas(
 
 ksp {
     arg(RoomSchemas(layout.projectDirectory.dir("schemas").asFile.apply { mkdirs() }))
+}
+
+// Resolve the API 34 runtime through the existing Gradle cache, outside the test classpath.
+val robolectricSdk = configurations.create("robolectricSdk") {
+    isCanBeConsumed = false
+    isTransitive = false
 }
 
 dependencies {
@@ -202,6 +212,10 @@ dependencies {
     testImplementation(libs.sqlite.jdbc)
     // Starts the sync service's local build for the tests that run against it.
     testImplementation(testFixtures(project(":reading-core")))
+    add("testDebugImplementation", libs.androidx.compose.ui.test.junit4)
+    add("testDebugImplementation", "org.robolectric:robolectric:4.16")
+    add("testDebugImplementation", "io.github.takahirom.roborazzi:roborazzi:1.50.0")
+    add(robolectricSdk.name, "org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -215,6 +229,21 @@ dependencies {
     // Align the compile graph with the host's existing runtime version and trusted CI cache.
     debugImplementation(libs.androidx.test.monitor)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+abstract class RobolectricArguments : CommandLineArgumentProvider {
+    @get:Classpath
+    abstract val sdk: ConfigurableFileCollection
+    override fun asArguments() = listOf("-Drobolectric.dependency.dir=${sdk.singleFile.parent}")
+}
+
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") {
+        maxHeapSize = "1g"
+        jvmArgumentProviders.add(objects.newInstance<RobolectricArguments>().apply { sdk.from(robolectricSdk) })
+        systemProperty("roborazzi.test.verify", true)
+        inputs.dir("src/test/screenshots").withPathSensitivity(PathSensitivity.RELATIVE)
+    }
 }
 
 abstract class MergedAssetsArguments : CommandLineArgumentProvider {
@@ -232,7 +261,9 @@ abstract class VerifyReleaseRuntimeClasspathTask : DefaultTask() {
     fun verify() {
         val forbidden = runtimeModules.get().filter { coord ->
             val group = coord.substringBefore(':')
-            group == "androidx.test" || group.startsWith("androidx.test.") || group == "junit"
+            group == "androidx.test" || group.startsWith("androidx.test.") || group == "junit" ||
+                group == "org.robolectric" || group == "io.github.takahirom.roborazzi" ||
+                coord.startsWith("androidx.compose.ui:ui-test")
         }
         check(forbidden.isEmpty()) {
             "Test-only dependencies leaked into releaseRuntimeClasspath: ${forbidden.joinToString()}"
@@ -264,7 +295,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
     val verifyReleaseDeps = tasks.register<VerifyReleaseRuntimeClasspathTask>(
         "verifyNoTestDependenciesInRelease",
     ) {
-        description = "Fails if test-only dependencies (androidx.test, junit) leak into releaseRuntimeClasspath."
+        description = "Fails if test-only dependencies leak into releaseRuntimeClasspath."
         group = "verification"
         runtimeModules.set(
             variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root ->

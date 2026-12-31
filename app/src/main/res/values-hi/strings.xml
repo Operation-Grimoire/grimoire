@@ -679,6 +679,7 @@
     <string name="novel_edit_details">विवरण संपादित करें</string>
     <string name="novel_download_delete_all_title">सभी डाउनलोड मिटाएँ?</string>
     <string name="novel_download_delete_all_message">जब तक स्रोत पर अध्याय मौजूद हैं, आप उन्हें फिर से डाउनलोड कर सकते हैं।</string>
+    <string name="download_delete_permanent">इनमें से %1$d अध्याय फिर से डाउनलोड नहीं किए जा सकेंगे।</string>
     <string name="novel_source_missing_error">इस उपन्यास का स्रोत इंस्टॉल नहीं है।</string>
     <string name="novel_migrate_failed_message">कुछ भी नहीं बदला। फिर से कोशिश करें।</string>
     <string name="novel_read_progress">%2$d में से %1$d पढ़े</string>

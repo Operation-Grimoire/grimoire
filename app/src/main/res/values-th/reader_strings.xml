@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">อัตโนมัติ</string>
     <string name="reader_orientation_landscape">แนวนอน</string>
     <string name="reader_orientation_portrait">แนวตั้ง</string>
-    <string name="reader_place_not_saved">ระบบจะไม่บันทึกตำแหน่งที่อ่านค้างไว้ในตอนนี้</string>
+    <string name="reader_place_on_device">ความคืบหน้าในการอ่านบทนี้จะอยู่ในอุปกรณ์นี้เท่านั้น</string>
+    <string name="reader_no_saved_text">ไม่มีข้อความของบทนี้บันทึกไว้ในอุปกรณ์นี้</string>
     <string name="reader_position_lost">ไม่พบตำแหน่งที่คุณอ่านค้างไว้ในตอนนี้</string>
     <string name="reader_reload_chapter">โหลดตอนใหม่</string>
     <string name="reader_settings_animate_grimoire">ทำให้คำว่า “grimoire” เคลื่อนไหว</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">แสดงภาษาทั้งหมด</string>
     <string name="tts_usage_summary_reset">ใช้ไปแล้ว %1$,d จาก %2$,d ตัวอักษร รีเซ็ต %3$s</string>
     <string name="tts_voice_paid">เฉพาะแพ็กเกจแบบชำระเงิน</string>
+    <string name="review_saved">บทที่บันทึกไว้เพื่อตรวจสอบ (%1$d)</string>
+    <string name="review_delete_all">ลบทั้งหมด</string>
+    <string name="review_delete_question">ลบสำเนาทั้งหมดที่บันทึกไว้สำหรับหนังสือเล่มนี้ไหม</string>
+    <string name="review_delete_one">ลบสำเนา “%1$s” ที่บันทึกไว้ไหม</string>
+    <string name="review_text">ข้อความ</string>
+    <string name="review_mark">สถานะการอ่าน</string>
+    <string name="review_place">ตำแหน่ง</string>
+    <string name="review_shared">เว็บไซต์ใช้ลิงก์เดียวกันกับหลายบท</string>
+    <string name="review_changed">บทที่ลิงก์นี้เปลี่ยนไป</string>
+    <string name="review_missing">บทนี้หายไปจากรายการ</string>
 </resources>

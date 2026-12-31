@@ -92,10 +92,12 @@ internal suspend fun prepareReaderCheckpoint(
 }
 
 internal fun androidReaderContent(
-    chapterId: Long, key: ChapterKey?, loaded: LoadedChapter,
+    chapterId: Long, key: ChapterKey?, loaded: LoadedChapter, textOnly: Boolean = false,
     localImage: (NovelPage) -> String? = { null },
 ): ReaderContent {
-    val raw = loaded.pages.toList()
+    // After Incognito, compare the full saved copy even when only its text can be shown.
+    val original = loaded.pages.toList()
+    val raw = if (textOnly) original.filter { it.imageUrl == null } else original
     val readable = mutableMapOf<Int, String>()
     val mapped = raw.mapIndexedNotNull { ordinal, page ->
         val prose = page.readableText()
@@ -110,10 +112,10 @@ internal fun androidReaderContent(
         val stored = raw.map { it.text }
         WrappedLines.rejoin(stored).forEachIndexed { ordinal, text -> if (text != stored[ordinal]) readable[ordinal] = text }
     }
-    val projection = ReadingProjection.create(key, raw, mapped, leadingStart = true, trailingEnd = true)
+    val projection = ReadingProjection.create(key, raw, mapped, leadingStart = true, trailingEnd = !textOnly)
     val legacyPages = if (loaded.origin == ChapterOrigin.SAVED) mapped.map { it.page } else raw
     return ReaderContent(chapterId, projection, Collections.unmodifiableList(legacyPages), loaded.storageObservation,
-        loaded = loaded.copy(pages = Collections.unmodifiableList(raw)), readable = readable)
+        loaded = loaded.copy(pages = Collections.unmodifiableList(original)), readable = readable)
 }
 
 /** Bind UI observations to the exact loaded projection, including reloads of the same chapter. */

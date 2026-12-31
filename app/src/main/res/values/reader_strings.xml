@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Landscape</string>
     <string name="reader_orientation_portrait">Portrait</string>
-    <string name="reader_place_not_saved">Your place in this chapter is not saved.</string>
+    <string name="reader_place_on_device">Your progress in this chapter stays on this device.</string>
+    <string name="reader_no_saved_text">There is no saved text for this chapter on this device.</string>
     <string name="reader_position_lost">Your place in this chapter couldn’t be found</string>
     <string name="reader_reload_chapter">Reload chapter</string>
     <string name="reader_settings_animate_grimoire">Animate the word “grimoire”</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">Show all languages</string>
     <string name="tts_usage_summary_reset">%1$,d of %2$,d characters used, resets %3$s</string>
     <string name="tts_voice_paid">Paid plan only</string>
+    <string name="review_saved">Saved chapters to review (%1$d)</string>
+    <string name="review_delete_all">Delete all</string>
+    <string name="review_delete_question">Delete all saved copies for this book?</string>
+    <string name="review_delete_one">Delete the saved copy of “%1$s”?</string>
+    <string name="review_text">Text</string>
+    <string name="review_mark">Read mark</string>
+    <string name="review_place">Place</string>
+    <string name="review_shared">The site used one link for several chapters.</string>
+    <string name="review_changed">The chapter at this link changed.</string>
+    <string name="review_missing">The chapter left the list.</string>
 </resources>

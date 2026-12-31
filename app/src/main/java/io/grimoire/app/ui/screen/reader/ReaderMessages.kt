@@ -13,6 +13,7 @@ internal enum class ReaderLoadError(@StringRes val message: Int) {
     OFFLINE(R.string.reader_error_offline),
     TIMEOUT(R.string.reader_error_timeout),
     CHAPTER_MISSING(R.string.error_chapter_not_found),
+    NO_SAVED_TEXT(R.string.reader_no_saved_text),
     SOURCE_MISSING(R.string.error_source_not_available),
     NO_TEXT(R.string.error_no_readable_pages),
     /** The place in the chapter before this one is still unsaved, and loading would lose it. */

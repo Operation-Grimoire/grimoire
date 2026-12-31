@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.updates
 
+import io.grimoire.app.ui.screen.browse.DeleteDownloadsDialog
 import io.grimoire.ui.icon.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -53,12 +54,13 @@ import io.grimoire.ui.component.SelectionTopBar
 @Composable
 fun LibraryUpdatesScreen(
     onNavigateBack: () -> Unit,
-    onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?) -> Unit,
+    onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?, chapterId: Long) -> Unit,
     onOpenNovel: (pkg: String, novelUrl: String) -> Unit,
     onOpenProblems: () -> Unit,
     onOpenUpdateSettings: () -> Unit,
     viewModel: LibraryUpdatesViewModel = hiltViewModel(),
 ) {
+    val deletion = DeleteDownloadsDialog(viewModel.downloadManager)
     val loaded by viewModel.log.collectAsState()
     val status by viewModel.status.collectAsState()
     val completionSaving by viewModel.bulkCompletion.saving.collectAsState()
@@ -93,18 +95,19 @@ fun LibraryUpdatesScreen(
 
     BackHandler(enabled = selection.active) { selection.clear() }
 
-    val actions = remember(viewModel, onOpenNovel) {
+    val actions = remember(viewModel, onOpenNovel, deletion) {
         UpdateDownloadActions(
             download = viewModel::download,
             cancel = viewModel::cancelDownloads,
-            delete = { viewModel.deleteDownloads(listOf(it)) },
+            delete = { deletion.request(listOf(it)) },
             downloadAgain = viewModel::downloadAgain,
             openNovel = { onOpenNovel(it.entry.sourcePackage, it.entry.novelUrl) },
         )
     }
     val openChapter: (FoundChapter) -> Unit = {
-        if (it.locked) actions.openNovel(it)
-        else onOpenReader(it.entry.sourcePackage, it.entry.novelUrl, it.entry.chapterUrl, it.entry.novelId)
+        val entry = it.entry
+        if (it.chapter == null || it.locked) actions.openNovel(it)
+        else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId, it.chapter.id)
     }
 
     Scaffold(
@@ -149,7 +152,7 @@ fun LibraryUpdatesScreen(
                 onDownload = act { viewModel.download(chapters) },
                 onDelete = act { viewModel.deleteEntries(selection.ids) },
                 onCancelDownload = act { viewModel.cancelDownloads(chapters) },
-                onDeleteDownload = act { viewModel.deleteDownloads(chapters) },
+                onDeleteDownload = act { deletion.request(chapters) },
                 onOpenNovel = { act { actions.openNovel(it) }() },
             )
         },

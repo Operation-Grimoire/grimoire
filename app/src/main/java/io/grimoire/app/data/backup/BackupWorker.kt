@@ -22,6 +22,9 @@ import dagger.assisted.AssistedInject
 import io.grimoire.app.data.preferences.BackupPreferences
 import kotlinx.coroutines.flow.first
 
+internal fun incompleteNotice(keptComplete: Boolean) =
+    if (keptComplete) R.string.backup_incomplete_with_complete else R.string.backup_incomplete_notice
+
 @HiltWorker
 class BackupWorker @AssistedInject constructor(
     @Assisted appContext: Context,
@@ -38,15 +41,24 @@ class BackupWorker @AssistedInject constructor(
         val failure = result as? BackupResult.Failure
         val notify = failure != null &&
             failure.needsNotice(runAttemptCount, backupPreferences.notifiedFailure.changes().first()) &&
-            notifyFailure(failure.error)
+            notifyResult(failure.error)
         try {
             if (result is BackupResult.Success) {
-                applicationContext.getSystemService(NotificationManager::class.java).cancel(NOTICE_ID)
-                backupPreferences.notifiedFailure.set("")
+                val message = if (result.omitted == 0) "" else
+                    INCOMPLETE + result.omitted + if (result.hasReview) ":review" else ""
+                val notice = if (result.keptComplete) "$message:complete" else message
+                if (message.isEmpty()) {
+                    applicationContext.getSystemService(NotificationManager::class.java).cancel(NOTICE_ID)
+                    backupPreferences.notifiedFailure.set("")
+                } else if (backupPreferences.notifiedFailure.changes().first() != notice &&
+                    notifyResult(incomplete = message, keptComplete = result.keptComplete)) {
+                    backupPreferences.notifiedFailure.set(notice)
+                }
                 backupPreferences.lastAutoBackupAt.set(System.currentTimeMillis().toString())
                 backupPreferences.lastAutoBackupFile.set(result.fileName)
                 backupPreferences.lastAutoBackupSuccess.set(true)
-                backupPreferences.lastAutoBackupMessage.set("")
+                // The reader can change folders or delete a file before opening Settings.
+                backupPreferences.lastAutoBackupMessage.set(message)
             } else if (failure != null) {
                 if (notify) backupPreferences.notifiedFailure.set(failure.error.name)
                 backupPreferences.lastAutoBackupAt.set(System.currentTimeMillis().toString())
@@ -64,7 +76,7 @@ class BackupWorker @AssistedInject constructor(
         }
     }
 
-    private fun notifyFailure(error: BackupError): Boolean {
+    private fun notifyResult(error: BackupError? = null, incomplete: String = "", keptComplete: Boolean = false): Boolean {
         val context = AppLocale.wrap(applicationContext)
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -78,10 +90,13 @@ class BackupWorker @AssistedInject constructor(
             .putExtra(MainActivity.EXTRA_NAV_TARGET, ROUTE_SETTINGS_BACKUP)
         val open = PendingIntent.getActivity(context, NOTICE_ID, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val message = if (error != null) context.getString(error.messageRes)
+            else context.resources.incompleteSummary(incomplete, keptComplete) ?: return false
         val notification = NotificationCompat.Builder(context, GrimoireApp.BACKUP_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(context.getString(R.string.onboarding_notifications_benefit_backups_title))
-            .setContentText(context.getString(error.messageRes))
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

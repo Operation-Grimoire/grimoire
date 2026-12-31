@@ -72,7 +72,7 @@ internal class LibraryDatabase(
         }
     } as SupportSQLiteDatabase
 
-    /** Rows of the first two columns, which is all that is asked for. */
+    /** Expose all selected columns to the Android SQL adapter. */
     private fun cursor(query: SupportSQLiteQuery): Cursor {
         val values = ArrayList<Any?>()
         query.bindTo(
@@ -85,7 +85,12 @@ internal class LibraryDatabase(
                 }
             } as SupportSQLiteProgram,
         )
-        val rows = sql.query(query.sql, values) { row -> listOf(row.text(0), runCatching { row.text(1) }.getOrNull()) }
+        val rows = prepare(query.sql, values).use { statement ->
+            statement.executeQuery().use { result ->
+                val columns = result.metaData.columnCount
+                buildList { while (result.next()) add(List(columns) { result.getString(it + 1) }) }
+            }
+        }
         var at = -1
         return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Cursor::class.java)) { _, method, args ->
             when (method.name) {
@@ -95,6 +100,7 @@ internal class LibraryDatabase(
                 "getString" -> rows[at][args[0] as Int]
                 "getLong" -> rows[at][args[0] as Int]!!.toLong()
                 "getInt" -> rows[at][args[0] as Int]!!.toInt()
+                "getDouble" -> rows[at][args[0] as Int]!!.toDouble()
                 "close" -> Unit
                 else -> error("Not available without Android: ${method.name}")
             }
@@ -159,6 +165,23 @@ internal class LibraryDatabase(
     /** Everything the schema holds, by name: tables, indexes and triggers. */
     fun schema(): Map<String, String?> =
         sql.query("SELECT type || ' ' || name, sql FROM sqlite_master ORDER BY 1") { it.text(0)!! to it.text(1) }.toMap()
+
+    /** Compare work done by SQLite independently of the test machine's speed. */
+    fun instructions(block: () -> Unit): Long {
+        var steps = 0L
+        org.sqlite.ProgressHandler.setHandler(connection, 100, object : org.sqlite.ProgressHandler() {
+            override fun progress(): Int {
+                steps += 100
+                return 0
+            }
+        })
+        try {
+            block()
+            return steps
+        } finally {
+            org.sqlite.ProgressHandler.clearHandler(connection)
+        }
+    }
 
     private fun prepare(sql: String, args: List<Any?>): PreparedStatement {
         // This SQLite takes more; the oldest one the app runs on does not.

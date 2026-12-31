@@ -26,8 +26,25 @@ private const val READABLE_CHAPTER = """
     )
 """
 
+private const val SAFE_DOWNLOAD = """
+    trim(url)!='' AND substr(ltrim(url),1,1)!='#'
+    AND NOT EXISTS (SELECT 1 FROM novels n JOIN chapter_addresses a
+        ON n.sourceId=a.sourceId AND n.url=a.novelUrl AND a.book=0 AND a.url=chapters.url
+        WHERE n.id=chapters.novelId AND (a.permanent IS NOT NULL OR a.verifying))
+"""
+
 private const val DOWNLOAD_SHELF =
     "(:unlocked OR novelId NOT IN (SELECT n.id FROM novels n JOIN categories c ON c.id = n.categoryId WHERE c.isHidden))"
+
+internal const val DOWNLOAD_BOOKS = "SELECT DISTINCT novelId FROM chapters WHERE id IN (:ids)"
+internal const val SINGLE_DOWNLOAD_LINKS = """
+    SELECT MIN(id) FROM chapters WHERE novelId IN (:books)
+    GROUP BY novelId,url HAVING COUNT(*)=1
+"""
+internal const val REQUEST_DOWNLOADS = """
+    UPDATE chapters SET downloadStatus=:status WHERE id IN (:ids)
+      AND locked=0 AND downloadStatus IN (:previousStatuses) AND $SAFE_DOWNLOAD AND $DOWNLOAD_SHELF
+"""
 
 @Dao
 interface ChapterDao {
@@ -52,7 +69,8 @@ interface ChapterDao {
      */
     @Query("""
         SELECT * FROM chapters
-        WHERE novelId = :novelId AND (read = 1 OR readProgress > 0 OR firstReadAt IS NOT NULL)
+        WHERE novelId = :novelId AND (read = 1 OR readProgress > 0 OR firstReadAt IS NOT NULL
+            OR readAnchorItemIndex > 0 OR readAnchorItemOffset > 0 OR EXISTS (SELECT 1 FROM read_requests r WHERE r.chapterId=chapters.id AND r.onlyHere > 0))
         ORDER BY chapterNumber ASC, id ASC
     """)
     suspend fun getBackupChaptersOnce(novelId: Long): List<ChapterEntity>
@@ -60,8 +78,47 @@ interface ChapterDao {
     @Query(CHAPTER_BY_NOVEL_ID_QUERY)
     suspend fun getByUrl(novelId: Long, url: String): ChapterEntity?
 
+    @Query("""
+        SELECT c.* FROM chapters c JOIN novels n ON n.id=c.novelId
+        WHERE c.id=:row AND n.sourceId=:source AND n.url=:novel AND c.url=:url
+    """)
+    suspend fun atRow(row: Long, source: Long, novel: String, url: String): ChapterEntity?
+
+    /** A chapter dropped while the reader was open may still be fetched from an ordinary book. */
+    @Query("""
+        SELECT EXISTS (SELECT 1 FROM novels n WHERE n.id=:book AND n.sourceId!=0
+          AND NOT EXISTS (SELECT 1 FROM novel_files WHERE novelId=n.id)
+          AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.novelId=n.id AND (c.url=:url OR c.id=:row OR c.locked))
+          AND NOT EXISTS (SELECT 1 FROM chapter_addresses a WHERE a.sourceId=n.sourceId AND a.novelUrl=n.url
+              AND (a.protectedBook OR a.permanent IS NOT NULL OR a.verifying)))
+    """)
+    suspend fun droppedFromOrdinaryBook(book: Long, row: Long, url: String): Boolean
+
     @Query(CHAPTER_BY_NOVEL_URL_QUERY)
     suspend fun getByNovelUrl(sourceId: Long, novelUrl: String, chapterUrl: String): ChapterEntity?
+
+    @Query("""
+        SELECT EXISTS (SELECT 1 FROM novels n JOIN chapter_addresses a
+            ON a.sourceId=n.sourceId AND a.novelUrl=n.url AND a.book=0 AND a.url=:url
+            WHERE n.id=:book AND (a.permanent IS NOT NULL OR a.verifying))
+    """)
+    suspend fun heldAddress(book: Long, url: String): Boolean
+
+    suspend fun restricted(book: Long, url: String): Boolean =
+        url.isBlank() || url.trimStart().startsWith('#') || heldAddress(book, url)
+
+    @Query("""
+        SELECT EXISTS(SELECT 1 FROM chapters c WHERE c.id=:row AND c.novelId=:book AND c.url=:url AND (:allowLocked OR NOT c.locked)
+          AND c.id NOT IN ($UNLISTED_CHAPTERS)
+          AND NOT EXISTS(SELECT 1 FROM chapters other WHERE other.novelId=c.novelId AND other.url=c.url AND other.id!=c.id))
+    """)
+    suspend fun soleOwner(book: Long, row: Long, url: String, allowLocked: Boolean = false): Boolean
+
+    suspend fun hasOwnLink(chapter: ChapterEntity): Boolean =
+        !restricted(chapter.novelId, chapter.url) && soleOwner(chapter.novelId, chapter.id, chapter.url, allowLocked = true)
+
+    suspend fun canFetch(chapter: ChapterEntity): Boolean =
+        !chapter.locked && !restricted(chapter.novelId, chapter.url) && soleOwner(chapter.novelId, chapter.id, chapter.url)
 
     /** A download may only claim or replace an unambiguous chapter. */
     @Query(DOWNLOAD_AT_ADDRESS_QUERY)
@@ -71,9 +128,11 @@ interface ChapterDao {
     suspend fun activeDownloadAtAddress(sourceId: Long, novelUrl: String, chapterUrl: String, attemptId: String): ChapterEntity?
 
     @Query("""
-        SELECT c.id FROM chapters c WHERE c.downloadStatus IN (4, 7)
-        AND EXISTS (SELECT 1 FROM chapters other
-                    WHERE other.novelId = c.novelId AND other.url = c.url AND other.id != c.id)
+        WITH requested AS (SELECT id,novelId FROM chapters WHERE downloadStatus IN (4, 7))
+        SELECT id FROM requested WHERE id NOT IN (
+            SELECT MIN(id) FROM chapters WHERE novelId IN (SELECT novelId FROM requested)
+            GROUP BY novelId,url HAVING COUNT(*)=1
+        )
     """)
     fun failedWithSharedLinks(): Flow<List<Long>>
 
@@ -257,12 +316,34 @@ interface ChapterDao {
     @Query("UPDATE chapters SET downloadStatus = :status WHERE id = :id")
     suspend fun setDownloadStatus(id: Long, status: Int)
 
-    @Query(
-        "UPDATE chapters SET downloadStatus = :status WHERE id IN (:ids) " +
-            "AND locked = 0 AND downloadStatus IN (:previousStatuses) " +
-            "AND " + DOWNLOAD_SHELF
-    )
-    suspend fun queueRequestedDownloads(ids: List<Long>, status: Int, previousStatuses: List<Int>, unlocked: Boolean): Int
+    // Group each book once, including the chapters outside the selection. Keep the check
+    // and all writes in the same transaction even when they need several SQL statements.
+    @Transaction
+    suspend fun queueRequestedDownloads(ids: List<Long>, status: Int, previousStatuses: List<Int>, unlocked: Boolean): Int {
+        val books = ids.chunked(999).flatMapTo(HashSet()) { downloadBooks(it) }
+        val unique = books.chunked(999).flatMapTo(HashSet()) { singleDownloadLinks(it) }
+        return ids.filter { it in unique }.chunked(997 - previousStatuses.size).sumOf {
+            queueUniqueDownloads(it, status, previousStatuses, unlocked)
+        }
+    }
+
+    @Query(DOWNLOAD_BOOKS)
+    suspend fun downloadBooks(ids: List<Long>): List<Long>
+
+    @Query(SINGLE_DOWNLOAD_LINKS)
+    suspend fun singleDownloadLinks(books: List<Long>): List<Long>
+
+    @Query("""
+        SELECT id FROM chapters WHERE id IN (:ids) AND locked=0 AND id NOT IN ($UNLISTED_CHAPTERS)
+          AND $SAFE_DOWNLOAD
+    """)
+    suspend fun fetchableDownloadIds(ids: List<Long>): List<Long>
+
+    @Query("SELECT * FROM chapters WHERE id IN (:ids)")
+    suspend fun downloadRows(ids: List<Long>): List<ChapterEntity>
+
+    @Query(REQUEST_DOWNLOADS)
+    suspend fun queueUniqueDownloads(ids: List<Long>, status: Int, previousStatuses: List<Int>, unlocked: Boolean): Int
 
     @Query("UPDATE chapters SET downloadStatus = :status WHERE id IN (:ids)")
     suspend fun setDownloadStatusBatch(ids: List<Long>, status: Int)
@@ -362,7 +443,8 @@ interface ChapterDao {
 
     @Query(
         "UPDATE chapters SET downloadStatus = CASE WHEN downloadStatus = 7 THEN 5 ELSE 1 END " +
-            "WHERE id = :id AND locked = 0 AND downloadStatus IN (4, 7) AND " + DOWNLOAD_SHELF
+            "WHERE id = :id AND locked = 0 AND downloadStatus IN (4, 7) " +
+            "AND NOT EXISTS (SELECT 1 FROM chapters o WHERE o.novelId=chapters.novelId AND o.url=chapters.url AND o.id!=chapters.id) AND " + SAFE_DOWNLOAD + " AND " + DOWNLOAD_SHELF
     )
     suspend fun retryDownload(id: Long, unlocked: Boolean): Int
 
@@ -370,7 +452,8 @@ interface ChapterDao {
     @Query(
         "UPDATE chapters " +
             "SET downloadStatus = CASE WHEN downloadStatus = 7 THEN 5 ELSE 1 END " +
-            "WHERE novelId = :novelId AND locked = 0 AND downloadStatus IN (4, 7) AND " + DOWNLOAD_SHELF
+            "WHERE novelId = :novelId AND locked = 0 AND downloadStatus IN (4, 7) " +
+            "AND id IN (SELECT MIN(id) FROM chapters WHERE novelId=:novelId GROUP BY url HAVING COUNT(*)=1) AND " + SAFE_DOWNLOAD + " AND " + DOWNLOAD_SHELF
     )
     suspend fun retryAllFailed(novelId: Long, unlocked: Boolean): Int
 
@@ -477,8 +560,10 @@ interface ChapterDao {
         SELECT
           (SELECT COUNT(*) FROM chapters c
              JOIN novels n ON n.id = c.novelId WHERE n.favorite = 1) AS libraryChapters,
-          (SELECT COUNT(*) FROM chapter_content) AS downloadedTextCount,
-          (SELECT COALESCE(SUM(LENGTH(content)), 0) FROM chapter_content) AS downloadedTextBytes
+          (SELECT COUNT(*) FROM chapter_content) +
+            (SELECT COUNT(*) FROM chapter_holds WHERE kind='BODY') AS downloadedTextCount,
+          (SELECT COALESCE(SUM(LENGTH(content)), 0) FROM chapter_content) +
+            (SELECT COALESCE(SUM(LENGTH(CAST(content AS BLOB))),0) FROM chapter_holds WHERE kind='BODY') AS downloadedTextBytes
     """)
     suspend fun getStorageChapterStats(): StorageChapterStats
 }

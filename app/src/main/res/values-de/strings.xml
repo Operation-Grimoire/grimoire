@@ -678,6 +678,7 @@
     <string name="novel_edit_details">Details bearbeiten</string>
     <string name="novel_download_delete_all_title">Alle Downloads löschen?</string>
     <string name="novel_download_delete_all_message">Du kannst die Kapitel erneut herunterladen, solange die Quelle sie anbietet.</string>
+    <string name="download_delete_permanent">Du kannst %1$d dieser Kapitel nicht erneut herunterladen.</string>
     <string name="novel_source_missing_error">Die Quelle für diesen Roman ist nicht installiert.</string>
     <string name="novel_migrate_failed_message">Es wurde nichts geändert. Versuche es erneut.</string>
     <string name="novel_read_progress">%1$d von %2$d gelesen</string>

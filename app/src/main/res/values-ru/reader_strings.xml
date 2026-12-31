@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Авто</string>
     <string name="reader_orientation_landscape">Альбомная</string>
     <string name="reader_orientation_portrait">Книжная</string>
-    <string name="reader_place_not_saved">Место чтения в этой главе не сохраняется.</string>
+    <string name="reader_place_on_device">Прогресс чтения этой главы остаётся на этом устройстве.</string>
+    <string name="reader_no_saved_text">Текст этой главы не сохранён на этом устройстве.</string>
     <string name="reader_position_lost">Не удалось найти ваше место в этой главе</string>
     <string name="reader_reload_chapter">Перезагрузить главу</string>
     <string name="reader_settings_animate_grimoire">Анимировать слово «grimoire»</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">Показать все языки</string>
     <string name="tts_usage_summary_reset">Использовано символов: %1$,d из %2$,d, обновление %3$s</string>
     <string name="tts_voice_paid">Только на платном тарифе</string>
+    <string name="review_saved">Сохранённые главы для проверки (%1$d)</string>
+    <string name="review_delete_all">Удалить все</string>
+    <string name="review_delete_question">Удалить все сохранённые копии этой книги?</string>
+    <string name="review_delete_one">Удалить сохранённую копию «%1$s»?</string>
+    <string name="review_text">Текст</string>
+    <string name="review_mark">Отметка о чтении</string>
+    <string name="review_place">Позиция</string>
+    <string name="review_shared">У нескольких глав была одна ссылка.</string>
+    <string name="review_changed">Глава по этой ссылке изменилась.</string>
+    <string name="review_missing">Глава исчезла из списка.</string>
 </resources>

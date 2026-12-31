@@ -36,7 +36,7 @@ import javax.inject.Inject
 class LibraryUpdatesViewModel @Inject constructor(
     private val libraryUpdateDao: LibraryUpdateDao,
     private val chapterDao: ChapterDao,
-    private val downloadManager: DownloadManager,
+    internal val downloadManager: DownloadManager,
     private val libraryPreferences: LibraryPreferences,
     private val libraryUpdateScheduler: LibraryUpdateScheduler,
     private val updateMonitor: LibraryUpdateMonitor,
@@ -64,12 +64,12 @@ class LibraryUpdatesViewModel @Inject constructor(
                 chapterDao.getChaptersForLogEntries().distinctUntilChanged(),
                 novelDao.getSubscribedNovelIds(exclude).map { it.toSet() }.distinctUntilChanged(),
             ) { entries, chapters, notified ->
-                val byAddress = chapters.associateBy { it.novelId to it.url }
+                val byRow = chapters.associateBy { it.id }
                 val zone = ZoneId.systemDefault()
                 UpdatesLog(
-                    all = updatesByDay(entries, byAddress, zone),
+                    all = updatesByDay(entries, byRow, zone),
                     notified = if (notified.isEmpty()) null
-                    else updatesByDay(entries.filter { it.novelId in notified }, byAddress, zone),
+                    else updatesByDay(entries.filter { it.novelId in notified }, byRow, zone),
                     newest = entries.maxOfOrNull { it.foundAt },
                     includesHidden = !exclude,
                 )
@@ -129,10 +129,6 @@ class LibraryUpdatesViewModel @Inject constructor(
 
     fun cancelDownloads(chapters: List<ChapterEntity>) {
         if (chapters.isNotEmpty()) downloadManager.cancelDownloads(chapters)
-    }
-
-    fun deleteDownloads(chapters: List<ChapterEntity>) {
-        if (chapters.isNotEmpty()) downloadManager.deleteDownloads(chapters)
     }
 
     fun downloadAgain(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter), force = true)

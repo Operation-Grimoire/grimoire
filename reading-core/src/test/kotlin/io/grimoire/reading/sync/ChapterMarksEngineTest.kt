@@ -1292,6 +1292,56 @@ open class ChapterMarksEngineTest {
         }
     }
 
+    @Test fun changedOwnershipFiltersTheTailButNeverChangesAnUnansweredPush() = runBlocking {
+        val delegate = newStore()
+        val blocked = mutableSetOf<String>()
+        val saved = mutableListOf<QueuedEdit>()
+        val guarded = object : SyncStore by delegate {
+            override suspend fun <T> transaction(block: suspend SyncTransaction.() -> T): T = delegate.transaction {
+                block(object : SyncTransaction by this {
+                    override suspend fun recheckChapters(entries: List<QueuedEdit>): Boolean {
+                        assertTrue(entries.none { it.batch != null })
+                        val entry = entries.single()
+                        val list = entry.edit as SyncEdit.PutChapterMarks
+                        val hold = list.chapters.indices.filterTo(HashSet()) { list.chapters[it].chapterUrl in blocked }
+                        if (hold.isEmpty()) return false
+                        val rest = entry.splitChapterMarks(hold) { _, member ->
+                            saved += decodeHeldChapter(member.encodeHeldChapter())
+                        }
+                        if (rest == null) dequeue(listOf(entry.position)) else replace(rest)
+                        return true
+                    }
+                })
+            }
+        }
+        service.features = SyncFeatures(chapterMarks = true)
+        val phone = Device(1, guarded)
+        phone.sync()
+        phone.engine.markChapters(novelId, false, ReadCause.BULK, marks(43))
+        phone.store.transaction {
+            replace(queued(0, 1).single().copy(fallback = true))
+        }
+        service.features = SyncFeatures()
+        service.loseNextPushAnswer = true
+        blocked += "/c/1"
+        try {
+            phone.sync()
+            fail("Expected lost answer")
+        } catch (failure: SyncRemoteException) {
+            assertEquals(RemoteFailure.UNAVAILABLE, failure.failure)
+        }
+        blocked += listOf("/c/2", "/c/42")
+        phone.restart()
+        phone.sync()
+        assertEquals((2..41).map(::chapterRef), service.pushes.first().edits.map { it.edit.target })
+        assertEquals(service.pushes.first(), service.pushes[1])
+        assertEquals(listOf(chapterRef(43)), service.pushes.drop(2).flatMap { it.edits }.map { it.edit.target })
+        assertEquals(listOf("/c/1", "/c/42"), saved.map {
+            (it.edit as SyncEdit.PutChapterMarks).chapters.single().chapterUrl
+        })
+        assertTrue(phone.outbox().isEmpty())
+    }
+
     @Test fun resetBeforeLostSliceReplayKeepsTheFrozenEditsAndOnlyTheGenuineTail() = runBlocking {
         service.features = SyncFeatures(chapterMarks = true)
         val phone = Device(1)

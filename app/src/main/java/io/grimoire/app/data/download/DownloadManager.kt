@@ -1,6 +1,7 @@
 package io.grimoire.app.data.download
 
 import android.content.Context
+import androidx.room.withTransaction
 import android.content.Intent
 import android.widget.Toast
 import io.grimoire.app.R
@@ -43,6 +44,7 @@ import javax.inject.Singleton
 @Singleton
 class DownloadManager @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val database: io.grimoire.app.data.local.AppDatabase,
     private val chapterDao: ChapterDao,
     private val downloads: DownloadRepository,
     private val downloadQueue: AndroidDownloadQueue,
@@ -176,21 +178,27 @@ class DownloadManager @Inject constructor(
         queueWrites.submit { if (requestWriter.visible(novelId)) chapterDao.setQueueOrder(novelId, System.currentTimeMillis()) }
     }
 
-    fun deleteAllDownloads(novelId: Long) {
+    internal suspend fun prepareDeletion(chapters: List<ChapterEntity>): DownloadRemoval =
+        database.withTransaction { chapterDao.removal(requestWriter.editableChapters(chapters)) }
+
+    internal fun deleteReviewCopies(book: Long, copyId: Long?) {
         queueWrites.submit {
-            if (!requestWriter.visible(novelId) || !canManageDownloads(novelDao.getById(novelId)?.sourceId) || novelDao.original(novelId) != null) return@submit
-            chapterDao.deleteAllDownloads(novelId)
-            chapterImageStore.deleteNovel(novelId)
+            val addresses = database.withTransaction {
+                if (!requestWriter.visible(book)) return@withTransaction emptyList()
+                val dao = database.chapterProtectionDao()
+                val addresses = dao.imageAddresses(book)
+                dao.deleteCopies(book, copyId)
+                dao.pruneBodies(book)
+                addresses
+            }
+            for (url in addresses) database.removeUnusedImages(book, url, chapterImageStore::deleteChapter)
         }
     }
 
-    fun deleteDownload(chapter: ChapterEntity) = deleteDownloads(listOf(chapter))
-
-    fun deleteDownloads(chapters: List<ChapterEntity>) {
-        queueWrites.cancel({ requestWriter.editableChapters(chapters) }, retryOnFull = false) { editable ->
-            editable.forEach { chapter ->
-                chapterDao.deleteDownload(chapter.id)
-                chapterImageStore.deleteChapter(chapter.novelId, chapter.url)
+    internal fun deleteDownloads(approved: DownloadRemoval) {
+        queueWrites.cancel({ requestWriter.editableChapters(approved.chapters) }, retryOnFull = false) { editable ->
+            database.removeDownloads(approved, editable, { requestWriter.editableChapters(it) }) { book, url ->
+                chapterImageStore.deleteChapter(book, url)
             }
         }
     }
@@ -302,6 +310,9 @@ class DownloadManager @Inject constructor(
                                 // every attempt comes back empty, so the chapter fails instead of
                                 // persisting a blank.
                                 val pages = fetchReadablePages {
+                                    check(chapterDao.canFetch(chapter) && chapterDao.activeDownloadAtAddress(
+                                        novel.sourceId, novel.url, chapter.url, attempt.id,
+                                    )?.id == chapter.id)
                                     (src as? PageListSource)?.getPageList(chapter.toChapter())
                                         ?: error("Source does not provide chapter pages")
                                 }

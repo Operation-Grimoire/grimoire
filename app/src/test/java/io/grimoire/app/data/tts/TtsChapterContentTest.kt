@@ -61,6 +61,14 @@ class TtsChapterContentTest {
         assertEquals(pages, input(NovelKey(17, "/novel")).spokenPages)
     }
 
+    @Test fun aReplacementAtTheSameAddressCannotTakeOverPlayback() {
+        val chapter = ChapterEntity(id = 3, novelId = 1, url = "/chapter", name = "Chapter")
+        val player = content.copy(nowPlaying = content.nowPlaying.copy(chapterId = chapter.id))
+        assertEquals(0, player.readerChapterIndex("source", listOf(chapter)))
+        assertEquals(-1, player.readerChapterIndex("source", listOf(chapter.copy(id = 4))))
+        assertEquals(-1, player.readerChapterIndex("source", listOf(chapter, chapter.copy(id = 4))))
+    }
+
     @Test fun identicalUrlsCannotShareContentAcrossSourcesOrNovels() {
         val chapter = ChapterEntity(novelId = 1, url = "/chapter", name = "Chapter")
         assertEquals(-1, content.readerChapterIndex("other-source", listOf(chapter)))

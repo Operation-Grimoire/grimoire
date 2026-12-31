@@ -1486,6 +1486,19 @@ class LibraryMirrorTest {
         assertEquals(T + 1_000, a.long("SELECT openedAt FROM reading_history WHERE novelId=?", id))
     }
 
+    @Test fun resumeReusesHistoryAfterTheSoleChapterWasReinserted() {
+        val a = Device()
+        val id = a.save(novel(1))
+        a.save(chapter(id, 1))
+        a.open(id, "/c/1", T)
+        a.exec("UPDATE reading_history SET chapterId=98765")
+        a.sent()
+        a.pull(SyncRecord.Resume(novelId(1), chapterId(1, 1), null, ++seq, Hlc(T + 1000, 0, "other")))
+        assertEquals(1L, a.long("SELECT COUNT(*) FROM reading_history"))
+        assertEquals(T + 1000, a.long("SELECT openedAt FROM reading_history"))
+        assertEquals(a.long("SELECT id FROM chapters"), a.long("SELECT chapterId FROM reading_history"))
+    }
+
     @Test fun aFastPhoneComparesAndRevertsRemoteOpeningsOnItsOwnClock() {
         val a = Device()
         a.sync { saveState(state()!!.copy(serverTime = T - 300_000, wallAtServerTime = T)) }
@@ -2399,8 +2412,8 @@ class LibraryMirrorTest {
         )
         assertEquals(listOf("2|Fiction|7|1", "3|Other|0|0"), a.categories())
         assertEquals(listOf("1|1|3|10|null|Them"), a.novels())
-        // Both rows of a chapter the source lists twice.
-        assertEquals(listOf("1|0|${T - 9}", "2|1|${T + 9}", "3|1|${T + 9}"), a.chapters())
+        // Neither row behind the shared address can take the account's mark.
+        assertEquals(listOf("1|0|${T - 9}", "2|0|null", "3|0|null"), a.chapters())
         a.assertQuiet()
 
         // The first read is the service's too, also when it is later or gone: a restore can do both.

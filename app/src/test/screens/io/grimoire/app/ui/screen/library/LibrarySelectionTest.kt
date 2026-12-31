@@ -1,32 +1,57 @@
 package io.grimoire.app.ui.screen.library
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.isSelected
-import io.grimoire.app.data.local.entity.NovelEntity
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import org.junit.Assert.assertTrue
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
 import io.grimoire.app.R
+import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.AdultFilter
 import io.grimoire.app.data.preferences.NovelTypeFilter
 import io.grimoire.app.data.preferences.SortDirection
 import io.grimoire.app.data.preferences.SortField
-import org.junit.Rule
+import io.grimoire.app.testing.ScreenTest
+import java.io.File
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
-class LibrarySelectionTest {
-    @get:Rule val compose = createComposeRule()
+class LibrarySelectionTest : ScreenTest() {
+    private val book = NovelEntity(id = 1, sourceId = 7, url = "/a", title = "A book")
+
+    @Test fun aSelectedRowAnnouncesSelection() {
+        compose.setContent {
+            MaterialTheme {
+                NovelRow(book, null, LibraryBadges(), isEpub = false, cloud = null,
+                    selected = true, onClick = {}, onLongClick = {})
+            }
+        }
+        compose.onNodeWithText(book.title).assertIsSelected()
+        compose.onAllNodes(isSelected(), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test fun aSelectedCoverAnnouncesSelection() {
+        compose.setContent {
+            MaterialTheme {
+                Box(Modifier.width(128.dp)) {
+                    NovelCard(book, null, LibraryBadges(), isEpub = false, cloud = null,
+                        selected = true, onClick = {}, onLongClick = {})
+                }
+            }
+        }
+        compose.onNodeWithText(book.title).assertIsSelected()
+            .captureRoboImage(File("src/test/screenshots/selected-cover.png"))
+        compose.onAllNodes(isSelected(), useUnmergedTree = true).assertCountEquals(1)
+    }
 
     @Test fun aSourceFilterCanStillBeClearedAfterRemovingItsLastBook() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
         var cleared = false
         compose.setContent {
             MaterialTheme {
@@ -49,29 +74,5 @@ class LibrarySelectionTest {
         compose.onNodeWithText(context.getString(R.string.library_filter_source)).performScrollTo().performClick()
         compose.onNodeWithText(context.getString(R.string.action_clear)).performClick()
         compose.runOnIdle { assertTrue(cleared) }
-    }
-
-    private val book = NovelEntity(id = 1, sourceId = 7, url = "/a", title = "A book")
-
-    @Test fun aSelectedCoverAnnouncesSelection() {
-        compose.setContent {
-            MaterialTheme {
-                NovelCard(book, null, LibraryBadges(), isEpub = false, cloud = null,
-                    selected = true, onClick = {}, onLongClick = {})
-            }
-        }
-        compose.onNodeWithText(book.title).assertIsSelected()
-        compose.onAllNodes(isSelected(), useUnmergedTree = true).assertCountEquals(1)
-    }
-
-    @Test fun aSelectedRowAnnouncesSelection() {
-        compose.setContent {
-            MaterialTheme {
-                NovelRow(book, null, LibraryBadges(), isEpub = false, cloud = null,
-                    selected = true, onClick = {}, onLongClick = {})
-            }
-        }
-        compose.onNodeWithText(book.title).assertIsSelected()
-        compose.onAllNodes(isSelected(), useUnmergedTree = true).assertCountEquals(1)
     }
 }

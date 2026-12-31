@@ -5,6 +5,7 @@ import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.syncedChapterUrl
 import io.grimoire.app.data.local.dao.HISTORY_LISTED
 import io.grimoire.app.data.sync.SourceChapters.Companion.isMarked
+import io.grimoire.reading.Reason
 import io.grimoire.reading.place.PlaceArrival
 import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
@@ -178,7 +179,10 @@ class LibraryMirror(
      */
     private val beforeReader = HashMap<Long, StampedPlace?>()
 
+    private var chapterExchange: ChapterOutbox? = null
+
     private fun forget() {
+        chapterExchange = null
         txSync = null
         chapterRows.clear()
         sourceChapters = null
@@ -280,6 +284,7 @@ class LibraryMirror(
      * so signing back into the same account does not create duplicate categories.
      */
     fun uninstall(sql: SyncSql) {
+        if (sql.hasChapterProtection()) sql.execute("DELETE FROM chapter_holds WHERE account IS NOT NULL")
         triggers(sql).keys.forEach { sql.execute("DROP TRIGGER $it") }
         sql.execute("DELETE FROM sync_changes")
         if (hasMarkActionsTable(sql)) {
@@ -320,6 +325,14 @@ class LibraryMirror(
             val lastAction = if (hasMarkActionsTable(sql)) {
                 sql.query("SELECT COALESCE(MAX(id), 0) FROM $MARK_ACTIONS") { it.long(0)!! }.single()
             } else 0L
+            val incoming = passFor(sql, sync)
+            incoming.exchange.release { record ->
+                when (record) {
+                    is SyncRecord.ChapterState -> incoming.show(record, respectUncollectedNotes = true, preservePrivate = true)
+                    is SyncRecord.Resume -> incoming.show(record, respectUncollectedNotes = true)
+                    else -> Unit
+                }
+            }
             if (before == 0L && lastAction == 0L) return false
             val state = sync.state() ?: return false
             if (lastAction > 0L && !state.features.chapterMarks) {
@@ -480,8 +493,10 @@ class LibraryMirror(
             is SyncRecord.Novel -> pass.show(record)
             is SyncRecord.Category -> pass.show(record)
             is SyncRecord.ChapterState -> {
-                if (previous != null) pass.replaced(previous, record)
-                pass.show(record, known = previous.place())
+                if (!pass.accepts(record, pulling = true)) return
+                val prior = previous?.takeIf { pass.accepts(it) }
+                if (prior != null) pass.replaced(prior, record)
+                pass.show(record, known = prior.place())
                 if (pass.sources.hasNovel(record.chapterUrl.substringBeforeLast('/', ""))) pulledEditions += record.novelId
             }
             is SyncRecord.Resume -> pass.show(record)
@@ -500,6 +515,7 @@ class LibraryMirror(
             is SyncRecord.Novel -> pass.show(record.copy(inLibrary = false))
             is SyncRecord.Category -> pass.remove(record)
             is SyncRecord.ChapterState -> {
+                if (!pass.accepts(record)) return
                 // The old chapter is about to disappear from the cache. An
                 // unfavorited book cannot be written until it returns.
                 record.progress?.fraction?.takeIf { it > 0.0 }?.let { fraction ->
@@ -582,6 +598,9 @@ class LibraryMirror(
         pass.sendOvertaken(pulledEditions)
         pulledEditions.clear()
     }
+
+    override suspend fun recheckChapters(sql: SyncSql, sync: SyncTransaction, entries: List<QueuedEdit>): Boolean =
+        passFor(sql, sync).exchange.check(entries).also { if (it) forgetOutboxCaches() }
 
     override suspend fun looksFirst(sql: SyncSql, sync: SyncTransaction, edit: SyncEdit): Boolean {
         val url = when (edit) {
@@ -781,6 +800,28 @@ class LibraryMirror(
         private val chapterNotes: Map<Long, Note> = emptyMap(),
         private val actionChapters: Set<Long> = emptySet(),
     ) {
+        val exchange: ChapterOutbox get() = chapterExchange ?: ChapterOutbox(sql, sync).also { chapterExchange = it }
+
+        private fun blocked(row: ChapterRow) = exchange.book(row.novelLocalId)?.blocked(row.url, expected = row.localId)
+
+        fun accepts(record: SyncRecord.ChapterState, local: Long? = libraryRow(record.novelId), pulling: Boolean = false): Boolean {
+            local ?: return true
+            val book = (if (pulling) exchange.pullBook(local) else exchange.book(local)) ?: return true
+            if (book.accepts(record)) return true
+            if (record.seq > 0 && !book.detached(record.chapterUrl, record.hlc)) {
+                exchange.remember(book, record.chapterUrl, resume = false)
+            }
+            return false
+        }
+
+        private fun accepts(record: SyncRecord.Resume, local: Long): Boolean {
+            val book = exchange.book(local) ?: return true
+            if (book.accepts(record)) return true
+            val address = book.address(record.chapterId)
+            if (address != null && !book.detached(address, record.hlc)) exchange.remember(book, address, resume = true)
+            return false
+        }
+
         private val noted = chapterNotes.keys + actionChapters
         private val records = SyncRecords(sql)
         val sources: SourceChapters get() = sourceChapters ?: SourceChapters(sql).also { sourceChapters = it }
@@ -916,7 +957,9 @@ class LibraryMirror(
          * takes the place of the refused edits: they leave the queue.
          */
         private suspend fun queued(ref: RecordRef, weighing: Boolean = false): Pair<List<SyncEdit>, List<SyncEdit>> {
-            val (refused, waiting) = sync.queuedFor(ref, 0).partition { it.rejection != null }
+            val entries = sync.queuedFor(ref, 0)
+            val checked = if (ref.kind == RecordKind.RESUME && exchange.check(entries)) sync.queuedFor(ref, 0) else entries
+            val (refused, waiting) = checked.partition { it.rejection != null }
             if (weighing && refused.isNotEmpty()) sync.dequeue(refused.map { it.position })
             return waiting.map { it.edit } to refused.map { it.edit }
         }
@@ -929,7 +972,9 @@ class LibraryMirror(
                     .filter { it.rejection == null }
                     .map { entry ->
                         val edit = entry.edit as SyncEdit.PutChapterMarks
-                        entry to edit.chapters.associateBy { it.chapterUrl }
+                        val book = libraryRow(novelId)?.let(exchange::book)
+                        entry to edit.chapters.filterNot { book?.detached(it.chapterUrl, entry.hlc) == true }
+                            .associateBy { it.chapterUrl }
                     }
             }
             val settling = sync.settlingOutboxPosition()
@@ -949,7 +994,9 @@ class LibraryMirror(
             val singleWaiting: List<QueuedEdit>
             val refused: List<QueuedEdit>
             if (hasSingleWaiting || hasSingleRefused) {
+                val book = row?.let { exchange.book(it.novelLocalId) }
                 val partitioned = sync.queuedFor(RecordRef(RecordKind.CHAPTER_STATE, chapterId), 0)
+                    .filterNot { book?.detached(chapterUrl, it.hlc) == true }
                     .partition { entry ->
                         // Recollecting a place or label cannot turn a parked
                         // unchanged request into a new mark at the note's time.
@@ -1190,6 +1237,7 @@ class LibraryMirror(
             }.firstOrNull() ?: return
             val (novelId, chapterId, chapterUrl) = found
             val stored = records.chapterState(chapterId)
+            if (stored != null && !accepts(stored)) return
             when {
                 stored?.progress != null -> show(stored, progressOnly = true, known = known)
                 reset -> show(
@@ -1441,6 +1489,13 @@ class LibraryMirror(
                     skippedIds += chId
                     continue
                 }
+                val reason = blocked(row)
+                if (reason != null) {
+                    if (reason == Reason.VERIFY) holdChange(novelId, row.copy(read = action.read), setOf(READ),
+                        action.at, true, if (!pair.second) action.epoch ?: "" else null)
+                    skippedIds += chId
+                    continue
+                }
                 activeItems += pair to row
             }
 
@@ -1461,13 +1516,15 @@ class LibraryMirror(
                 val (pair, row) = activeItems[index]
                 val (localId, changed) = pair
                 val id = chapterSyncIds[index]
-                val record = storedById[id]
+                val record = storedById[id]?.takeIf { accepts(it, row.novelLocalId) }
                 val item = MarkActionChapterItem(localId, changed, row, record)
 
                 val singleWaiting: List<QueuedEdit>
                 val refused: List<QueuedEdit>
                 if (id in waitingSingleIds || id in refusedSingleIds) {
+                    val book = exchange.book(row.novelLocalId)
                     val partitioned = sync.queuedFor(RecordRef(RecordKind.CHAPTER_STATE, id), 0)
+                        .filterNot { book?.detached(row.url, it.hlc) == true }
                         .partition { it.rejection != null }
                     refused = partitioned.first
                     singleWaiting = partitioned.second
@@ -1706,7 +1763,9 @@ class LibraryMirror(
                 for (chapter in returning) {
                     val url = syncedChapterUrl(chapter.url) ?: continue
                     val chapterId = SyncIds.chapterId(novel.novelId, url)
+                    if (blocked(chapter) != null) continue
                     val held = storedById[chapterId]
+                    if (held != null && !accepts(held, chapter.novelLocalId)) continue
                     val stored = held?.takeUnless { isOfAnother(chapter, it.chapterTitle, it.hlc) }
                     // A missing record normally imports local reading. A restore
                     // that explicitly took back this same place must not re-send it.
@@ -1754,7 +1813,7 @@ class LibraryMirror(
             }
             // With chapterMarks enabled, batch eligible newly-read chapters into a single whole-list entry,
             // while bounding peeled singles to at most `limit` per transaction in strict `c.id` order.
-            val unnoted = chapters.filter { it.localId !in noted }
+            val unnoted = chapters.filter { it.localId !in noted && blocked(it) == null }
             val onlyHere = loadOnlyHereIds()
             val incogProgress = loadIncognitoProgressIds()
             val waitingSingleIds = loadWaitingSingleChapterIds()
@@ -1775,10 +1834,16 @@ class LibraryMirror(
                 }
                 val id = SyncIds.chapterId(novel.novelId, row.url)
                 val record = storedById[id]
+                if (record != null && !accepts(record, row.novelLocalId)) {
+                    singleIds += row.localId
+                    continue
+                }
                 val singleWaiting: List<QueuedEdit>
                 val refused: List<QueuedEdit>
                 if (id in waitingSingleIds || id in refusedSingleIds) {
+                    val book = exchange.book(row.novelLocalId)
                     val partitioned = sync.queuedFor(RecordRef(RecordKind.CHAPTER_STATE, id), 0)
+                        .filterNot { book?.detached(row.url, it.hlc) == true }
                         .partition { it.rejection != null }
                     refused = partitioned.first
                     singleWaiting = partitioned.second
@@ -1979,11 +2044,21 @@ class LibraryMirror(
             bulkClearRequests: Boolean = false,
         ) {
             if (syncedChapterUrl(stored.url) == null) return
+            val reason = blocked(stored)
+            if (reason != null) {
+                if (reason == Reason.VERIFY) holdChange(novelId, stored, noted, changedAt, forceRequestedRead, requestEpoch)
+                return
+            }
             var row = stored
             var fields = noted
             var forcedRead = forceRequestedRead
             val id = SyncIds.chapterId(novelId, row.url)
-            val held = if (hasPreloadedRecord) preloadedRecord else records.chapterState(id)
+            val offered = if (hasPreloadedRecord) preloadedRecord else records.chapterState(id)
+            val held = offered?.takeIf { accepts(it, row.novelLocalId) }
+            if (offered != null && held == null && !forcedRead && fields.none { it == READ || it == PROGRESS || it == ASKED }) {
+                if (NEW in fields) reconcileStoredResume(novelId, id, row)
+                return
+            }
             // The record of another edition's chapter says nothing about this one. What goes out then says all
             // there is to say, so that no mark or place of that chapter stays under the title of this one.
             val ofAnother = isOfAnother(row, held?.chapterTitle, held?.hlc)
@@ -2194,6 +2269,26 @@ class LibraryMirror(
             read = read ?: ReadIntent(row.read, ReadCause.EXPLICIT), progress = progress ?: ChapterProgress(place ?: 0.0),
         )
 
+        /** A temporarily doubtful row can still receive a real public tap. Keep its original stamp. */
+        private suspend fun holdChange(
+            novelId: String, row: ChapterRow, fields: Set<String>, at: Long, bulk: Boolean, epoch: String?,
+        ) {
+            val marked = (bulk || READ in fields || ASKED in fields) && !isOnlyHere(row.localId)
+            val progress = row.progress?.takeIf { PROGRESS in fields && !isIncognitoProgress(row.localId) }
+            if (!marked && progress == null) return
+            val edit = SyncEdit.PutChapterState(
+                SyncIds.chapterId(novelId, row.url), novelId, row.url,
+                read = if (marked) ReadIntent(row.read, if (bulk) ReadCause.BULK else ReadCause.EXPLICIT) else null,
+                firstReadAt = row.firstReadAt?.takeIf { marked && epoch == null && it >= EARLIEST_FIRST_READ },
+                progress = progress?.let { ChapterProgress(it) },
+                chapterTitle = row.label.title, chapterNumber = row.label.number,
+            )
+            val entry = sync.queueWithRequestOrigin(edit, at, clock.monotonicAt(at), clock.generation(), anchor(),
+                epoch, ALL_UNCHANGED_MASK.takeIf { epoch != null }, epoch?.let { requestStamp(row.localId, at) }) ?: return
+            exchange.check(listOf(entry))
+            if (marked) forgetAsked(row.localId)
+        }
+
         private suspend fun reconcileStoredResume(novelId: String, chapterId: String, row: ChapterRow) {
             val stored = records.resume(novelId) ?: return
             if (stored.chapterId == chapterId) applyResume(stored, row.novelLocalId, row)
@@ -2224,6 +2319,10 @@ class LibraryMirror(
                         syncedChapterUrl(it) != null && SyncIds.chapterId(novel.novelId, it) == resumeId
                     }
                 } ?: continue
+                val book = exchange.book(localId)
+                if (blocked(chapter) != null || moved.getValue(chapter.localId).moved.any { old ->
+                    book?.ledger?.urls?.get(old)?.let { it.permanent != null || it.doubted || it.verifying } == true
+                }) continue
                 val id = SyncIds.chapterId(novel.novelId, chapter.url)
                 if (id == resumeId) continue
                 sync.queue(
@@ -2244,6 +2343,22 @@ class LibraryMirror(
         /** The reader opened the chapter at [opened] of the novel in row [localId]. */
         private suspend fun resumed(localId: Long, opened: String?, at: Long, openedId: Long = 0L) {
             val url = opened?.let { currentUrl(localId, it) }
+            if (url != null) {
+                val book = exchange.book(localId)
+                val reason = book?.blocked(url)
+                if (reason != null) {
+                    if (reason == Reason.VERIFY) {
+                        val id = book.wireId ?: return
+                        val label = book.owner(url)?.label ?: return
+                        val edit = SyncEdit.PutResume(id, SyncIds.chapterId(id, url),
+                            chapterTitle = SyncLimits.chapterTitle(label.title), chapterNumber = SyncLimits.chapterNumber(label.number))
+                        // A held resume cannot coalesce away a different, safe one.
+                        val entry = sync.queueAt(edit, stampOf(at) ?: return, at) ?: return
+                        exchange.check(listOf(entry))
+                    }
+                    return
+                }
+            }
             if (url != null && hasMirroredResumesTable()) {
                 val prior = readMirroredResume(localId)
                 if (prior != null) {
@@ -2266,11 +2381,13 @@ class LibraryMirror(
          * last one in this device's history, and only if sync knows of none: it may be old.
          */
         private suspend fun resume(novelId: String, localId: Long, url: String?, at: Long, openedId: Long = 0L) {
-            var known = records.resume(novelId)?.let { it.chapterId to Label(it.chapterTitle, it.chapterNumber) }
+            val stored = records.resume(novelId)
+            var known = stored?.takeIf { accepts(it, localId) }?.let { it.chapterId to Label(it.chapterTitle, it.chapterNumber) }
             for (edit in waiting(RecordRef(RecordKind.RESUME, novelId), weighing = true)) {
                 if (edit is SyncEdit.PutResume) known = edit.chapterId to Label(edit.chapterTitle, edit.chapterNumber)
             }
-            if (url == null && known != null) return
+            // A withheld Resume is still a claim on the account. Only a fresh opening may replace it.
+            if (url == null && (known != null || stored != null)) return
             val chapter = if (url != null) {
                 sql.query("SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? AND c.url = ? LIMIT 1", listOf(localId, url), ::chapterRow)
             } else {
@@ -2280,9 +2397,10 @@ class LibraryMirror(
                     listOf(localId), ::chapterRow,
                 )
             }.firstOrNull()?.takeIf { syncedChapterUrl(it.url) != null } ?: return
+            if (blocked(chapter) != null) return
             val id = SyncIds.chapterId(novelId, chapter.url)
             if (known != id to chapter.label) {
-                val markedReadAfterOpen = chapter.read && records.chapterState(id)?.read != true && openedId > 0L &&
+                val markedReadAfterOpen = chapter.read && records.chapterState(id)?.takeIf { accepts(it, localId) }?.read != true && openedId > 0L &&
                     sql.query(
                         "SELECT 1 FROM sync_changes WHERE kind = '$CHAPTER' AND localId = ? AND field = '$READ' AND id > ? LIMIT 1",
                         listOf(chapter.localId, openedId),
@@ -2312,7 +2430,7 @@ class LibraryMirror(
                 val page = sync.queued(after, 200)
                 for (entry in page) {
                     if (entry.rejection == null && entry.batch == null && entry.edit is SyncEdit.PutResume) {
-                        waitingResumes += entry
+                        if (!exchange.check(listOf(entry))) waitingResumes += entry
                     }
                 }
                 if (page.size < 200) break
@@ -2331,7 +2449,7 @@ class LibraryMirror(
                 fun ofAnother(chapterId: String, title: String?, hlc: Hlc) = chapters.any {
                     isOfAnother(it, title, hlc) && syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == chapterId
                 }
-                val arriving = records.resume(edit.novelId)
+                val arriving = records.resume(edit.novelId)?.takeIf { accepts(it, novelRow) }
                     ?.takeUnless { it.hlc.deviceId == deviceId || ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
                 val waitingIndex = chapters.indexOfFirst {
                     syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == edit.chapterId
@@ -2342,7 +2460,7 @@ class LibraryMirror(
                     }.takeIf { it >= 0 }
                 }
 
-                val syncedWaitingChapter = records.chapterState(edit.chapterId)?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
+                val syncedWaitingChapter = records.chapterState(edit.chapterId)?.takeIf { accepts(it, novelRow) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
                 val waitingUrl = waitingIndex?.let { chapters[it].url } ?: syncedWaitingChapter?.chapterUrl
                 val latestWaitingRead = if (waitingUrl != null) {
                     chapterEdits(edit.novelId, edit.chapterId, waitingUrl, row = waitingIndex?.let(chapters::get)).waiting
@@ -2356,7 +2474,7 @@ class LibraryMirror(
                 val waitingArrivedRead = syncedWaitingChapter != null && syncedWaitingChapter.read &&
                     syncedWaitingChapter.hlc.deviceId != deviceId && !localUnreadWaiting
 
-                val arrivingRecord = arriving?.let { records.chapterState(it.chapterId) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
+                val arrivingRecord = arriving?.let { records.chapterState(it.chapterId) }?.takeIf { accepts(it, novelRow) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
                 val arrivingUrl = arrivingIndex?.let { chapters[it].url } ?: arrivingRecord?.chapterUrl
                 val arrivingFinishWaitingHere = arriving != null &&
                     arrivingRecord?.read != true &&
@@ -2672,6 +2790,7 @@ class LibraryMirror(
         ) {
             // Outside the library a novel's chapters are not sync's to write. They are weighed when it enters.
             val novelRow = libraryRow(record.novelId)?.takeIf { it !in entering } ?: return
+            if (!accepts(record, novelRow)) return
             val rows = if (returningRow != null) mutableListOf(returningRow)
             else novelChapterRows(novelRow)[record.chapterUrl] ?: return
             val reset = record.progress == null && (known != null || returningRow != null)
@@ -2745,7 +2864,7 @@ class LibraryMirror(
 
         suspend fun remove(record: SyncRecord.Resume) {
             val novelRow = mirroredResumeNovelRow(record.novelId)?.takeIf { it !in entering } ?: return
-            if (waiting(record.ref).any { it is SyncEdit.PutResume }) return
+            if (!accepts(record, novelRow) || waiting(record.ref).any { it is SyncEdit.PutResume }) return
             revertMirroredResume(novelRow, revertLastReadAt = true)
         }
 
@@ -2780,7 +2899,7 @@ class LibraryMirror(
             chapter: ChapterRow,
             respectUncollectedNotes: Boolean = false,
         ) {
-            if (isIncognito() || isOfAnother(chapter, record.chapterTitle, record.hlc)) return
+            if (isIncognito() || !accepts(record, novelRow) || isOfAnother(chapter, record.chapterTitle, record.hlc)) return
             if (waiting(record.ref).any { it is SyncEdit.PutResume }) return
             if (respectUncollectedNotes && hasUncollectedNote(RESUME, novelRow, OPENED)) return
             val state = sync.state()
@@ -2833,8 +2952,16 @@ class LibraryMirror(
                         )
                 }
                 val existing = sql.query(
-                    "SELECT id, openedAt FROM reading_history WHERE sourcePackage = ? AND novelUrl = ? AND chapterUrl = ?",
-                    listOf(sourcePackage, novel.url, chapter.url),
+                    "SELECT id, openedAt FROM reading_history WHERE (novelId=? AND chapterId=?) OR " +
+                        "(sourcePackage=? AND novelUrl=? AND chapterUrl=? AND (novelId=? OR novelId IS NULL) " +
+                        "AND (chapterId IS NULL OR NOT EXISTS (SELECT 1 FROM chapters WHERE id=reading_history.chapterId)) " +
+                        "AND (SELECT COUNT(*) FROM chapters WHERE novelId=? AND url=?)=1 " +
+                        "AND trim(chapterUrl)!='' AND substr(ltrim(chapterUrl),1,1)!='#' " +
+                        "AND NOT EXISTS (SELECT 1 FROM chapter_addresses a WHERE a.sourceId=? AND a.novelUrl=? " +
+                        "AND a.book=0 AND a.url=? AND (a.permanent IS NOT NULL OR a.doubted OR a.verifying))) " +
+                        "ORDER BY (chapterId IS ?) DESC, openedAt DESC, id DESC LIMIT 1",
+                    listOf(novelRow, chapter.localId, sourcePackage, novel.url, chapter.url, novelRow, novelRow,
+                        chapter.url, novel.sourceId, novel.url, chapter.url, chapter.localId),
                 ) { it.long(0)!! to it.long(1)!! }.firstOrNull()
                 trackedPreviousOpenedAt = when {
                     existing == null -> null
@@ -2848,8 +2975,9 @@ class LibraryMirror(
                 } else if (existing != null) {
                     sql.execute(
                         "UPDATE reading_history SET novelId = ?, novelTitle = ?, novelThumbnailUrl = ?, " +
-                            "chapterName = ?, chapterNumber = ?, openedAt = ? WHERE id = ?",
-                        listOf(novelRow, novel.title, novel.thumbnailUrl, chapterName, chapter.rawChapterNumber, resumeAt, existing.first),
+                            "chapterName = ?, chapterNumber = ?, openedAt = ?, chapterId = ?, chapterUrl = ? WHERE id = ?",
+                        listOf(novelRow, novel.title, novel.thumbnailUrl, chapterName, chapter.rawChapterNumber, resumeAt,
+                            chapter.localId, chapter.url, existing.first),
                     )
                     trackedHistoryId = existing.first
                 } else {
@@ -2938,10 +3066,10 @@ class LibraryMirror(
         ): Long {
             sql.execute(
                 "INSERT INTO reading_history (sourcePackage, novelId, novelUrl, novelTitle, novelThumbnailUrl, " +
-                    "chapterUrl, chapterName, chapterNumber, openedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "chapterUrl, chapterName, chapterNumber, openedAt, chapterId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 listOf(
                     sourcePackage, novelRow, novel.url, novel.title, novel.thumbnailUrl,
-                    chapter.url, chapterName, chapter.rawChapterNumber, openedAt,
+                    chapter.url, chapterName, chapter.rawChapterNumber, openedAt, chapter.localId,
                 ),
             )
             return sql.query("SELECT last_insert_rowid()") { it.long(0)!! }.single()
@@ -3249,6 +3377,10 @@ class LibraryMirror(
                     syncedChapterUrl(row.text(1))?.let { urls[row.long(0)!!] = it }
                 }
             }
+            if (urls.isNotEmpty() && sql.hasChapterProtection()) {
+                val book = ExchangeBook.read(sql, novelLocalId)
+                urls.entries.removeAll { (id, url) -> book?.blocked(url, expected = id) != null }
+            }
             val known = SyncRecords(sql).readChapterUrls(novelId, urls.values.toSet())
             val different = urls.filterValues { (it in known) != read }.keys
             for (chunk in different.chunked(MAX_ARGUMENTS)) {
@@ -3496,7 +3628,9 @@ class LibraryMirror(
             // had, for what else knows the chapter by it.
             "chapter_moved" to "AFTER UPDATE OF url, novelId ON chapters " +
                 "WHEN (OLD.url != NEW.url OR OLD.novelId != NEW.novelId) AND $OF_LIBRARY_NOVEL " +
-                "BEGIN UPDATE $MIRRORED_RESUMES SET chapterUrl = NEW.url WHERE novelId = NEW.novelId AND chapterUrl = OLD.url; " +
+                "BEGIN UPDATE $MIRRORED_RESUMES SET chapterUrl = NEW.url WHERE novelId = NEW.novelId AND chapterUrl = OLD.url " +
+                "AND OLD.novelId=NEW.novelId AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.novelId=NEW.novelId " +
+                "AND c.id!=NEW.id AND c.url IN (OLD.url,NEW.url)); " +
                 "${note(CHAPTER, "NEW.id", NEW, "NULL, CASE WHEN OLD.novelId = NEW.novelId THEN OLD.url END")} END",
             // As [PlaceRule.moved] has it. Manual read marks apply in Incognito too; private progress does not.
             "place_reached" to "AFTER UPDATE OF readProgress, read ON chapters " +

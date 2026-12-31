@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Otomatik</string>
     <string name="reader_orientation_landscape">Yatay</string>
     <string name="reader_orientation_portrait">Dikey</string>
-    <string name="reader_place_not_saved">Bu bölümde kaldığınız yer kaydedilmez.</string>
+    <string name="reader_place_on_device">Bu bölümdeki okuma ilerlemeniz bu cihazda kalır.</string>
+    <string name="reader_no_saved_text">Bu bölümün metni bu cihazda kayıtlı değil.</string>
     <string name="reader_position_lost">Bu bölümde kaldığınız yer bulunamadı</string>
     <string name="reader_reload_chapter">Bölümü yeniden yükle</string>
     <string name="reader_settings_animate_grimoire">“grimoire” kelimesini canlandır</string>
@@ -45,4 +46,14 @@
     <string name="tts_show_all_languages">Tüm dilleri göster</string>
     <string name="tts_usage_summary_reset">%2$,d karakterden %1$,d tanesi kullanıldı, sıfırlanma: %3$s</string>
     <string name="tts_voice_paid">Yalnızca ücretli planda</string>
+    <string name="review_saved">İncelenecek kayıtlı bölümler (%1$d)</string>
+    <string name="review_delete_all">Tümünü sil</string>
+    <string name="review_delete_question">Bu kitabın kayıtlı tüm kopyaları silinsin mi?</string>
+    <string name="review_delete_one">“%1$s” bölümünün kayıtlı kopyası silinsin mi?</string>
+    <string name="review_text">Metin</string>
+    <string name="review_mark">Okuma işareti</string>
+    <string name="review_place">Konum</string>
+    <string name="review_shared">Site, birden çok bölüm için aynı bağlantıyı kullandı.</string>
+    <string name="review_changed">Bu bağlantıdaki bölüm değişti.</string>
+    <string name="review_missing">Bölüm listeden kaldırıldı.</string>
 </resources>

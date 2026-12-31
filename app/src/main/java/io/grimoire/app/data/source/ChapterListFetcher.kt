@@ -5,12 +5,13 @@ import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.source.web.ChapterListSource
 import io.grimoire.api.source.web.CursorPaginatedSource
 import io.grimoire.api.source.web.PaginatedSource
-import io.grimoire.api.source.web.getAllChapters
 import io.grimoire.api.source.Source
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Hard ceiling on how many chapter-list pages [fetchAllChapters] will walk for a
@@ -41,6 +42,15 @@ const val PAGE_RETRY_DELAY_MS = 1_000L
 class TruncatedChapterListException(page: Int) : Exception(
     "Chapter list page $page returned no chapters but the list continues past it — transient source failure",
 )
+
+/** Keep the original observations beside the list accepted by the existing page filters. */
+internal class FetchedChapterList(
+    val listed: List<Chapter>,
+    val pages: List<List<Chapter>> = emptyList(),
+) : AbstractList<Chapter>() {
+    override val size get() = listed.size
+    override fun get(index: Int) = listed[index]
+}
 
 /**
  * Fetches the full chapter list for [novel] from [src].
@@ -76,10 +86,30 @@ suspend fun fetchAllChapters(
     onPageProgress: (page: Int, totalPages: Int?) -> Unit = { _, _ -> },
 ): List<Chapter> {
     if (src is CursorPaginatedSource) {
-        return src.getAllChapters(novel, maxPages) { page -> onPageProgress(page, null) }
+        require(maxPages > 0)
+        val all = mutableListOf<Chapter>()
+        val pages = mutableListOf<List<Chapter>>()
+        val seen = mutableSetOf<String>()
+        val cursors = mutableSetOf<String>()
+        var cursor: String? = null
+        for (page in 1..maxPages) {
+            currentCoroutineContext().ensureActive()
+            val result = src.getChapterList(novel, cursor)
+            onPageProgress(page, null)
+            val next = result.nextCursor
+            check(next == null || next.isNotBlank()) { "Chapter list page $page returned a blank continuation cursor" }
+            pages.add(result.chapters)
+            val fresh = result.chapters.filter { seen.add(it.url) }
+            check(fresh.isNotEmpty() || next == null) { "Chapter list page $page has a continuation but no new chapters" }
+            all += fresh
+            if (next == null) return FetchedChapterList(all, pages)
+            check(cursors.add(next)) { "Chapter list page $page repeated continuation cursor $next" }
+            cursor = next
+        }
+        error("Chapter list exceeded the $maxPages-page limit")
     }
     if (src !is PaginatedSource) {
-        return (src as? ChapterListSource)?.getChapterList(novel) ?: emptyList()
+        return FetchedChapterList((src as? ChapterListSource)?.getChapterList(novel).orEmpty())
     }
     // A broken getPageCount must not take the whole fetch down — fall back to
     // the heuristic walk, which is what pre-1.2.0 sources get anyway.
@@ -103,6 +133,7 @@ private suspend fun fetchDeclaredPages(
     onPageProgress: (page: Int, totalPages: Int?) -> Unit,
 ): List<Chapter> {
     val all = mutableListOf<Chapter>()
+    val raw = mutableListOf<List<Chapter>>()
     val seen = mutableSetOf<String>()
     var start = 1
     while (start <= totalPages) {
@@ -112,13 +143,15 @@ private suspend fun fetchDeclaredPages(
         }
         onPageProgress(pages.last(), totalPages)
         for (i in batches.indices) {
-            var fresh = batches[i].filter { it.url !in seen }.distinctBy { it.url }
+            var page = batches[i]
+            var fresh = page.filter { it.url !in seen }.distinctBy { it.url }
             if (fresh.isEmpty()) {
                 if (retryDelayMs > 0) delay(retryDelayMs)
-                fresh = src.getChapterList(novel, pages[i])
-                    .filter { it.url !in seen }
+                page = src.getChapterList(novel, pages[i])
+                fresh = page.filter { it.url !in seen }
                     .distinctBy { it.url }
             }
+            raw.add(page)
             // The source itself said this page exists — empty means failure,
             // never end-of-list.
             if (fresh.isEmpty()) throw TruncatedChapterListException(pages[i])
@@ -127,7 +160,7 @@ private suspend fun fetchDeclaredPages(
         }
         start += window
     }
-    return all
+    return FetchedChapterList(all, raw)
 }
 
 /** Heuristic walk for sources without a declared count: stop on empty/no-new pages. */
@@ -140,6 +173,7 @@ private suspend fun fetchHeuristically(
     onPageProgress: (page: Int, totalPages: Int?) -> Unit,
 ): List<Chapter> {
     val all = mutableListOf<Chapter>()
+    val raw = mutableListOf<List<Chapter>>()
     val seen = mutableSetOf<String>()
     var start = 1
     while (start <= maxPages) {
@@ -151,13 +185,15 @@ private suspend fun fetchHeuristically(
         onPageProgress(pages.last(), null)
         var stop = false
         for (i in batches.indices) {
-            var fresh = batches[i].filter { it.url !in seen }.distinctBy { it.url }
+            var page = batches[i]
+            var fresh = page.filter { it.url !in seen }.distinctBy { it.url }
             if (fresh.isEmpty()) {
                 if (retryDelayMs > 0) delay(retryDelayMs)
-                fresh = src.getChapterList(novel, pages[i])
-                    .filter { it.url !in seen }
+                page = src.getChapterList(novel, pages[i])
+                fresh = page.filter { it.url !in seen }
                     .distinctBy { it.url }
             }
+            raw.add(page)
             if (fresh.isEmpty()) {
                 val laterHasContent = (i + 1 until batches.size).any { j ->
                     batches[j].any { it.url !in seen }
@@ -172,5 +208,5 @@ private suspend fun fetchHeuristically(
         if (stop) break
         start += window
     }
-    return all
+    return FetchedChapterList(all, raw)
 }

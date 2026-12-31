@@ -665,6 +665,7 @@
     <string name="novel_edit_details">세부정보 수정</string>
     <string name="novel_download_delete_all_title">다운로드를 모두 삭제할까요?</string>
     <string name="novel_download_delete_all_message">소스에 남아 있는 동안에는 챕터를 다시 다운로드할 수 있어요.</string>
+    <string name="download_delete_permanent">이 중 %1$d개 챕터는 다시 다운로드할 수 없습니다.</string>
     <string name="novel_source_missing_error">이 소설의 소스가 설치되어 있지 않아요.</string>
     <string name="novel_migrate_failed_message">변경된 내용이 없어요. 다시 시도하세요.</string>
     <string name="novel_read_progress">%2$d개 중 %1$d개 읽음</string>
