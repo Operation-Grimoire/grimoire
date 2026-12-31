@@ -31,7 +31,7 @@ import javax.inject.Inject
 class DownloadsViewModel @Inject constructor(
     private val chapterDao: ChapterDao,
     private val novelDao: NovelDao,
-    private val downloadManager: DownloadManager,
+    internal val downloadManager: DownloadManager,
     private val extensionManager: ExtensionManager,
     runs: DownloadRuns,
     problems: DownloadProblems,
@@ -78,7 +78,6 @@ class DownloadsViewModel @Inject constructor(
     fun cancelAllFailed(novelId: Long) = downloadManager.cancelAllFailed(novelId)
     fun moveToTopOfQueue(novelId: Long) = downloadManager.moveToTopOfQueue(novelId)
     fun cancel(chapters: List<ChapterEntity>) = downloadManager.cancelDownloads(chapters)
-    fun deleteDownload(chapter: ChapterEntity) = downloadManager.deleteDownload(chapter)
     fun redownloadChapters(chapters: List<ChapterEntity>) =
         downloadManager.enqueue(chapters.filter { !it.locked }, force = true)
 }

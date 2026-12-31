@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">Spaziatura paragrafi</string>
     <string name="upgrade_preparing">Tieni aperto Grimoire durante il backup e l’aggiornamento della libreria.</string>
     <string name="upgrade_retry">L’aggiornamento si è fermato. I tuoi dati ci sono ancora. Riprova.</string>
+    <string name="upgrade_skip_settings">Continua senza queste impostazioni</string>
+    <string name="upgrade_skip_restore">Continua senza ripristinare</string>
     <string name="upgrade_copy">Backup precedente all’aggiornamento (circa %1$s)</string>
     <string name="upgrade_copy_info">Il file può contenere libri nascosti e attività di lettura private. Salva una copia prima di disinstallare Grimoire.</string>
     <string name="upgrade_delete_damaged">Eliminare il file della libreria danneggiato dal dispositivo?</string>
@@ -243,12 +245,12 @@
     <string name="upgrade_delete_failed">Impossibile eliminare il backup.</string>
     <string name="upgrade_space">Libera ancora circa %1$s e riprova. Non cancellare i dati di Grimoire. Perderesti la libreria.</string>
     <string name="upgrade_damaged">La libreria è danneggiata. Grimoire ha conservato l’originale. Salva una copia per la riparazione.</string>
-    <string name="upgrade_raw">Raccolta aggiornata. Grimoire ha conservato il database originale in Impostazioni → Backup. Questo ZIP serve solo per la riparazione.</string>
+    <string name="upgrade_raw">Libreria aggiornata. Grimoire ha conservato il database originale in Impostazioni → Backup. Questo ZIP serve solo per la riparazione.</string>
     <string name="upgrade_private">Questo file contiene dati privati. Condividilo solo con persone di cui ti fidi.</string>
     <string name="upgrade_saved">Copia salvata.</string>
     <string name="upgrade_fresh">Ricomincia</string>
-    <string name="upgrade_reset">I libri, i download e i progressi di lettura attuali verranno rimossi dalla raccolta. Puoi ripristinare solo i dati del backup. Il file danneggiato rimane in Impostazioni → Backup finché non lo elimini.</string>
-    <string name="upgrade_damaged_copy">Raccolta danneggiata (circa %1$s)</string>
+    <string name="upgrade_reset">I libri, i download e i progressi di lettura attuali verranno rimossi dalla libreria. Puoi ripristinare solo i dati del backup. Il file danneggiato rimane in Impostazioni → Backup finché non lo elimini.</string>
+    <string name="upgrade_damaged_copy">Libreria danneggiata (circa %1$s)</string>
     <string name="backup_incomplete_title">Salvare un backup incompleto?</string>
     <string name="backup_incomplete_question">Alcuni capitoli hanno lo stesso link o sono da verificare. Voci che rimarranno su questo dispositivo: %1$d.</string>
     <string name="backup_save_rest">Salva il resto</string>

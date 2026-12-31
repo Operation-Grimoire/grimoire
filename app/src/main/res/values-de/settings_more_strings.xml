@@ -234,6 +234,8 @@
     <string name="reader_paragraph_spacing">Absatzabstand</string>
     <string name="upgrade_preparing">Lass Grimoire geöffnet, während deine Bibliothek gesichert und aktualisiert wird.</string>
     <string name="upgrade_retry">Die Aktualisierung wurde angehalten. Deine Daten sind noch da. Versuche es erneut.</string>
+    <string name="upgrade_skip_settings">Ohne diese Einstellungen fortfahren</string>
+    <string name="upgrade_skip_restore">Ohne Wiederherstellung fortfahren</string>
     <string name="upgrade_copy">Sicherung vor dem Update (etwa %1$s)</string>
     <string name="upgrade_copy_info">Die Datei kann ausgeblendete Bücher und private Leseaktivitäten enthalten. Speichere eine Kopie, bevor du Grimoire deinstallierst.</string>
     <string name="upgrade_delete_damaged">Die beschädigte Bibliotheksdatei von diesem Gerät löschen?</string>

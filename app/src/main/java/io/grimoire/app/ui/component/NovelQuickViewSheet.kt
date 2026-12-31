@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.component
 
+import io.grimoire.app.ui.screen.browse.DeleteDownloadsDialog
 import io.grimoire.ui.component.*
 import io.grimoire.ui.icon.*
 import io.grimoire.ui.novel.NovelActionRow
@@ -100,6 +101,7 @@ private fun QuickViewContent(
     val removal = hiltViewModel<LibraryRemovalViewModel>()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val deletion = DeleteDownloadsDialog(vm.downloadManager)
     val novel by vm.novel.collectAsState()
     val novelId by vm.novelId.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
@@ -213,7 +215,7 @@ private fun QuickViewContent(
                             },
                             onDownload = { if (locked) prompt = true else vm.downloadChapter(it) },
                             onCancelDownload = vm::cancelDownload,
-                            onDeleteDownload = vm::deleteDownload,
+                            onDeleteDownload = { deletion.request(listOf(it)) },
                             onRedownload = vm::redownloadChapter,
                             // Locked rows route through full detail so its unlock dialog handles them.
                             onLockedClick = { dismissAndRun(onOpenDetails) },

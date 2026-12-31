@@ -234,6 +234,8 @@
     <string name="reader_paragraph_spacing">ระยะห่างย่อหน้า</string>
     <string name="upgrade_preparing">เปิด Grimoire ไว้จนกว่าจะสำรองข้อมูลและอัปเดตคลังเสร็จ</string>
     <string name="upgrade_retry">การอัปเดตหยุดลง ข้อมูลยังอยู่ โปรดลองอีกครั้ง</string>
+    <string name="upgrade_skip_settings">ดำเนินการต่อโดยไม่ใช้การตั้งค่าเหล่านี้</string>
+    <string name="upgrade_skip_restore">ดำเนินการต่อโดยไม่กู้คืน</string>
     <string name="upgrade_copy">ข้อมูลสำรองก่อนอัปเดต (ประมาณ %1$s)</string>
     <string name="upgrade_copy_info">ไฟล์นี้อาจมีหนังสือที่ซ่อนและประวัติการอ่านส่วนตัว โปรดบันทึกสำเนาก่อนถอนการติดตั้ง Grimoire</string>
     <string name="upgrade_delete_damaged">ลบไฟล์คลังที่เสียหายออกจากอุปกรณ์นี้ไหม</string>

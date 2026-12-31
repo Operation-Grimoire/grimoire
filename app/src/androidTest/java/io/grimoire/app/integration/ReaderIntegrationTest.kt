@@ -2532,7 +2532,7 @@ class ReaderIntegrationTest {
     }
 
     private fun expectCopy(text: String) {
-        val wrong = context.getString(R.string.error_source_not_available)
+        val wrong = context.getString(R.string.reader_no_saved_text)
         waitFor(hasText(text) or hasText(siblingText) or hasText(wrong))
         compose.onNodeWithText(text).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.reader_place_on_device)).assertExists()
@@ -2624,7 +2624,7 @@ class ReaderIntegrationTest {
         // A missing body can be retried, even when Downloads has no package for its source.
         io { db.chapterDao().deleteContent(11) }
         screen.onActivity { nav.openReader(sharedRoute(11).apply { putString("pkg", "") }) }
-        waitText(context.getString(R.string.error_source_not_available))
+        waitText(context.getString(R.string.reader_no_saved_text))
         compose.onNodeWithText(siblingText).assertDoesNotExist()
         io { db.chapterDao().upsertContent(ChapterContentEntity(11, encodeChapterContent(pages))) }
         compose.onNodeWithText(context.getString(R.string.action_retry)).performClick()
@@ -2910,7 +2910,7 @@ class ReaderIntegrationTest {
         compose.runOnIdle { nav.openReader(readerRoute(pkg, "/lantern", first)) }
         val retry = context.getString(R.string.action_retry)
         val website = context.getString(R.string.action_open_in_webview)
-        waitText(context.getString(R.string.error_source_not_available))
+        waitText(context.getString(R.string.reader_no_saved_text))
         compose.onNodeWithText(retry).assertIsDisplayed()
         compose.onNodeWithText(sharedText).assertDoesNotExist()
         snapshot("shared-missing-source")
@@ -2920,10 +2920,10 @@ class ReaderIntegrationTest {
         try {
             flow.value = original + extension
             compose.onNodeWithText(retry).performClick()
-            waitText(context.getString(R.string.error_source_not_available))
+            waitText(context.getString(R.string.reader_no_saved_text))
             compose.onNodeWithText(website).assertIsDisplayed()
             compose.onNodeWithText(retry).performClick()
-            waitText(context.getString(R.string.error_source_not_available))
+            waitText(context.getString(R.string.reader_no_saved_text))
             assertTrue(requests.isEmpty())
             compose.runOnIdle { nav.popBackStack() }
             waitText("Integration book")

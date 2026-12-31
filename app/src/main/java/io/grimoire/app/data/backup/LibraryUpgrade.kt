@@ -20,7 +20,12 @@ import io.grimoire.app.data.sync.SupportSyncSql
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
@@ -78,13 +83,22 @@ private fun reportFailure(phase: String, failure: Throwable) {
         .joinToString(" / ") { it.javaClass.simpleName })
 }
 
+// This empty marker commits with the restored rows. A reset always starts with a new
+// database. Until the external restore marker is cleared, a restart must retry settings only.
+internal fun SupportSQLiteDatabase.markLibraryRestored() {
+    execSQL("CREATE TABLE recovered_library (done INTEGER)")
+}
+
+internal fun SupportSQLiteDatabase.libraryRestored(): Boolean =
+    query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='recovered_library'").use { it.moveToFirst() }
+
 @Singleton
 class LibraryUpgrade @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settings: DataStore<Preferences>,
     private val backups: Lazy<BackupManager>,
 ) {
-    enum class Status { READY, PREPARING, FAILED, SPACE, DAMAGED, RAW, RESTORE, RESTORE_FAILED }
+    enum class Status { READY, PREPARING, FAILED, SPACE, DAMAGED, RAW, RESTORE, RESTORE_FAILED, SETTINGS_FAILED, RETRY_SETTINGS }
 
     private val status = MutableStateFlow(Status.READY)
     val state = status.asStateFlow()
@@ -123,18 +137,46 @@ class LibraryUpgrade @Inject constructor(
         retries.trySend(Unit)
     }
 
-    internal suspend fun restore() {
-        val result = try {
-            backups.get().restoreFrom(Uri.fromFile(recoveryFile(context)))
-        } catch (failure: OutOfMemoryError) {
-            reportFailure("Restore", failure)
-            null
+    private val restoreLock = Mutex()
+    private var pending: PendingBackupSettings? = null
+
+    internal fun retryRestore() {
+        if (!status.compareAndSet(Status.SETTINGS_FAILED, Status.RETRY_SETTINGS)) {
+            status.compareAndSet(Status.RESTORE_FAILED, Status.RESTORE)
         }
-        if (result is RestoreResult.Success) finishRestore() else status.value = Status.RESTORE_FAILED
+    }
+
+    // A recreated activity can enter here while its predecessor is still finishing.
+    internal suspend fun restore(
+        library: suspend () -> RestoreResult = { backups.get().restoreFrom(Uri.fromFile(recoveryFile(context)), recovery = true) },
+        settingsOnly: suspend (PendingBackupSettings?) -> Boolean = { backups.get().retryRecoverySettings(it) },
+    ) = withContext(Dispatchers.IO + NonCancellable) {
+        restoreLock.withLock {
+            val settings = status.value == Status.RETRY_SETTINGS
+            if (!settings && status.value != Status.RESTORE) return@withLock
+            var applied = settings
+            try {
+                if (settings) {
+                    if (settingsOnly(pending)) finishRestore() else status.value = Status.SETTINGS_FAILED
+                } else {
+                    val result = library()
+                    if (result is RestoreResult.Success) {
+                        applied = true
+                        pending = result.pendingSettings
+                        if (pending == null) finishRestore() else status.value = Status.SETTINGS_FAILED
+                    } else status.value = Status.RESTORE_FAILED
+                }
+            } catch (failure: Throwable) {
+                if (failure !is Exception && failure !is OutOfMemoryError) throw failure
+                reportFailure("Restore", failure)
+                status.value = if (applied) Status.SETTINGS_FAILED else Status.RESTORE_FAILED
+            }
+        }
     }
 
     internal fun finishRestore() {
         damage.restored()
+        pending = null
         status.value = Status.READY
     }
 
@@ -251,6 +293,7 @@ class LibraryUpgrade @Inject constructor(
                                 }
                             }
                             if (corrupt) {
+                                reportFailure("Damaged library", SQLiteDatabaseCorruptException())
                                 status.value = Status.DAMAGED
                                 runBlocking { retries.receive() }
                                 continue
@@ -273,6 +316,7 @@ class LibraryUpgrade @Inject constructor(
                                 if (damage.marked) damage.repaired()
                                 opened = true
                                 status.value = when {
+                                    damage.restoring && db.libraryRestored() -> Status.SETTINGS_FAILED
                                     damage.restoring -> Status.RESTORE
                                     rawReady -> Status.RAW
                                     else -> Status.READY

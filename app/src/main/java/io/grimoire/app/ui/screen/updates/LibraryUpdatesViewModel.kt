@@ -36,7 +36,7 @@ import javax.inject.Inject
 class LibraryUpdatesViewModel @Inject constructor(
     private val libraryUpdateDao: LibraryUpdateDao,
     private val chapterDao: ChapterDao,
-    private val downloadManager: DownloadManager,
+    internal val downloadManager: DownloadManager,
     private val libraryPreferences: LibraryPreferences,
     private val libraryUpdateScheduler: LibraryUpdateScheduler,
     private val updateMonitor: LibraryUpdateMonitor,
@@ -129,10 +129,6 @@ class LibraryUpdatesViewModel @Inject constructor(
 
     fun cancelDownloads(chapters: List<ChapterEntity>) {
         if (chapters.isNotEmpty()) downloadManager.cancelDownloads(chapters)
-    }
-
-    fun deleteDownloads(chapters: List<ChapterEntity>) {
-        if (chapters.isNotEmpty()) downloadManager.deleteDownloads(chapters)
     }
 
     fun downloadAgain(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter), force = true)

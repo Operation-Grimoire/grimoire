@@ -665,6 +665,7 @@
     <string name="novel_edit_details">編輯詳細資料</string>
     <string name="novel_download_delete_all_title">要刪除所有下載內容嗎？</string>
     <string name="novel_download_delete_all_message">只要來源仍提供這些章節，就可以重新下載。</string>
+    <string name="download_delete_permanent">其中有 %1$d 章將無法重新下載。</string>
     <string name="novel_source_missing_error">尚未安裝這部小說的來源。</string>
     <string name="novel_migrate_failed_message">未做任何變更，請再試一次。</string>
     <string name="novel_read_progress">已讀 %1$d/%2$d</string>

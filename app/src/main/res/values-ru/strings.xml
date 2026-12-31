@@ -707,6 +707,7 @@
     <string name="novel_edit_details">Изменить сведения</string>
     <string name="novel_download_delete_all_title">Удалить все загрузки?</string>
     <string name="novel_download_delete_all_message">Главы можно скачать снова, пока они есть в источнике.</string>
+    <string name="download_delete_permanent">Количество глав, которые нельзя будет скачать повторно, — %1$d.</string>
     <string name="novel_source_missing_error">Источник этого романа не установлен.</string>
     <string name="novel_migrate_failed_message">Ничего не изменилось. Повторите попытку.</string>
     <string name="novel_read_progress">Прочитано %1$d из %2$d</string>

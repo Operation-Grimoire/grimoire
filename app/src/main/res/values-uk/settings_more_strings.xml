@@ -275,6 +275,8 @@
     <string name="reader_paragraph_spacing">Відступ між абзацами</string>
     <string name="upgrade_preparing">Не закривайте Grimoire, доки триває резервне копіювання й оновлення бібліотеки.</string>
     <string name="upgrade_retry">Оновлення зупинилося. Дані збережено. Спробуйте ще раз.</string>
+    <string name="upgrade_skip_settings">Продовжити без цих налаштувань</string>
+    <string name="upgrade_skip_restore">Продовжити без відновлення</string>
     <string name="upgrade_copy">Копія до оновлення (близько %1$s)</string>
     <string name="upgrade_copy_info">Файл може містити приховані книги та історію приватного читання. Збережіть копію перед видаленням Grimoire.</string>
     <string name="upgrade_delete_damaged">Видалити пошкоджений файл бібліотеки з цього пристрою?</string>

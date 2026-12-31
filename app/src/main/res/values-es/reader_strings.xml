@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Automática</string>
     <string name="reader_orientation_landscape">Horizontal</string>
     <string name="reader_orientation_portrait">Vertical</string>
-    <string name="reader_place_on_device">Varios capítulos comparten este enlace. Tu progreso en ellos se queda en este dispositivo.</string>
+    <string name="reader_place_on_device">Tu progreso en este capítulo se queda en este dispositivo.</string>
+    <string name="reader_no_saved_text">No hay texto guardado para este capítulo en este dispositivo.</string>
     <string name="reader_position_lost">No se encontró tu lugar en este capítulo</string>
     <string name="reader_reload_chapter">Volver a cargar el capítulo</string>
     <string name="reader_settings_animate_grimoire">Animar la palabra “grimoire”</string>

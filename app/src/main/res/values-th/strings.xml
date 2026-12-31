@@ -664,6 +664,7 @@
     <string name="novel_edit_details">แก้ไขรายละเอียด</string>
     <string name="novel_download_delete_all_title">ลบรายการดาวน์โหลดทั้งหมดไหม?</string>
     <string name="novel_download_delete_all_message">คุณดาวน์โหลดตอนเหล่านี้ได้อีกตราบที่แหล่งที่มายังมีอยู่</string>
+    <string name="download_delete_permanent">คุณจะดาวน์โหลดอีก %1$d บทในรายการนี้ซ้ำไม่ได้</string>
     <string name="novel_source_missing_error">ไม่ได้ติดตั้งแหล่งที่มาของนิยายเรื่องนี้</string>
     <string name="novel_migrate_failed_message">ไม่มีการเปลี่ยนแปลงใดๆ ลองอีกครั้ง</string>
     <string name="novel_read_progress">อ่านแล้ว %1$d จาก %2$d</string>

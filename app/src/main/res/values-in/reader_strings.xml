@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Otomatis</string>
     <string name="reader_orientation_landscape">Lanskap</string>
     <string name="reader_orientation_portrait">Potret</string>
-    <string name="reader_place_on_device">Beberapa bab memakai tautan yang sama. Progres membaca bab tersebut tetap di perangkat ini.</string>
+    <string name="reader_place_on_device">Progres membaca bab ini tetap di perangkat ini.</string>
+    <string name="reader_no_saved_text">Teks bab ini belum tersimpan di perangkat ini.</string>
     <string name="reader_position_lost">Posisi Anda di bab ini tidak ditemukan</string>
     <string name="reader_reload_chapter">Muat ulang bab</string>
     <string name="reader_settings_animate_grimoire">Animasikan kata “grimoire”</string>

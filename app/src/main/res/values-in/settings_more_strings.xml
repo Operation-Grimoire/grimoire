@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">Jarak paragraf</string>
     <string name="upgrade_preparing">Biarkan Grimoire terbuka selama pencadangan dan pembaruan koleksi.</string>
     <string name="upgrade_retry">Pembaruan terhenti. Data Anda masih ada. Coba lagi.</string>
+    <string name="upgrade_skip_settings">Lanjutkan tanpa pengaturan ini</string>
+    <string name="upgrade_skip_restore">Lanjutkan tanpa memulihkan</string>
     <string name="upgrade_copy">Cadangan sebelum pembaruan (sekitar %1$s)</string>
     <string name="upgrade_copy_info">File ini mungkin berisi buku tersembunyi dan aktivitas membaca pribadi. Simpan salinan sebelum menghapus instalasi Grimoire.</string>
     <string name="upgrade_delete_damaged">Hapus berkas koleksi yang rusak dari perangkat ini?</string>

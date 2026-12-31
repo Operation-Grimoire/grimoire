@@ -214,7 +214,9 @@ class BackupManager @Inject constructor(
         return incomplete && hasCompleteBackup(candidates, registry[completeKey].orEmpty(), currentUri)
     }
 
-    suspend fun restoreFrom(fileUri: Uri): RestoreResult = withContext(Dispatchers.IO) {
+    suspend fun restoreFrom(fileUri: Uri): RestoreResult = restoreFrom(fileUri, recovery = false)
+
+    internal suspend fun restoreFrom(fileUri: Uri, recovery: Boolean): RestoreResult = withContext(Dispatchers.IO) {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val backup = try {
             readBackup(fileUri, digest)
@@ -228,7 +230,7 @@ class BackupManager @Inject constructor(
             return@withContext RestoreResult.Failure(BackupError.NEWER_VERSION)
         }
         try {
-            applyBackup(backup, digest.digest().joinToString("") { "%02x".format(it) })
+            applyBackup(backup, digest.digest().joinToString("") { "%02x".format(it) }, recovery)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "Restore failed", e)
@@ -347,9 +349,22 @@ class BackupManager @Inject constructor(
         }
     }
 
-    private suspend fun applyBackup(backup: BackupFile, digest: String): RestoreResult.Success =
+    internal suspend fun retryRecoverySettings(pending: PendingBackupSettings?): Boolean {
+        val settings = pending ?: run {
+            val backup = readBackup(Uri.fromFile(recoveryFile(context)), java.security.MessageDigest.getInstance("SHA-256"))
+                ?: return false
+            PendingBackupSettings(backup.preferences)
+        }
+        return retrySettings(settings) == null
+    }
+
+    private suspend fun applyBackup(backup: BackupFile, digest: String, recovery: Boolean): RestoreResult.Success =
         sourceIdMigrator.withRestoreSources(backup.novels.any { it.sourceId != LOCAL_SOURCE_ID }) { sources ->
-            val restored = database.withTransaction { applyDatabaseBackup(backup, sources, digest) }
+            val restored = database.withTransaction {
+                val result = applyDatabaseBackup(backup, sources, digest)
+                if (recovery) database.openHelper.writableDatabase.markLibraryRestored()
+                result
+            }
             restored.copy(pendingSettings = applySettings(PendingBackupSettings(backup.preferences)))
         }
 

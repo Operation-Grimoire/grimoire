@@ -51,11 +51,6 @@ internal data class ReviewChapter(
 internal fun ChapterHold.review() = ReviewChapter(id, url, bodyId != null, Reason.valueOf(reason),
     copyJson.decodeFromString<ChapterCopy>(payload))
 
-internal fun ChapterHold.withoutDownload(): String {
-    val data = review().copy
-    return copyJson.encodeToString(data.copy(metadata = data.metadata - "chapter_download_state"))
-}
-
 private val copyJson = Json { allowSpecialFloatingPointValues = true }
 
 /** Called inside the refresh transaction. Bodies never cross a cursor window. */

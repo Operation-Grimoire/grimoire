@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">Khoảng cách đoạn</string>
     <string name="upgrade_preparing">Giữ Grimoire mở trong khi sao lưu và cập nhật thư viện.</string>
     <string name="upgrade_retry">Quá trình cập nhật đã dừng. Dữ liệu vẫn còn. Hãy thử lại.</string>
+    <string name="upgrade_skip_settings">Tiếp tục mà không dùng các cài đặt này</string>
+    <string name="upgrade_skip_restore">Tiếp tục mà không khôi phục</string>
     <string name="upgrade_copy">Bản sao lưu trước khi cập nhật (khoảng %1$s)</string>
     <string name="upgrade_copy_info">Tệp này có thể chứa sách ẩn và lịch sử đọc riêng tư. Hãy lưu một bản sao trước khi gỡ cài đặt Grimoire.</string>
     <string name="upgrade_delete_damaged">Xóa tệp thư viện bị hỏng khỏi thiết bị này?</string>

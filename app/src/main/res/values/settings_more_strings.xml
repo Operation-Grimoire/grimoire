@@ -234,6 +234,8 @@
     <string name="reader_paragraph_spacing">Paragraph spacing</string>
     <string name="upgrade_preparing">Keep Grimoire open while it backs up and updates your library.</string>
     <string name="upgrade_retry">The library update stopped. Your data is still here. Try again.</string>
+    <string name="upgrade_skip_settings">Continue without these settings</string>
+    <string name="upgrade_skip_restore">Continue without restoring</string>
     <string name="upgrade_copy">Backup from before the update (about %1$s)</string>
     <string name="upgrade_copy_info">This file may include hidden books and private reading activity. Save a copy before uninstalling Grimoire.</string>
     <string name="upgrade_delete_damaged">Delete the damaged library file from this device?</string>

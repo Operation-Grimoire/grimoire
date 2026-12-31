@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">पैराग्राफ़ के बीच की दूरी</string>
     <string name="upgrade_preparing">लाइब्रेरी का बैकअप और अपडेट पूरा होने तक Grimoire खुला रखें।</string>
     <string name="upgrade_retry">अपडेट रुक गया। आपका डेटा सुरक्षित है। फिर कोशिश करें।</string>
+    <string name="upgrade_skip_settings">इन सेटिंग के बिना जारी रखें</string>
+    <string name="upgrade_skip_restore">बहाल किए बिना जारी रखें</string>
     <string name="upgrade_copy">अपडेट से पहले का बैकअप (करीब %1$s)</string>
     <string name="upgrade_copy_info">इस फ़ाइल में छिपी किताबें और निजी पठन की जानकारी हो सकती है। Grimoire हटाने से पहले एक कॉपी सहेज लें।</string>
     <string name="upgrade_delete_damaged">इस डिवाइस से लाइब्रेरी की खराब फ़ाइल मिटाएँ?</string>

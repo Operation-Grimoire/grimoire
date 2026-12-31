@@ -712,6 +712,7 @@
     <string name="novel_edit_details">Edytuj szczegóły</string>
     <string name="novel_download_delete_all_title">Usunąć wszystkie pobrane rozdziały?</string>
     <string name="novel_download_delete_all_message">Możesz pobrać rozdziały ponownie, dopóki są dostępne w źródle.</string>
+    <string name="download_delete_permanent">Liczba rozdziałów, których nie uda się pobrać ponownie, to %1$d.</string>
     <string name="novel_source_missing_error">Źródło tej powieści nie jest zainstalowane.</string>
     <string name="novel_migrate_failed_message">Nic nie zostało zmienione. Spróbuj ponownie.</string>
     <string name="novel_read_progress">Przeczytano %1$d z %2$d</string>

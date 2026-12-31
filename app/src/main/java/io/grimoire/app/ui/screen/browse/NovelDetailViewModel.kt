@@ -149,7 +149,7 @@ class NovelDetailViewModel @Inject constructor(
     private val incognitoManager: io.grimoire.app.data.preferences.IncognitoManager,
     private val categoryDao: CategoryDao,
     private val updateIssueDao: UpdateIssueDao,
-    private val downloadManager: DownloadManager,
+    internal val downloadManager: DownloadManager,
     private val bookImporter: BookImporter,
     private val epubExporter: EpubExporter,
     private val novelUpdatesRepository: NovelUpdatesInfoRepository,
@@ -1116,19 +1116,13 @@ class NovelDetailViewModel @Inject constructor(
             .take(count),
     )
 
-    fun deleteAllDownloads() {
-        downloadManager.deleteDownloads(chapters.value.filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS })
-        if (cachedNovelId > 0L) downloadManager.deleteReviewCopies(cachedNovelId, null, downloadsOnly = true)
-    }
     fun cancelDownload(chapter: ChapterEntity) = downloadManager.cancel(chapter)
     fun cancelAllDownloads() { if (cachedNovelId > 0L) downloadManager.cancelAll(cachedNovelId) }
-    fun deleteDownload(chapter: ChapterEntity) = downloadManager.deleteDownload(chapter)
     fun redownloadChapter(chapter: ChapterEntity) =
         downloadManager.enqueue(listOf(chapter), force = true)
 
     fun downloadChapters(chapters: List<ChapterEntity>) =
         downloadManager.enqueue(chapters.filter { !it.locked })
-    fun deleteDownloads(chapters: List<ChapterEntity>) = downloadManager.deleteDownloads(chapters)
     fun cancelDownloads(chapters: List<ChapterEntity>) = downloadManager.cancelDownloads(chapters)
     fun redownloadChapters(chapters: List<ChapterEntity>) =
         downloadManager.enqueue(chapters.filter { !it.locked }, force = true)

@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">段落間距</string>
     <string name="upgrade_preparing">書庫備份和更新完成前，請保持 Grimoire 開啟。</string>
     <string name="upgrade_retry">更新已停止。資料仍在，請重試。</string>
+    <string name="upgrade_skip_settings">不使用這些設定並繼續</string>
+    <string name="upgrade_skip_restore">不還原並繼續</string>
     <string name="upgrade_copy">更新前的備份（約 %1$s）</string>
     <string name="upgrade_copy_info">此檔案可能包含隱藏的書籍和私人閱讀紀錄。解除安裝 Grimoire 前，請先儲存副本。</string>
     <string name="upgrade_delete_damaged">要從這部裝置刪除損壞的書庫檔案嗎？</string>

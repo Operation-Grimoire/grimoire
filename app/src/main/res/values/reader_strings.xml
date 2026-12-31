@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Landscape</string>
     <string name="reader_orientation_portrait">Portrait</string>
-    <string name="reader_place_on_device">Several chapters share this link. Your progress in them stays on this device.</string>
+    <string name="reader_place_on_device">Your progress in this chapter stays on this device.</string>
+    <string name="reader_no_saved_text">There is no saved text for this chapter on this device.</string>
     <string name="reader_position_lost">Your place in this chapter couldn’t be found</string>
     <string name="reader_reload_chapter">Reload chapter</string>
     <string name="reader_settings_animate_grimoire">Animate the word “grimoire”</string>

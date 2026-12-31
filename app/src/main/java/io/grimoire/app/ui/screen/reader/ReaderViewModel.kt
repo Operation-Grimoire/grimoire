@@ -856,7 +856,7 @@ class ReaderViewModel @Inject constructor(
                     isolate(before)
                     // A missing copy cannot be fetched. Do not register a download revision for it.
                     if (chapterDao.getContentVersionToken(before.id) == null) {
-                        _error.value = ReaderLoadError.SOURCE_MISSING
+                        _error.value = ReaderLoadError.NO_SAVED_TEXT
                         return@launch
                     }
                 }

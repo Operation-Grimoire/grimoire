@@ -1,6 +1,7 @@
 package io.grimoire.app.data.download
 
 import android.content.Context
+import androidx.room.withTransaction
 import android.content.Intent
 import android.widget.Toast
 import io.grimoire.app.R
@@ -177,29 +178,17 @@ class DownloadManager @Inject constructor(
         queueWrites.submit { if (requestWriter.visible(novelId)) chapterDao.setQueueOrder(novelId, System.currentTimeMillis()) }
     }
 
-    fun deleteAllDownloads(novelId: Long) {
-        queueWrites.submit {
-            if (!requestWriter.visible(novelId) || !canManageDownloads(novelDao.getById(novelId)?.sourceId) || novelDao.original(novelId) != null) return@submit
-            downloadQueue.writeRequest {
-                chapterDao.deleteAllDownloads(novelId)
-                database.chapterProtectionDao().deleteDownloads(novelId)
-                chapterImageStore.deleteNovel(novelId)
-            }
-        }
-    }
+    internal suspend fun prepareDeletion(chapters: List<ChapterEntity>): DownloadRemoval =
+        database.withTransaction { chapterDao.removal(requestWriter.editableChapters(chapters)) }
 
-    fun deleteDownload(chapter: ChapterEntity) = deleteDownloads(listOf(chapter))
-
-    internal fun deleteReviewCopies(book: Long, copyId: Long?, downloadsOnly: Boolean = false) {
+    internal fun deleteReviewCopies(book: Long, copyId: Long?) {
         queueWrites.submit {
             downloadQueue.writeRequest {
                 if (!requestWriter.visible(book)) return@writeRequest
                 val dao = database.chapterProtectionDao()
                 val addresses = dao.imageAddresses(book)
-                if (downloadsOnly) dao.deleteDownloads(book) else {
-                    dao.deleteCopies(book, copyId)
-                    dao.pruneBodies(book)
-                }
+                dao.deleteCopies(book, copyId)
+                dao.pruneBodies(book)
                 for (url in addresses) {
                     if (!dao.holdsImages(book, url) && !dao.hasLiveText(book, url)) chapterImageStore.deleteChapter(book, url)
                 }
@@ -207,17 +196,11 @@ class DownloadManager @Inject constructor(
         }
     }
 
-    fun deleteDownloads(chapters: List<ChapterEntity>) {
-        queueWrites.cancel({ requestWriter.editableChapters(chapters) }, retryOnFull = false) { editable ->
-            editable.forEach { chapter ->
-                downloadQueue.writeRequest {
-                    val book = novelDao.getById(chapter.novelId) ?: return@writeRequest
-                    val dao = database.chapterProtectionDao()
-                    if (chapterDao.atRow(chapter.id, book.sourceId, book.url, chapter.url) == null) return@writeRequest
-                    chapterDao.deleteDownload(chapter.id)
-                    if (!dao.holdsImages(book.id, chapter.url) && !dao.hasLiveText(book.id, chapter.url)) {
-                        chapterImageStore.deleteChapter(book.id, chapter.url)
-                    }
+    internal fun deleteDownloads(approved: DownloadRemoval) {
+        queueWrites.cancel({ requestWriter.editableChapters(approved.chapters) }, retryOnFull = false) { editable ->
+            downloadQueue.writeRequest {
+                database.removeDownloads(approved, requestWriter.editableChapters(editable)) { book, url ->
+                    chapterImageStore.deleteChapter(book, url)
                 }
             }
         }

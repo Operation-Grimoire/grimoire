@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">橫向</string>
     <string name="reader_orientation_portrait">直向</string>
-    <string name="reader_place_on_device">多個章節共用此連結。這些章節的閱讀進度只會儲存在這部裝置上。</string>
+    <string name="reader_place_on_device">本章的閱讀進度只會保留在此裝置上。</string>
+    <string name="reader_no_saved_text">此裝置上沒有儲存本章的內文。</string>
     <string name="reader_position_lost">找不到你在本章的閱讀位置</string>
     <string name="reader_reload_chapter">重新載入本章</string>
     <string name="reader_settings_animate_grimoire">為「grimoire」一詞加上動畫</string>

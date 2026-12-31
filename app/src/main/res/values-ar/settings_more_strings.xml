@@ -291,6 +291,8 @@
     <string name="reader_paragraph_spacing">التباعد بين الفقرات</string>
     <string name="upgrade_preparing">أبقِ Grimoire مفتوحًا أثناء نسخ مكتبتك احتياطيًا وتحديثها.</string>
     <string name="upgrade_retry">توقف تحديث المكتبة. بياناتك ما زالت هنا. حاول مجددًا.</string>
+    <string name="upgrade_skip_settings">المتابعة بدون هذه الإعدادات</string>
+    <string name="upgrade_skip_restore">المتابعة بدون استعادة</string>
     <string name="upgrade_copy">نسخة احتياطية قبل التحديث (نحو %1$s)</string>
     <string name="upgrade_copy_info">قد يتضمن الملف كتبًا مخفية ونشاط القراءة الخاص. احفظ نسخة قبل إزالة Grimoire.</string>
     <string name="upgrade_delete_damaged">هل تريد حذف ملف المكتبة التالف من الجهاز؟</string>

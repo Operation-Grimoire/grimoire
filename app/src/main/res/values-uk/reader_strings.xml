@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Авто</string>
     <string name="reader_orientation_landscape">Альбомна</string>
     <string name="reader_orientation_portrait">Книжкова</string>
-    <string name="reader_place_on_device">Кілька розділів мають спільне посилання. Поступ у них залишається на цьому пристрої.</string>
+    <string name="reader_place_on_device">Прогрес читання цього розділу залишається на цьому пристрої.</string>
+    <string name="reader_no_saved_text">На цьому пристрої немає збереженого тексту цього розділу.</string>
     <string name="reader_position_lost">Не вдалося знайти ваше місце в цьому розділі</string>
     <string name="reader_reload_chapter">Перезавантажити розділ</string>
     <string name="reader_settings_animate_grimoire">Анімувати слово «grimoire»</string>

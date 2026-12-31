@@ -50,6 +50,7 @@ internal fun UpgradeProgress(status: LibraryUpgrade.Status, upgrade: LibraryUpgr
     val context = LocalContext.current
     val savedMessage = stringResource(R.string.upgrade_saved)
     val saveFailure = stringResource(R.string.backup_create_file_failed)
+    val missingPicker = stringResource(R.string.file_picker_missing)
     val retryMessage = stringResource(R.string.upgrade_retry)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -64,7 +65,7 @@ internal fun UpgradeProgress(status: LibraryUpgrade.Status, upgrade: LibraryUpgr
                     java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it.lastModified()))
                 }
             }
-            LibraryUpgrade.Status.RESTORE -> withContext(Dispatchers.IO) { upgrade.restore() }
+            LibraryUpgrade.Status.RESTORE, LibraryUpgrade.Status.RETRY_SETTINGS -> upgrade.restore()
             else -> Unit
         }
     }
@@ -95,7 +96,7 @@ internal fun UpgradeProgress(status: LibraryUpgrade.Status, upgrade: LibraryUpgr
                     Text(stringResource(R.string.upgrade_private))
                     Button(enabled = !saving, onClick = {
                         export.launchPicker("damaged-library.zip") {
-                            scope.launch { snackbar.showSnackbar(saveFailure) }
+                            scope.launch { snackbar.showSnackbar(missingPicker) }
                         }
                     }) { Text(stringResource(R.string.action_save)) }
                     if (savedCopy) {
@@ -107,16 +108,17 @@ internal fun UpgradeProgress(status: LibraryUpgrade.Status, upgrade: LibraryUpgr
                         }
                     }
                 }
-                LibraryUpgrade.Status.RESTORE_FAILED -> {
-                    Text(stringResource(R.string.restore_failed))
-                    Button(onClick = { scope.launch(Dispatchers.IO) { upgrade.restore() } }) {
-                        Text(stringResource(R.string.action_retry))
+                LibraryUpgrade.Status.RESTORE_FAILED, LibraryUpgrade.Status.SETTINGS_FAILED -> {
+                    val settings = status == LibraryUpgrade.Status.SETTINGS_FAILED
+                    Text(stringResource(if (settings) R.string.restore_settings_failed else R.string.restore_failed))
+                    Button(onClick = upgrade::retryRestore) {
+                        Text(stringResource(R.string.account_restore_retry))
                     }
                     OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { upgrade.finishRestore() } }) {
-                        Text(stringResource(R.string.action_ok))
+                        Text(stringResource(if (settings) R.string.upgrade_skip_settings else R.string.upgrade_skip_restore))
                     }
                 }
-                LibraryUpgrade.Status.RESTORE -> CircularProgressIndicator()
+                LibraryUpgrade.Status.RESTORE, LibraryUpgrade.Status.RETRY_SETTINGS -> CircularProgressIndicator()
                 LibraryUpgrade.Status.RAW -> {
                     Text(stringResource(R.string.upgrade_raw))
                     Button(onClick = upgrade::retry) { Text(stringResource(R.string.action_ok)) }

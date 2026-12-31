@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Querformat</string>
     <string name="reader_orientation_portrait">Hochformat</string>
-    <string name="reader_place_on_device">Mehrere Kapitel haben diesen Link. Dein Lesefortschritt darin bleibt auf diesem Gerät.</string>
+    <string name="reader_place_on_device">Dein Lesefortschritt in diesem Kapitel bleibt auf diesem Gerät.</string>
+    <string name="reader_no_saved_text">Auf diesem Gerät ist kein Text für dieses Kapitel gespeichert.</string>
     <string name="reader_position_lost">Deine Stelle in diesem Kapitel wurde nicht gefunden</string>
     <string name="reader_reload_chapter">Kapitel neu laden</string>
     <string name="reader_settings_animate_grimoire">Das Wort „grimoire“ animieren</string>

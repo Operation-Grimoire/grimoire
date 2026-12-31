@@ -49,6 +49,13 @@ class ContinueChapterTest {
         hlc = Hlc(at, 0, "dev_desktop"),
     )
 
+    @Test fun sharedHistoryUsesTheSelectedRowForBothContinueActions() {
+        val rows = listOf(chapter(2, read = true), chapter(3), chapter(4).copy(url = "/c/3"))
+        val selected = resolveResume(sourceId, novelUrl, rows, "/c/3", 2_000L, null, latestHistoryChapterId = 4L)
+        assertEquals(4L, selectContinueChapter(rows, selected)?.id)
+        assertEquals(4L, rows[requireNotNull(selectChapterAfterFinishedElsewhere(rows, 2L, selected))].id)
+    }
+
     @Test
     fun selectsUnreadSyncedResumeChapterEvenWhenEarlierChapterIsUnread() {
         val chapters = listOf(

@@ -5,7 +5,6 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
-import io.grimoire.app.data.local.withoutDownload
 import io.grimoire.app.data.local.entity.ChapterAddress
 import io.grimoire.app.data.local.entity.ChapterHold
 import io.grimoire.reading.Fact
@@ -74,9 +73,6 @@ interface ChapterProtectionDao {
         AND kind IN ('COPY','TEXT') AND id=:id
     """)
     suspend fun copy(book: Long, id: Long): ChapterHold?
-
-    @Query("SELECT * FROM chapter_holds WHERE novelId=:book AND kind='COPY' AND bodyId IS NOT NULL")
-    suspend fun copiesWithBody(book: Long): List<ChapterHold>
 
     @Query("""SELECT EXISTS (SELECT 1 FROM chapters c JOIN chapter_content t ON c.id=t.chapterId
         WHERE c.novelId=:book AND c.url=:url)""")
@@ -175,26 +171,4 @@ interface ChapterProtectionDao {
 
     @Query("DELETE FROM chapter_holds WHERE novelId=:novel AND account IS NULL")
     suspend fun clearBook(novel: Long)
-
-    @Query("UPDATE chapter_holds SET bodyId=NULL WHERE novelId=:novel AND bodyId IS NOT NULL")
-    suspend fun detachBodies(novel: Long)
-
-    @Query("DELETE FROM chapter_holds WHERE novelId=:novel AND content IS NOT NULL")
-    suspend fun deleteBodies(novel: Long)
-
-    @Query("DELETE FROM chapter_holds WHERE novelId=:novel AND account IS NULL AND kind='TEXT'")
-    suspend fun deleteTextOnly(novel: Long)
-
-    @Query("UPDATE chapter_holds SET payload=:payload WHERE id=:id AND kind='COPY'")
-    suspend fun updateCopy(id: Long, payload: String)
-
-    @Transaction
-    suspend fun deleteDownloads(novel: Long) {
-        for (hold in copiesWithBody(novel)) {
-            updateCopy(hold.id, hold.withoutDownload())
-        }
-        deleteTextOnly(novel)
-        detachBodies(novel)
-        deleteBodies(novel)
-    }
 }

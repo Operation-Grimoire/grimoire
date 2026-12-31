@@ -275,6 +275,8 @@
     <string name="reader_paragraph_spacing">Odstęp między akapitami</string>
     <string name="upgrade_preparing">Nie zamykaj Grimoire podczas tworzenia kopii i aktualizacji biblioteki.</string>
     <string name="upgrade_retry">Aktualizacja została przerwana. Dane są nadal dostępne. Spróbuj ponownie.</string>
+    <string name="upgrade_skip_settings">Kontynuuj bez tych ustawień</string>
+    <string name="upgrade_skip_restore">Kontynuuj bez przywracania</string>
     <string name="upgrade_copy">Kopia sprzed aktualizacji (około %1$s)</string>
     <string name="upgrade_copy_info">Plik może zawierać ukryte książki i prywatną historię czytania. Zapisz kopię przed odinstalowaniem Grimoire.</string>
     <string name="upgrade_delete_damaged">Usunąć uszkodzony plik biblioteki z tego urządzenia?</string>

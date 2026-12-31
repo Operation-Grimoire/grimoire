@@ -333,6 +333,15 @@ interface ChapterDao {
     @Query(SINGLE_DOWNLOAD_LINKS)
     suspend fun singleDownloadLinks(books: List<Long>): List<Long>
 
+    @Query("""
+        SELECT id FROM chapters WHERE id IN (:ids) AND locked=0 AND id NOT IN ($UNLISTED_CHAPTERS)
+          AND $SAFE_DOWNLOAD
+    """)
+    suspend fun fetchableDownloadIds(ids: List<Long>): List<Long>
+
+    @Query("SELECT * FROM chapters WHERE id IN (:ids)")
+    suspend fun downloadRows(ids: List<Long>): List<ChapterEntity>
+
     @Query(REQUEST_DOWNLOADS)
     suspend fun queueUniqueDownloads(ids: List<Long>, status: Int, previousStatuses: List<Int>, unlocked: Boolean): Int
 

@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">Espacement des paragraphes</string>
     <string name="upgrade_preparing">Gardez Grimoire ouvert pendant la sauvegarde et la mise à jour de votre bibliothèque.</string>
     <string name="upgrade_retry">La mise à jour s’est arrêtée. Vos données sont toujours là. Réessayez.</string>
+    <string name="upgrade_skip_settings">Continuer sans ces réglages</string>
+    <string name="upgrade_skip_restore">Continuer sans restaurer</string>
     <string name="upgrade_copy">Sauvegarde avant la mise à jour (environ %1$s)</string>
     <string name="upgrade_copy_info">Ce fichier peut contenir des livres masqués et des lectures privées. Enregistrez une copie avant de désinstaller Grimoire.</string>
     <string name="upgrade_delete_damaged">Supprimer le fichier de bibliothèque endommagé de cet appareil ?</string>

@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">ऑटो</string>
     <string name="reader_orientation_landscape">लैंडस्केप</string>
     <string name="reader_orientation_portrait">पोर्ट्रेट</string>
-    <string name="reader_place_on_device">कई अध्यायों का लिंक एक ही है। उनमें आपकी प्रगति इसी डिवाइस पर रहती है।</string>
+    <string name="reader_place_on_device">इस अध्याय में आपकी प्रगति इसी डिवाइस पर रहती है।</string>
+    <string name="reader_no_saved_text">इस डिवाइस पर इस अध्याय का पाठ सेव नहीं है।</string>
     <string name="reader_position_lost">इस अध्याय में आपकी जगह नहीं मिली</string>
     <string name="reader_reload_chapter">अध्याय फिर लोड करें</string>
     <string name="reader_settings_animate_grimoire">“grimoire” शब्द को एनिमेट करें</string>

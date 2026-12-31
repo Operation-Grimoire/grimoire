@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">자동</string>
     <string name="reader_orientation_landscape">가로</string>
     <string name="reader_orientation_portrait">세로</string>
-    <string name="reader_place_on_device">여러 장이 이 링크를 공유합니다. 해당 장의 읽기 진행 상황은 이 기기에만 저장됩니다.</string>
+    <string name="reader_place_on_device">이 챕터의 읽기 진행 상황은 이 기기에만 저장됩니다.</string>
+    <string name="reader_no_saved_text">이 기기에 저장된 이 챕터의 본문이 없습니다.</string>
     <string name="reader_position_lost">이 챕터에서 읽던 위치를 찾을 수 없어요</string>
     <string name="reader_reload_chapter">챕터 다시 불러오기</string>
     <string name="reader_settings_animate_grimoire">“grimoire” 단어에 애니메이션 적용</string>

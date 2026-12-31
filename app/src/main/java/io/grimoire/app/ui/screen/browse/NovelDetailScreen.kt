@@ -287,7 +287,7 @@ private fun NovelDetailContent(
     BackHandler(enabled = searchActive) { closeSearch() }
     var showJumpDialog by remember { mutableStateOf(false) }
     var showDownloadsSheet by remember { mutableStateOf(false) }
-    var showDeleteDownloads by remember { mutableStateOf(false) }
+    val deletion = DeleteDownloadsDialog(viewModel.downloadManager)
     var removeEdition by remember { mutableStateOf<BookFileView?>(null) }
     var deleteLocal by remember { mutableStateOf<Pair<BookLockerSync.DeleteWarning, () -> Unit>?>(null) }
     var openJob by remember { mutableStateOf<Job?>(null) }
@@ -491,16 +491,8 @@ private fun NovelDetailContent(
             onDownloadUnread = viewModel::downloadUnread,
             onDownloadNext = { viewModel.downloadNext(10) },
             onCancelQueued = viewModel::cancelAllDownloads,
-            onDeleteAll = { showDeleteDownloads = true },
-            hasSavedCopies = copies.any { it.hasText },
+            onDeleteAll = { deletion.request(chapters.filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }, all = true) },
             onDismiss = { showDownloadsSheet = false },
-        )
-    }
-
-    if (showDeleteDownloads) {
-        DeleteDownloadsDialog(
-            onConfirm = viewModel::deleteAllDownloads,
-            onDismiss = { showDeleteDownloads = false },
         )
     }
 
@@ -789,7 +781,7 @@ private fun NovelDetailContent(
                             ChapterAction.MARK_READ -> viewModel.markChaptersRead(selectedIds.toList(), true)
                             ChapterAction.MARK_UNREAD -> viewModel.markChaptersRead(selectedIds.toList(), false)
                             ChapterAction.DOWNLOAD -> viewModel.downloadChapters(selectedChapters)
-                            ChapterAction.DELETE -> viewModel.deleteDownloads(selectedChapters)
+                            ChapterAction.DELETE -> deletion.request(selectedChapters)
                             ChapterAction.DOWNLOAD_AGAIN -> viewModel.redownloadChapters(selectedChapters)
                             ChapterAction.CANCEL_DOWNLOAD -> viewModel.cancelDownloads(selectedChapters)
                             ChapterAction.SELECT_ABOVE ->
@@ -1028,7 +1020,7 @@ private fun NovelDetailContent(
                                 onToggleSelection = { withAccess { toggleSelect(chapter.id) } },
                                 onDownload = { withAccess { viewModel.downloadChapter(chapter) } },
                                 onCancelDownload = { viewModel.cancelDownload(chapter) },
-                                onDeleteDownload = { viewModel.deleteDownload(chapter) },
+                                onDeleteDownload = { deletion.request(listOf(chapter)) },
                                 onRedownload = { viewModel.redownloadChapter(chapter) },
                             )
                             if (note != null) {

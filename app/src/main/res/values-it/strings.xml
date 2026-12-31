@@ -691,6 +691,7 @@
     <string name="novel_edit_details">Modifica dettagli</string>
     <string name="novel_download_delete_all_title">Eliminare tutti i download?</string>
     <string name="novel_download_delete_all_message">Puoi scaricare di nuovo i capitoli finché la fonte li offre.</string>
+    <string name="download_delete_permanent">Non potrai scaricare di nuovo %1$d di questi capitoli.</string>
     <string name="novel_source_missing_error">La fonte di questo romanzo non è installata.</string>
     <string name="novel_migrate_failed_message">Non è stato modificato nulla. Riprova.</string>
     <string name="novel_read_progress">%1$d di %2$d letti</string>

@@ -665,6 +665,7 @@
     <string name="novel_edit_details">Sửa thông tin</string>
     <string name="novel_download_delete_all_title">Xóa mọi bản tải xuống?</string>
     <string name="novel_download_delete_all_message">Bạn có thể tải lại các chương khi nguồn vẫn còn chúng.</string>
+    <string name="download_delete_permanent">Bạn sẽ không thể tải lại %1$d chương trong số này.</string>
     <string name="novel_source_missing_error">Nguồn của truyện này chưa được cài.</string>
     <string name="novel_migrate_failed_message">Chưa có gì thay đổi. Hãy thử lại.</string>
     <string name="novel_read_progress">Đã đọc %1$d trên %2$d</string>

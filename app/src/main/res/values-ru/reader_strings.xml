@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">Авто</string>
     <string name="reader_orientation_landscape">Альбомная</string>
     <string name="reader_orientation_portrait">Книжная</string>
-    <string name="reader_place_on_device">У нескольких глав одна ссылка. Прогресс чтения этих глав остаётся на этом устройстве.</string>
+    <string name="reader_place_on_device">Прогресс чтения этой главы остаётся на этом устройстве.</string>
+    <string name="reader_no_saved_text">Текст этой главы не сохранён на этом устройстве.</string>
     <string name="reader_position_lost">Не удалось найти ваше место в этой главе</string>
     <string name="reader_reload_chapter">Перезагрузить главу</string>
     <string name="reader_settings_animate_grimoire">Анимировать слово «grimoire»</string>

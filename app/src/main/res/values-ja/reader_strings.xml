@@ -24,7 +24,8 @@
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">横向き</string>
     <string name="reader_orientation_portrait">縦向き</string>
-    <string name="reader_place_on_device">複数の章が同じリンクを使っています。これらの章の読書位置はこの端末にのみ保存されます。</string>
+    <string name="reader_place_on_device">この章の読書の進み具合はこの端末にのみ保存されます。</string>
+    <string name="reader_no_saved_text">この端末にはこの章の本文が保存されていません。</string>
     <string name="reader_position_lost">この章の読んでいた場所が見つかりませんでした</string>
     <string name="reader_reload_chapter">章を再読み込み</string>
     <string name="reader_settings_animate_grimoire">「grimoire」という単語をアニメーション表示</string>

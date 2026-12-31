@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">Paragraf aralığı</string>
     <string name="upgrade_preparing">Kitaplığınız yedeklenip güncellenirken Grimoire açık kalsın.</string>
     <string name="upgrade_retry">Güncelleme durdu. Verileriniz hâlâ burada. Tekrar deneyin.</string>
+    <string name="upgrade_skip_settings">Bu ayarlar olmadan devam et</string>
+    <string name="upgrade_skip_restore">Geri yüklemeden devam et</string>
     <string name="upgrade_copy">Güncellemeden önceki yedek (yaklaşık %1$s)</string>
     <string name="upgrade_copy_info">Bu dosya gizli kitapları ve özel okuma geçmişini içerebilir. Grimoire uygulamasını kaldırmadan önce bir kopyasını kaydedin.</string>
     <string name="upgrade_delete_damaged">Hasarlı kitaplık dosyası bu cihazdan silinsin mi?</string>

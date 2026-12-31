@@ -679,6 +679,7 @@
     <string name="novel_edit_details">Edit details</string>
     <string name="novel_download_delete_all_title">Delete all downloads?</string>
     <string name="novel_download_delete_all_message">You can download the chapters again while the source has them.</string>
+    <string name="download_delete_permanent">You won’t be able to download %1$d of these chapters again.</string>
     <string name="novel_source_missing_error">The source for this novel isn\'t installed.</string>
     <string name="novel_migrate_failed_message">Nothing was changed. Try again.</string>
     <string name="novel_read_progress">%1$d of %2$d read</string>

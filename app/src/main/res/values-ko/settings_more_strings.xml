@@ -235,6 +235,8 @@
     <string name="reader_paragraph_spacing">문단 간격</string>
     <string name="upgrade_preparing">서재 백업과 업데이트가 끝날 때까지 Grimoire를 열어 두세요.</string>
     <string name="upgrade_retry">업데이트가 중단됐습니다. 데이터는 그대로 있으니 다시 시도하세요.</string>
+    <string name="upgrade_skip_settings">이 설정 없이 계속</string>
+    <string name="upgrade_skip_restore">복원하지 않고 계속</string>
     <string name="upgrade_copy">업데이트 전 백업(약 %1$s)</string>
     <string name="upgrade_copy_info">파일에 숨긴 책과 비공개 독서 기록이 포함될 수 있습니다. Grimoire를 삭제하기 전에 사본을 저장하세요.</string>
     <string name="upgrade_delete_damaged">이 기기에서 손상된 서재 파일을 삭제할까요?</string>

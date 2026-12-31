@@ -665,6 +665,7 @@
     <string name="novel_edit_details">Edit detail</string>
     <string name="novel_download_delete_all_title">Hapus semua unduhan?</string>
     <string name="novel_download_delete_all_message">Anda dapat mengunduh ulang bab selama masih tersedia di sumber.</string>
+    <string name="download_delete_permanent">Anda tidak akan bisa mengunduh ulang %1$d bab ini.</string>
     <string name="novel_source_missing_error">Sumber novel ini tidak terpasang.</string>
     <string name="novel_migrate_failed_message">Tidak ada yang berubah. Coba lagi.</string>
     <string name="novel_read_progress">%1$d dari %2$d dibaca</string>

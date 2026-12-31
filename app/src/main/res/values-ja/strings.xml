@@ -665,6 +665,7 @@
     <string name="novel_edit_details">詳細を編集</string>
     <string name="novel_download_delete_all_title">すべてのダウンロードを削除しますか？</string>
     <string name="novel_download_delete_all_message">ソースにある間は、章をもう一度ダウンロードできます。</string>
+    <string name="download_delete_permanent">このうち%1$d章は再ダウンロードできなくなります。</string>
     <string name="novel_source_missing_error">この小説のソースはインストールされていません。</string>
     <string name="novel_migrate_failed_message">何も変更されていません。もう一度お試しください。</string>
     <string name="novel_read_progress">%2$d章中%1$d章を読了</string>
