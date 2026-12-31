@@ -35,6 +35,7 @@ class TtsChapterLoader @Inject constructor(
         chapterDao.getChapterMetadataOnce(novelId)
 
     suspend fun resumeInput(chapter: ChapterEntity, input: TtsChapterInput): TtsChapterInput? {
+        if (!chapterDao.hasOwnLink(chapter)) return null
         val novel = novelDao.getById(chapter.novelId) ?: return null
         val key = ChapterKey(NovelKey(novel.sourceId, novel.url), chapter.url)
         val observation = chapterLoader.observeCurrent(key, input.loaded) ?: return null
@@ -44,10 +45,11 @@ class TtsChapterLoader @Inject constructor(
     suspend fun loadChapter(pkg: String, chapter: ChapterEntity, readOnly: Boolean = false): LoadedChapter {
         // Re-read the row (the passed entity may be a stale snapshot) and serve a
         // downloaded chapter's saved pages instead of hitting the network.
-        val full = chapterDao.getByUrl(chapter.novelId, chapter.url) ?: chapter
-        val key = novelDao.getById(full.novelId)?.let { novel ->
-            ChapterKey(NovelKey(novel.sourceId, novel.url), full.url)
-        }
+        if (!chapterDao.hasOwnLink(chapter)) throw TtsException(TtsFailure.NOT_AVAILABLE, "Chapter changed")
+        val novel = novelDao.getById(chapter.novelId) ?: throw TtsException(TtsFailure.NOT_AVAILABLE, "Book removed")
+        val full = chapterDao.atRow(chapter.id, novel.sourceId, novel.url, chapter.url)
+            ?: throw TtsException(TtsFailure.NOT_AVAILABLE, "Chapter removed")
+        val key = ChapterKey(NovelKey(novel.sourceId, novel.url), full.url)
         return try {
             chapterLoader.load(key, readOnly = readOnly) {
                 val source = extensionManager.extensions.value
@@ -56,9 +58,12 @@ class TtsChapterLoader @Inject constructor(
                 when {
                     source == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.SOURCE_UNAVAILABLE)
                     pageSource == null -> ChapterPageAccess.Unavailable(ChapterLoadFailure.PAGES_UNSUPPORTED)
-                    else -> ChapterPageAccess.Available { pageSource.getPageList(full.toChapter()) }
+                    else -> ChapterPageAccess.Available {
+                        check(chapterDao.canFetch(full))
+                        pageSource.getPageList(full.toChapter())
+                    }
                 }
-            }
+            }.also { check(chapterDao.hasOwnLink(full)) }
         } catch (failure: ChapterLoadException) {
             // Without its source, or from one that has no text, a chapter is only here once downloaded.
             throw TtsException(TtsFailure.NOT_AVAILABLE, "No text to load: ${failure.reason}", failure)

@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,6 +49,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -178,6 +182,9 @@ private fun NovelDetailContent(
             else -> storedChapters.map { it.catalogChapter() }
         }
     }
+    val shared = remember(chapters) {
+        chapters.groupingBy { it.url }.eachCount().filterValues { it > 1 }.keys
+    }
     fun withAccess(action: () -> Unit) {
         when {
             !viewModel.canAccess -> askUnlock()
@@ -199,6 +206,15 @@ private fun NovelDetailContent(
     }
     val isFavorite = !locked && book?.novel?.favorite == true
     val novelId by viewModel.novelId.collectAsState()
+    val heldLinks by viewModel.heldLinks.collectAsState()
+    val savedCopies by viewModel.reviewCopies.collectAsState()
+    val copies = if (locked) emptyList() else savedCopies
+    var reviewing by remember(novelId, locked, copies.isEmpty()) { mutableStateOf(false) }
+    if (reviewing && copies.isNotEmpty()) {
+        ChapterReview(copies, { viewModel.openCopy(novelId, it) }, { viewModel.deleteCopies(novelId, it) }) {
+            reviewing = false
+        }
+    }
     val chapterPage by viewModel.chapterPage.collectAsState()
     val chapterPageTotal by viewModel.chapterPageTotal.collectAsState()
     val savedChapterSort by viewModel.chapterSort.collectAsState()
@@ -476,6 +492,7 @@ private fun NovelDetailContent(
             onDownloadNext = { viewModel.downloadNext(10) },
             onCancelQueued = viewModel::cancelAllDownloads,
             onDeleteAll = { showDeleteDownloads = true },
+            hasSavedCopies = copies.any { it.hasText },
             onDismiss = { showDownloadsSheet = false },
         )
     }
@@ -915,6 +932,9 @@ private fun NovelDetailContent(
                                 )
 
                                 DetailItem.CHAPTER_CONTROLS -> {
+                                    if (copies.isNotEmpty() && !selectionMode) {
+                                        ReviewButton(copies.size) { reviewing = true }
+                                    }
                                     val (read, total) = remember(chapters, includeLockedInTotals) {
                                         readProgress(chapters, includeLockedInTotals)
                                     }
@@ -990,9 +1010,17 @@ private fun NovelDetailContent(
                         // serve href="#"), and Compose crashes the screen with
                         // IllegalArgumentException once a duplicate key composes.
                         if (hasNovel && (!sourceBook || savedChapters)) items(displayedChapters, key = { it.id }) { chapter ->
+                            val onDevice = !locked && (chapter.url in heldLinks || chapter.url in shared ||
+                                chapter.url.isBlank() || chapter.url.trimStart().startsWith('#'))
+                            val keptHere = onDevice && (chapter.read || chapter.firstReadAt != null ||
+                                chapter.readProgress > 0 || chapter.readAnchorItemIndex != 0 || chapter.readAnchorItemOffset != 0 ||
+                                chapter.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS)
+                            val note = if (keptHere) stringResource(R.string.book_locker_kept_local) else null
                             ChapterItem(
                                 chapter = chapter,
-                                allowDownloadChanges = !viewModel.isLocal && !sourceBook,
+                                modifier = if (note == null) Modifier else Modifier.semantics { stateDescription = note },
+                                allowDownloadChanges = !viewModel.isLocal && !sourceBook &&
+                                    (!onDevice || chapter.locked || chapter.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS),
                                 selected = chapter.id in selectedIds,
                                 selectionMode = selectionMode,
                                 onClick = { withAccess { onChapterClick(viewModel.pkg, viewModel.novelUrl, chapter) } },
@@ -1003,6 +1031,12 @@ private fun NovelDetailContent(
                                 onDeleteDownload = { viewModel.deleteDownload(chapter) },
                                 onRedownload = { viewModel.redownloadChapter(chapter) },
                             )
+                            if (note != null) {
+                                Text(note,
+                                    Modifier.clearAndSetSemantics { }.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

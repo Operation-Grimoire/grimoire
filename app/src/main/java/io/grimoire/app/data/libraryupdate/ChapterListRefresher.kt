@@ -6,6 +6,10 @@ import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.model.novel.NovelStatus
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.chapterBook
+import io.grimoire.app.data.local.setAside
+import io.grimoire.reading.Action
+import io.grimoire.reading.Reason
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.tts.TtsPlaybackManager
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +45,7 @@ class ChapterListRefresher @Inject constructor(
     private val database: AppDatabase,
     private val images: ChapterImageStore,
     private val activeReader: ActiveReaderTracker,
-    private val tts: TtsPlaybackManager,
+    private val tts: dagger.Lazy<TtsPlaybackManager>,
 ) {
     internal val requests = ChapterRequests()
 
@@ -70,13 +74,13 @@ class ChapterListRefresher @Inject constructor(
                 request.apply { refreshOnce(novelId, sourcePackage, fetched, status, allowHidden, onAccepted) }
             }
             if (result != ChapterRefresh.Busy || !userAsked) return result
-            if (isReadAloud(novelId)) withContext(Dispatchers.Main.immediate) { tts.stop() }
+            if (isReadAloud(novelId)) withContext(Dispatchers.Main.immediate) { tts.get().stop() }
             val rows = database.chapterDao().getChapterMetadataOnce(novelId).map { it.id }
             do delay(BUSY_POLL_MS) while (rows.any(activeReader::isActive))
         }
     }
 
-    private fun isReadAloud(novelId: Long) = tts.nowPlaying.value?.novelId == novelId
+    private fun isReadAloud(novelId: Long) = tts.get().nowPlaying.value?.novelId == novelId
 
     private suspend fun refreshOnce(
         novelId: Long,
@@ -101,21 +105,68 @@ class ChapterListRefresher @Inject constructor(
             finishMoves(novelId)
             // Metadata only: the downloaded text of a big library does not fit in memory.
             val existing = chapterDao.getChapterMetadataOnce(novelId)
-            val plan = planChapterRefresh(novelId, existing, fetched)
-            val busy = plan.reconcile.moves.isNotEmpty() && (isReadAloud(novelId) || existing.any { activeReader.isActive(it.id) })
-            val outcome = if (plan.refusal != null) "kept" else if (busy) "put off while being read" else "replaced"
+            val book = database.novelDao().getById(novelId) ?: return@withTransaction ChapterRefresh.Superseded
+            val dao = database.chapterProtectionDao()
+            val ledger = dao.ledger(book.chapterBook)
+            var evidence = emptyMap<Long, StoredEvidence>()
+            val checked = protectedChapterPlan(novelId, existing, fetched, ledger) { ids ->
+                ids.chunked(900).flatMap { dao.evidence(it) }.associateBy { it.id }.also { evidence = it }
+            }
+            val plan = checked.result
+            val decision = checked.protection
+            val kept = decision.action == Action.KEEP
+            val changing = !kept && (plan.reconcile.moves.isNotEmpty() ||
+                decision.ledger.protectedBook && plan.reconcile.deleteIds.isNotEmpty())
+            val busy = changing && (isReadAloud(novelId) || existing.any { activeReader.isActive(it.id) })
+            val outcome = if (kept || plan.refusal != null) "kept" else if (busy) "put off while being read" else "replaced"
             log(novelId, outcome, existing.size, fetched.size, plan)
-            if (plan.refusal != null) return@withTransaction ChapterRefresh.Refused(plan.refusal)
-            if (busy) return@withTransaction ChapterRefresh.Busy
+            if (decision.action == Action.REFUSE) {
+                dao.saveChanges(book.chapterBook, ledger, decision.ledger.copy(firstFiltered = ledger.firstFiltered))
+                return@withTransaction ChapterRefresh.Refused(requireNotNull(plan.refusal))
+            }
+            if (busy) {
+                dao.saveChanges(book.chapterBook, ledger, checked.observed)
+                return@withTransaction ChapterRefresh.Busy
+            }
+            dao.saveChanges(book.chapterBook, ledger, decision.ledger)
+            if (kept) {
+                if (status != NovelStatus.UNKNOWN) database.novelDao().setSourceStatus(novelId, status.ordinal)
+                onAccepted(emptyList())
+                return@withTransaction ChapterRefresh.Applied(emptyList())
+            }
+            if (decision.ledger.protectedBook && (plan.reconcile.deleteIds.isNotEmpty() ||
+                    plan.reconcile.inserts.isNotEmpty() || plan.reconcile.moves.isNotEmpty())) {
+                val removed = plan.reconcile.deleteIds.toSet()
+                io.grimoire.app.data.sync.checkReturningChapters(
+                    io.grimoire.app.data.sync.SupportSyncSql(database.openHelper.writableDatabase),
+                    book, decision.ledger, existing.filter { it.id in removed },
+                    checked.listed,
+                )
+            }
+            val occurrences = mutableMapOf<Triple<String, String, Float>, Int>()
+            for (i in decision.archive) {
+                val old = existing[i]
+                val key = Triple(old.url, old.name, old.chapterNumber)
+                val ordinal = (occurrences[key] ?: 0) + 1
+                occurrences[key] = ordinal
+                val fact = decision.ledger.urls[old.url]
+                val reason = fact?.permanent ?: if (fact?.doubted == true) Reason.CONFLICT else decision.reason
+                database.setAside(book, old, old.asStoredRow(evidence[old.id]), reason, ordinal)
+            }
             val moves = plan.reconcile.moves
-            if (moves.isNotEmpty()) images.noteMoves(novelId, moves)
+            val retained = if (moves.isEmpty()) emptySet() else dao.imageAddresses(novelId).toSet()
+            val imagesToMove = moves.filter { (from, to) -> from !in retained && to !in retained }
+            if (imagesToMove.isNotEmpty()) images.noteMoves(novelId, imagesToMove)
             val inserted = chapterDao.reconcileChapters(plan.reconcile.deleteIds, plan.reconcile.updates, plan.reconcile.inserts)
-            if (moves.isNotEmpty()) {
-                moved = true
-                database.novelDao().getById(novelId)?.let { novel ->
-                    database.readingHistoryDao().moveChapters(novelId, sourcePackage, novel.url, moves)
+            moved = imagesToMove.isNotEmpty()
+            if (plan.reconcile.updates.isNotEmpty()) {
+                val oldUrls = existing.associate { it.id to it.url }
+                for (change in plan.reconcile.updates) {
+                    val from = oldUrls.getValue(change.id)
+                    if (from == change.url) continue
+                    database.readingHistoryDao().moveBound(novelId, change.id, from, change.url)
+                    database.libraryUpdateDao().moveBound(novelId, change.id, from, change.url)
                 }
-                database.libraryUpdateDao().moveChapters(novelId, moves)
             }
             // A different, earlier response may have completed the book since these details arrived.
             if (status != NovelStatus.UNKNOWN) database.novelDao().setSourceStatus(novelId, status.ordinal)

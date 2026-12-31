@@ -51,6 +51,7 @@ class AndroidOpenedHistory internal constructor(
                         novelTitle = novel.title,
                         novelThumbnailUrl = novel.thumbnailUrl,
                         chapterUrl = chapter.url,
+                        chapterId = chapter.id.takeIf { it > 0 },
                         chapterName = chapter.name,
                         chapterNumber = chapter.chapterNumber,
                         openedAt = openedAtMillis,

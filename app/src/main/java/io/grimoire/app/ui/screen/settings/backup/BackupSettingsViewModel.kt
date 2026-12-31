@@ -29,11 +29,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed class BackupUiEvent {
+    data class Confirm(val folder: Uri, val omitted: Int) : BackupUiEvent()
     data class Saved(val fileName: String, val novelCount: Int) : BackupUiEvent()
     data class Restored(
         val novelCount: Int,
         val chapterCount: Int,
         val pendingSettings: PendingBackupSettings? = null,
+        val reviewed: Int = 0,
     ) : BackupUiEvent()
     data class Error(val error: BackupError) : BackupUiEvent()
 }
@@ -117,9 +119,11 @@ class BackupSettingsViewModel @Inject constructor(
         backupPreferences.requiresCharging.set(value)
     }
 
-    fun backupNow(folderUri: Uri) = viewModelScope.launch {
+    fun backupNow(folderUri: Uri, confirmed: Int = 0) = viewModelScope.launch {
         _ui.value = _ui.value.copy(running = true, event = null)
-        when (val result = backupManager.backupTo(folderUri)) {
+        when (val result = backupManager.backupTo(folderUri, confirmed = confirmed)) {
+            is BackupResult.Confirm ->
+                _ui.value = BackupUiState(event = BackupUiEvent.Confirm(folderUri, result.omitted))
             is BackupResult.Success ->
                 _ui.value = BackupUiState(
                     event = BackupUiEvent.Saved(result.fileName, result.novelCount),
@@ -134,7 +138,7 @@ class BackupSettingsViewModel @Inject constructor(
         when (val result = backupManager.restoreFrom(fileUri)) {
             is RestoreResult.Success ->
                 _ui.value = BackupUiState(
-                    event = BackupUiEvent.Restored(result.novelCount, result.chapterCount, result.pendingSettings),
+                    event = BackupUiEvent.Restored(result.novelCount, result.chapterCount, result.pendingSettings, result.reviewed),
                 )
             is RestoreResult.Failure ->
                 _ui.value = BackupUiState(event = BackupUiEvent.Error(result.error))

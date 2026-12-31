@@ -24,7 +24,7 @@
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Paysage</string>
     <string name="reader_orientation_portrait">Portrait</string>
-    <string name="reader_place_not_saved">Votre position de lecture dans ce chapitre n’est pas enregistrée.</string>
+    <string name="reader_place_on_device">Plusieurs chapitres ont ce lien en commun. Votre progression dans ces chapitres reste sur cet appareil.</string>
     <string name="reader_position_lost">Votre position dans ce chapitre est introuvable</string>
     <string name="reader_reload_chapter">Recharger le chapitre</string>
     <string name="reader_settings_animate_grimoire">Animer le mot « grimoire »</string>
@@ -45,4 +45,14 @@
     <string name="tts_show_all_languages">Afficher toutes les langues</string>
     <string name="tts_usage_summary_reset">%1$,d caractères utilisés sur %2$,d, réinitialisation le %3$s</string>
     <string name="tts_voice_paid">Forfait payant uniquement</string>
+    <string name="review_saved">Chapitres à vérifier (%1$d)</string>
+    <string name="review_delete_all">Tout supprimer</string>
+    <string name="review_delete_question">Supprimer toutes les copies enregistrées pour ce livre ?</string>
+    <string name="review_delete_one">Supprimer la copie de « %1$s » ?</string>
+    <string name="review_text">Texte</string>
+    <string name="review_mark">État de lecture</string>
+    <string name="review_place">Position</string>
+    <string name="review_shared">Le site a utilisé le même lien pour plusieurs chapitres.</string>
+    <string name="review_changed">Le chapitre à cette adresse a changé.</string>
+    <string name="review_missing">Ce chapitre a disparu de la liste.</string>
 </resources>

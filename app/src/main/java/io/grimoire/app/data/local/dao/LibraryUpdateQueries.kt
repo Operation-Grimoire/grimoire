@@ -1,32 +1,35 @@
 package io.grimoire.app.data.local.dao
 
-/**
- * Look up unread chapters of recently updated novels, then check membership in the log.
- * A join on the unindexed address compares each chapter with every update of its novel.
- * Repeated updates count once, but two chapter rows with the same address both count.
- */
-internal const val NEW_CHAPTER_COUNT_QUERY = """
-    SELECT COUNT(*) FROM chapters ch
-    INNER JOIN novels n ON n.id = ch.novelId
-    LEFT JOIN categories c ON c.id = n.categoryId
-    WHERE (:excludeHidden = 0 OR IFNULL(c.isHidden, 0) = 0)
-      AND ch.read = 0
-      AND ch.novelId IN (SELECT novelId FROM library_updates WHERE foundAt > :foundAfter)
-      AND (ch.novelId, ch.url) IN (SELECT novelId, chapterUrl FROM library_updates WHERE foundAt > :foundAfter)
+// Resolve missing bindings only in books that need it. Never choose between siblings.
+internal const val EVENT_OWNERS = """
+    ), missing AS (
+        SELECT DISTINCT e.novelId FROM events e LEFT JOIN chapters ch ON ch.id=e.chapterId
+        WHERE ch.id IS NULL
+    ), sole AS (
+        SELECT MIN(ch.id) AS owner,ch.novelId,ch.url FROM chapters ch
+        WHERE ch.novelId IN (SELECT novelId FROM missing)
+        GROUP BY ch.novelId,ch.url HAVING COUNT(*)=1
+    ), targets AS (
+        SELECT e.id AS eventId,COALESCE(ch.id,s.owner) AS target FROM events e
+        LEFT JOIN chapters ch ON ch.id=e.chapterId
+        LEFT JOIN novels n ON n.id=e.novelId
+        LEFT JOIN sole s ON ch.id IS NULL AND n.url=e.novelUrl AND s.novelId=e.novelId AND s.url=e.chapterUrl
+            AND trim(s.url)!='' AND substr(ltrim(s.url),1,1)!='#'
+            AND NOT EXISTS (SELECT 1 FROM chapter_addresses a WHERE a.sourceId=n.sourceId AND a.novelUrl=n.url
+                AND a.book=0 AND a.url=e.chapterUrl AND (a.permanent IS NOT NULL OR a.verifying OR a.doubted))
+    )
 """
 
-/** [NEW_CHAPTER_COUNT_QUERY] for novels with notifications on. */
-internal const val SUBSCRIBED_NEW_CHAPTER_COUNT_QUERY = NEW_CHAPTER_COUNT_QUERY + """
-      AND (n.notifyOnNewChapters = 1 OR n.notifyOnNewLockedChapters = 1)
+internal const val UPDATE_TARGETS = """
+    WITH events AS (SELECT id,novelId,novelUrl,chapterUrl,chapterId FROM library_updates $EVENT_OWNERS
 """
 
-/** The same membership checks as [NEW_CHAPTER_COUNT_QUERY], over the entire log. */
 internal const val LOGGED_CHAPTERS_QUERY = """
+    $UPDATE_TARGETS
     SELECT ch.id, ch.novelId, ch.url, ch.name, ch.uploadDate, ch.chapterNumber,
            ch.translator, ch.read, ch.readProgress, ch.readAnchorItemIndex,
            ch.readAnchorItemOffset, ch.downloadStatus, ch.queueOrder,
            ch.firstReadAt, ch.wordCount, ch.locked
     FROM chapters ch
-    WHERE ch.novelId IN (SELECT novelId FROM library_updates)
-      AND (ch.novelId, ch.url) IN (SELECT novelId, chapterUrl FROM library_updates)
+    WHERE ch.id IN (SELECT target FROM targets) AND ch.id NOT IN ($UNLISTED_CHAPTERS)
 """

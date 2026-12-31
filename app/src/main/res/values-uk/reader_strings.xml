@@ -24,7 +24,7 @@
     <string name="reader_orientation_auto">Авто</string>
     <string name="reader_orientation_landscape">Альбомна</string>
     <string name="reader_orientation_portrait">Книжкова</string>
-    <string name="reader_place_not_saved">Місце читання в цьому розділі не зберігається.</string>
+    <string name="reader_place_on_device">Кілька розділів мають спільне посилання. Поступ у них залишається на цьому пристрої.</string>
     <string name="reader_position_lost">Не вдалося знайти ваше місце в цьому розділі</string>
     <string name="reader_reload_chapter">Перезавантажити розділ</string>
     <string name="reader_settings_animate_grimoire">Анімувати слово «grimoire»</string>
@@ -45,4 +45,14 @@
     <string name="tts_show_all_languages">Показати всі мови</string>
     <string name="tts_usage_summary_reset">Використано символів: %1$,d з %2$,d, оновлення %3$s</string>
     <string name="tts_voice_paid">Лише на платному тарифі</string>
+    <string name="review_saved">Збережені розділи для перевірки (%1$d)</string>
+    <string name="review_delete_all">Видалити всі</string>
+    <string name="review_delete_question">Видалити всі збережені копії цієї книги?</string>
+    <string name="review_delete_one">Видалити збережену копію «%1$s»?</string>
+    <string name="review_text">Текст</string>
+    <string name="review_mark">Позначка читання</string>
+    <string name="review_place">Позиція</string>
+    <string name="review_shared">Сайт використав одне посилання для кількох розділів.</string>
+    <string name="review_changed">Розділ за цим посиланням змінився.</string>
+    <string name="review_missing">Розділ зник зі списку.</string>
 </resources>

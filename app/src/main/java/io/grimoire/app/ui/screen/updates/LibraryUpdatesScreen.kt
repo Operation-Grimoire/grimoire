@@ -53,7 +53,7 @@ import io.grimoire.ui.component.SelectionTopBar
 @Composable
 fun LibraryUpdatesScreen(
     onNavigateBack: () -> Unit,
-    onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?) -> Unit,
+    onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?, chapterId: Long) -> Unit,
     onOpenNovel: (pkg: String, novelUrl: String) -> Unit,
     onOpenProblems: () -> Unit,
     onOpenUpdateSettings: () -> Unit,
@@ -103,8 +103,9 @@ fun LibraryUpdatesScreen(
         )
     }
     val openChapter: (FoundChapter) -> Unit = {
-        if (it.locked) actions.openNovel(it)
-        else onOpenReader(it.entry.sourcePackage, it.entry.novelUrl, it.entry.chapterUrl, it.entry.novelId)
+        val entry = it.entry
+        if (it.chapter == null || it.locked) actions.openNovel(it)
+        else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId, it.chapter.id)
     }
 
     Scaffold(

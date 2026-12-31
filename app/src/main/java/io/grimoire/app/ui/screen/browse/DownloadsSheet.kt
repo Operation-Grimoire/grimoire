@@ -37,6 +37,7 @@ internal fun DownloadsSheet(
     onDeleteAll: () -> Unit,
     onDismiss: () -> Unit,
     nextCount: Int = 10,
+    hasSavedCopies: Boolean = false,
 ) {
     val downloaded = chapters.count { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
     fun undownloaded(c: ChapterEntity) =
@@ -65,7 +66,7 @@ internal fun DownloadsSheet(
             if (canCancel) {
                 DownloadAction(AppIcons.Close, stringResource(R.string.novel_download_cancel_queued)) { onCancelQueued(); onDismiss() }
             }
-            if (downloaded > 0) {
+            if (downloaded > 0 || hasSavedCopies) {
                 DownloadAction(
                     AppIcons.Delete,
                     stringResource(R.string.novel_download_delete_all),

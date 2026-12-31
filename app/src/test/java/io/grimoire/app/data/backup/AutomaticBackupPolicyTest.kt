@@ -60,6 +60,51 @@ class AutomaticBackupPolicyTest {
             automaticBackupsToDelete(files + stranger, tracked, "uri:10"))
     }
 
+    private fun partial(day: Int, count: Int) = file(day).let {
+        it.copy(uri = "partial:$day", name = backupName(it.name, count))
+    }
+
+    @Test fun partialBackupsRotateByDateAcrossDifferentOmissionCounts() {
+        val complete = (1..10).map(::file)
+        val incomplete = (1..10).map { day -> partial(day, 1000 - day).let {
+            it.copy(name = it.name + if (day % 2 == 0) ".gz" else ".gzip")
+        } }
+        val manual = AutomaticBackupFile("manual", backupName("grimoire_backup_2026-11-01_010203.json.gz", 3))
+        val renamed = AutomaticBackupFile("renamed", "other.json.gz")
+        val files = complete + incomplete + manual + renamed
+        val tracked = files.map { it.uri }.toSet()
+        val listed = files.reversed() + incomplete.first() + partial(11, 1)
+        fun deletions(current: String) = automaticBackupsToDelete(listed, tracked, current, incomplete = true)
+        assertEquals(listOf("partial:3", "partial:2", "partial:1"), deletions("partial:10"))
+        assertEquals(listOf("partial:4", "partial:3", "partial:2"), deletions("partial:1"))
+        assertTrue(deletions("partial:11").isEmpty())
+        assertTrue(deletions("uri:10").isEmpty())
+        assertEquals(listOf("uri:3", "uri:2", "uri:1"), automaticBackupsToDelete(listed, tracked, "uri:10"))
+    }
+
+    @Test fun anOldRegistryEntryOrAnUnrecognisedFileCannotPromiseACompleteBackup() {
+        val complete = file(1)
+        val current = partial(2, 7)
+        val tracked = setOf(complete.uri)
+        assertFalse(hasCompleteBackup(listOf(current), tracked, current.uri))
+        assertFalse(hasCompleteBackup(listOf(current, complete), emptySet(), current.uri))
+        assertFalse(hasCompleteBackup(listOf(current, complete.copy(name = current.name)), tracked, current.uri))
+        assertFalse(hasCompleteBackup(listOf(complete), tracked, complete.uri))
+        assertTrue(hasCompleteBackup(listOf(current, complete), tracked, current.uri))
+    }
+
+    @Test fun incompleteFilesNeverRotateCompleteCopies() {
+        val complete = (1..10).map(::file)
+        val incomplete = file(11).let { it.copy(name = backupName(it.name, 2)) }
+        val files = complete + incomplete
+        val tracked = files.map { it.uri }.toSet()
+        assertTrue(automaticBackupsToDelete(files, tracked, incomplete.uri).isEmpty())
+        val pruned = automaticBackupsToDelete(files, tracked, complete.last().uri)
+        assertEquals(3, pruned.size)
+        assertFalse(incomplete.uri in pruned)
+        assertFalse(complete.last().uri in pruned)
+    }
+
     @Test fun `missing latest file or a single good backup never permits deletion`() {
         val files = (1..10).map(::file)
         assertTrue(automaticBackupsToDelete(files, files.map { it.uri }.toSet(), "missing").isEmpty())
@@ -69,6 +114,7 @@ class AutomaticBackupPolicyTest {
     @Test fun `restore cannot import deletion authority from a backup`() {
         val key = AUTOMATIC_BACKUP_REGISTRY_PREFIX + "folder"
         assertFalse(shouldExportPreference(key))
+        assertFalse(shouldExportPreference(AUTOMATIC_BACKUP_REGISTRY_PREFIX + "incomplete:folder"))
         val prefs = mutablePreferencesOf()
         restoreBackupPreferences(prefs, listOf(BackupPreference(key, "ss", stringSet = listOf("uri:1"))))
         assertNull(prefs[stringSetPreferencesKey(key)])

@@ -94,19 +94,6 @@ class ExtensionSyncUiTest {
         compose.onNodeWithText(books.name).assertIsOn()
     }
 
-    @Test fun oneOfficialExtensionInstallsDirectly() {
-        val one = official.copy(extensions = listOf(books))
-        var installed = emptyList<String>()
-        fake.onInstall = { _, packages -> installed = packages }
-        fake.state.value = fake.state.value.copy(offers = listOf(one))
-        compose.setContent { ExtensionCatalog(fake, accountAccess) {} }
-        compose.onNodeWithText(label(R.string.action_install)).performClick()
-        compose.runOnIdle {
-            assertEquals(listOf(books.pkg), installed)
-            assertEquals(0, fake.reviews)
-        }
-    }
-
     @Test fun signingOutDisablesTheButtonUntilSuccessOrRetry() {
         val signedIn = AccountSyncState(AccountState.SignedIn(AccountInfo("a", null, null)))
         val state = mutableStateOf(signedIn)

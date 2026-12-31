@@ -207,6 +207,7 @@ class SourceEditionTest {
         phone.exec("INSERT INTO chapter_content(chapterId,content,contentVersion) VALUES(1,?,?)", content.content, content.version)
         phone.exec("ALTER TABLE sync_chapter_states DROP COLUMN readingAt")
         MIGRATION_43_44.migrate(phone.database.support)
+        io.grimoire.app.data.local.MIGRATION_44_45.migrate(phone.database.support)
         assertNull(phone.database.roomAccepts())
         phone.start()
         val id = SyncIds.chapterId(novelId, "$URL/0")

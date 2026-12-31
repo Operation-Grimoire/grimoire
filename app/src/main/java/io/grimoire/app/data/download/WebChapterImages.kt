@@ -8,6 +8,7 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.tts.TtsPlaybackManager
+import io.grimoire.app.util.imageUrl
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +27,8 @@ class WebChapterImages @Inject constructor(
     private val cleaned = File(context.noBackupFilesDir, "web-images-cleaned")
 
     suspend fun save(chapter: ChapterEntity, pages: List<NovelPage>, revision: String) {
+        // Text alone never starts a fetch. Only look up its row below if there are old images to prune.
+        if (pages.any { it.imageUrl != null } && !database.chapterDao().canFetch(chapter)) return
         images.stageImages(pages) { staged ->
             val directory = chapterImages(images.rootDir, chapter.novelId, chapter.url)
             if (staged == null && !directory.isDirectory) return@stageImages
@@ -34,7 +37,7 @@ class WebChapterImages @Inject constructor(
                 val state = database.chapterDownloadStateDao().find(chapter.id)
                 if (state?.cacheRevision != revision || state.committedAttemptId == null) return@withTransaction
                 val current = database.chapterDao().downloadCandidates(novel.sourceId, novel.url, chapter.url).singleOrNull()
-                if (current?.id != chapter.id) return@withTransaction
+                if (current?.id != chapter.id || database.chapterDao().restricted(novel.id, chapter.url)) return@withTransaction
                 if (staged != null) {
                     directory.mkdirs()
                     if (!moveImageFiles(staged, File(directory, "revision-" + revision.sha256()))) return@withTransaction
@@ -42,6 +45,7 @@ class WebChapterImages @Inject constructor(
                 if (!directory.isDirectory) return@withTransaction
                 // The reader may still be showing a previous revision. Leave it until a cold start.
                 if (inUse(novel.id, novel.url) || reader.isActive(chapter.id) ||
+                    database.chapterProtectionDao().holdsImages(novel.id, chapter.url) ||
                     !pruneWebImages(directory, state.cacheRevision, revision)
                 ) cleaned.delete()
             }
@@ -65,7 +69,9 @@ class WebChapterImages @Inject constructor(
                 complete = false
                 return@withTransaction
             }
+            val retained = database.chapterProtectionDao().imageAddresses(id).toSet()
             for (row in database.chapterDownloadStateDao().webImages(id)) {
+                if (row.url in retained) continue
                 if (reader.isActive(row.id) ||
                     !pruneWebImages(chapterImages(root, id, row.url), row.cacheRevision)
                 ) complete = false

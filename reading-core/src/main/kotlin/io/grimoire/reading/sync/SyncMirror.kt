@@ -79,6 +79,9 @@ interface SyncMirror {
     suspend fun reconcileChapter(sql: SyncSql, sync: SyncTransaction, record: SyncRecord.ChapterState) =
         stored(sql, sync, record, previous = record)
 
+    /** Before freezing a request, hold unsafe edits. Return true to select again. */
+    suspend fun recheckChapters(sql: SyncSql, sync: SyncTransaction, entries: List<QueuedEdit>): Boolean = false
+
     /**
      * Whether the device pulls before [edit] is sent, as it always does for a place. For a chapter whose address
      * can belong to another one on another device: what the edit has to say depends on what is there.

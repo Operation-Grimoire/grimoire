@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "On Android 13 and later, the preview in recent apps no longer stays blank after hidden categories lock again."
+    }
+  ],
+  "desktop": []
+}

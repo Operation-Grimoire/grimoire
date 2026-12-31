@@ -1,5 +1,6 @@
 package io.grimoire.app.domain.auth
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -47,6 +48,19 @@ internal class RecentsPictures<W>(private val enable: (W, Boolean) -> Unit) {
         drawn.clear()
         books.forEach { enable(it, false) }
         overlays.forEach { enable(it, false) }
+    }
+
+    // A commit can arrive without focus and focus can return before Compose sees
+    // the loss. A static page then has no reason to restart the effect or redraw.
+    suspend fun restore(window: W, request: PublicFrame, requestFrame: (() -> Unit) -> () -> Unit) {
+        while (frame.value === request && !enabled(window)) {
+            val unregister = requestFrame { drawn(window, request) }
+            try {
+                delay(250) // Retry the draw only. Time alone never enables a picture.
+            } finally {
+                unregister()
+            }
+        }
     }
 
     @Synchronized fun drawn(window: W, request: PublicFrame) {

@@ -2,6 +2,8 @@ package io.grimoire.app.ui.screen.settings.backup
 
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.grimoire.app.data.backup.BackupError
+import io.grimoire.app.data.backup.incompleteSummary
+import io.grimoire.app.data.backup.reviewSummary
 import io.grimoire.app.ui.screen.settings.TimeOfDayRow
 import io.grimoire.app.ui.screen.settings.LastRunRow
 import io.grimoire.app.ui.screen.settings.common.SettingsPageScaffold
@@ -134,9 +136,9 @@ fun BackupSettingsScreen(
             event.novelCount,
         )
         is BackupUiEvent.Restored -> if (event.pendingSettings != null) null
-            else LocalResources.current.restoredCounts(event.novelCount, event.chapterCount)
+            else LocalResources.current.restoredCounts(event.novelCount, event.chapterCount, event.reviewed)
         is BackupUiEvent.Error -> stringResource(event.error.messageRes)
-        null -> null
+        is BackupUiEvent.Confirm, null -> null
     }
     LaunchedEffect(uiState.event, eventMessage) {
         val msg = eventMessage
@@ -203,6 +205,8 @@ fun BackupSettingsScreen(
             ) { Text(SettingEntry.RestoreBackup.titleText) }
         }
 
+        RecoveryCopy(snackbarHostState, showPickerMissing)
+
         SettingsSectionHeader(stringResource(R.string.backup_scheduled))
         val needsFolder = enabled && current?.usable == false
         SettingsSwitchRow(
@@ -240,7 +244,7 @@ fun BackupSettingsScreen(
                 title = stringResource(R.string.backup_last_automatic),
                 at = lastAutoBackupAt,
                 failure = if (lastAutoBackupSuccess) {
-                    null
+                    LocalResources.current.incompleteSummary(lastAutoBackupMessage)
                 } else {
                     stringResource(BackupError.ofStored(lastAutoBackupMessage).messageRes)
                 },
@@ -248,10 +252,17 @@ fun BackupSettingsScreen(
         }
     }
 
-    if ((uiState.event as? BackupUiEvent.Restored)?.pendingSettings != null) {
+    (uiState.event as? BackupUiEvent.Confirm)?.let { event ->
+        ConfirmIncompleteBackup(event.omitted, viewModel::consumeEvent) { viewModel.backupNow(event.folder, event.omitted) }
+    }
+
+    val restored = uiState.event as? BackupUiEvent.Restored
+    if (restored?.pendingSettings != null) {
         AlertDialog(
             onDismissRequest = viewModel::consumeEvent,
-            text = { Text(stringResource(R.string.restore_settings_failed)) },
+            text = {
+                Text(stringResource(R.string.restore_settings_failed) + LocalResources.current.reviewSummary(restored.reviewed))
+            },
             confirmButton = {
                 Button(onClick = { viewModel.retrySettings() }) { Text(stringResource(R.string.restore_retry_settings)) }
             },
@@ -305,4 +316,15 @@ private fun defaultInitialUri(): Uri? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     // Point the SAF picker at the Downloads folder by default.
     return "content://com.android.externalstorage.documents/document/primary%3ADownload".toUri()
+}
+
+@Composable
+internal fun ConfirmIncompleteBackup(omitted: Int, cancel: () -> Unit, save: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = cancel,
+        title = { Text(stringResource(R.string.backup_incomplete_title)) },
+        text = { Text(stringResource(R.string.backup_incomplete_question, omitted)) },
+        confirmButton = { Button(onClick = save) { Text(stringResource(R.string.backup_save_rest)) } },
+        dismissButton = { OutlinedButton(onClick = cancel) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }

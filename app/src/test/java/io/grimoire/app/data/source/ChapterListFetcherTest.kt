@@ -7,6 +7,7 @@ import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.source.web.ChapterListSource
 import io.grimoire.api.source.web.CursorPaginatedSource
 import io.grimoire.api.source.web.PaginatedSource
+import io.grimoire.api.source.web.getAllChapters
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -208,6 +209,50 @@ class ChapterListFetcherTest {
         assertEquals(listOf(null, "cursor-1", "cursor-2"), src.cursors)
         assertEquals(listOf(1f, 2f, 3f), result.map { it.chapterNumber })
         assertEquals(listOf(1 to null, 2 to null, 3 to null), progress)
+    }
+
+    @Test fun cursorWalkMatchesTheApiAndRetainsRawPagesForSharedLinks() = runBlocking {
+        val book = Novel(url = "n", title = "", language = Language.UNKNOWN)
+        suspend fun check(vararg pages: ChapterPage, limit: Int = 10) {
+            val walked = mutableListOf<String?>()
+            val progress = mutableListOf<Int>()
+            val source = object : CursorPaginatedSource {
+                override val name = "cursor"
+                override val lang = Language.EN
+                override suspend fun getNovelDetails(novel: Novel) = novel
+                override suspend fun getChapterList(novel: Novel, cursor: String?): ChapterPage {
+                    walked += cursor
+                    return pages.getOrNull(walked.lastIndex) ?: error("network failure")
+                }
+            }
+            val expected = runCatching { source.getAllChapters(book, limit) { progress += it } }
+            val cursors = walked.toList()
+            val reports = progress.toList()
+            walked.clear()
+            progress.clear()
+            val actual = runCatching {
+                fetchAllChapters(source, book, maxPages = limit) { page, total ->
+                    assertEquals(null, total)
+                    progress += page
+                }
+            }
+            assertEquals(cursors, walked)
+            assertEquals(reports, progress)
+            assertEquals(expected.exceptionOrNull()?.message, actual.exceptionOrNull()?.message)
+            assertEquals(expected.getOrNull(), actual.getOrNull())
+            if (actual.isSuccess) assertEquals(pages.map { it.chapters }, (actual.getOrThrow() as FetchedChapterList).pages)
+        }
+        fun page(token: String?, vararg urls: String) = ChapterPage(urls.map(::chapter), nextCursor = token)
+        val first = page("continue", "a", "a", "b")
+        check(first, page(null, "b", "c"))
+        check(first, page(null))
+        check(first, page(null, "a", "b"))
+        check(first, page("continue", "c"))
+        check(first, page(" ", "c"))
+        check(first, page("more"))
+        check(first, page("more", "a"))
+        check(first)
+        check(first, limit = 1)
     }
 
     private fun chapter(suffix: String) =

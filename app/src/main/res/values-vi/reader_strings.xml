@@ -24,7 +24,7 @@
     <string name="reader_orientation_auto">Tự động</string>
     <string name="reader_orientation_landscape">Ngang</string>
     <string name="reader_orientation_portrait">Dọc</string>
-    <string name="reader_place_not_saved">Vị trí đọc của bạn trong chương này không được lưu.</string>
+    <string name="reader_place_on_device">Nhiều chương dùng chung liên kết này. Tiến độ đọc các chương đó chỉ lưu trên thiết bị này.</string>
     <string name="reader_position_lost">Không tìm thấy vị trí bạn đang đọc trong chương này</string>
     <string name="reader_reload_chapter">Tải lại chương</string>
     <string name="reader_settings_animate_grimoire">Tạo hiệu ứng cho từ “grimoire”</string>
@@ -45,4 +45,14 @@
     <string name="tts_show_all_languages">Hiện tất cả ngôn ngữ</string>
     <string name="tts_usage_summary_reset">Đã dùng %1$,d trong %2$,d ký tự, đặt lại vào %3$s</string>
     <string name="tts_voice_paid">Chỉ dành cho gói trả phí</string>
+    <string name="review_saved">Chương đã lưu cần xem lại (%1$d)</string>
+    <string name="review_delete_all">Xóa tất cả</string>
+    <string name="review_delete_question">Xóa mọi bản đã lưu của cuốn này?</string>
+    <string name="review_delete_one">Xóa bản đã lưu của “%1$s”?</string>
+    <string name="review_text">Văn bản</string>
+    <string name="review_mark">Dấu đã đọc</string>
+    <string name="review_place">Vị trí</string>
+    <string name="review_shared">Trang web dùng một liên kết cho nhiều chương.</string>
+    <string name="review_changed">Chương ở liên kết này đã thay đổi.</string>
+    <string name="review_missing">Chương không còn trong danh sách.</string>
 </resources>

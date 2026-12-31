@@ -1,5 +1,6 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.app.data.local.MIGRATION_44_45
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.resolveResume
@@ -71,6 +72,7 @@ class SyncV43MigrationTest {
                 add(1, 0, imported.novelUrl)
                 if (version == 42) MIGRATION_42_43.migrate(db.support)
                 MIGRATION_43_44.migrate(db.support)
+                MIGRATION_44_45.migrate(db.support)
                 assertNull(db.roomAccepts())
                 val names = (2L..3L).map { id ->
                     add(id, 17, "/book/$id")
@@ -106,6 +108,7 @@ class SyncV43MigrationTest {
             db.transaction {
                 if (version == 42) MIGRATION_42_43.migrate(db.support)
                 MIGRATION_43_44.migrate(db.support)
+                MIGRATION_44_45.migrate(db.support)
             }
             val records = SyncRecords(db.sql)
             assertEquals(stamp.wallMillis, records.lastUnreadAt(novelId))
@@ -461,9 +464,14 @@ class SyncV43MigrationTest {
 
             // Room schema validation passes and all app/places/Incognito rows remain bit-for-bit identical.
             MIGRATION_43_44.migrate(db.support)
+            MIGRATION_44_45.migrate(db.support)
             assertNull(db.roomAccepts())
             for ((table, expected) in libraryBefore) {
-                val upgraded = if (table == "read_requests") expected.map { "$it|null" } else expected
+                val upgraded = when (table) {
+                    "read_requests" -> expected.map { "$it|null" }
+                    "reading_history" -> expected.map { "$it|2" }
+                    else -> expected
+                }
                 assertEquals("midSync=$midSync table=$table", upgraded, db.rows(table))
             }
 
@@ -576,6 +584,7 @@ class SyncV43MigrationTest {
         for (table in newTables) assertTrue(table, SyncSchema.columns(db.sql, table).isNotEmpty())
         assertTrue(SyncSchema.columns(db.sql, "sync_state").containsAll(listOf("extensionsActive", "pullFirst")))
         MIGRATION_43_44.migrate(db.support)
+        MIGRATION_44_45.migrate(db.support)
         assertNull(db.roomAccepts())
 
         // Old queued edits push cleanly AND an interrupted full pull repeats safely to completion!
@@ -640,6 +649,7 @@ class SyncV43MigrationTest {
         db.sql.execute("INSERT INTO chapter_content(chapterId,content,contentVersion) VALUES(1,'Forest story',1)")
         MIGRATION_42_43.migrate(db.support)
         MIGRATION_43_44.migrate(db.support)
+        MIGRATION_44_45.migrate(db.support)
         assertNull(db.roomAccepts())
         val mirror = LibraryMirror()
         mirror.install(db.sql)
@@ -680,6 +690,7 @@ class SyncV43MigrationTest {
         MIGRATION_42_43.migrate(db.support)
 
         MIGRATION_43_44.migrate(db.support)
+        MIGRATION_44_45.migrate(db.support)
         assertNull(db.roomAccepts())
         assertEquals(emptyList<String>(), db.rows("sync_state"))
         assertEquals(listOf("1|1|0|2|null"), db.rows("read_requests"))
@@ -766,6 +777,9 @@ class SyncV43MigrationTest {
         db.sql.execute("DELETE FROM sync_changes")
         MIGRATION_42_43.migrate(db.support)
 
+        MIGRATION_43_44.migrate(db.support)
+        MIGRATION_44_45.migrate(db.support)
+        assertNull(db.roomAccepts())
         val ch205Id = SyncIds.chapterId(novelId, "/c/205")
         val novelRec = SyncRecord.Novel(novelId, 17L, "/n/1", true, 1, NovelSnapshot("One"), seq = 11, hlc = stamp)
         // First snapshot has chapters 1..250 read (ch 1..200 land in chunk 0); second snapshot after crash removes /c/10

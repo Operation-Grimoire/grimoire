@@ -131,12 +131,13 @@ class DownloadRequestWriterTest {
     @Test
     fun largeBatchLeavesRoomForSqlStatusParameters() = runBlocking {
         val fixture = Fixture()
-        val chapters = (1_000L until 3_000L).map { chapter(it, ChapterDownloadStatus.NONE) }
+        val chapters = (1_000L until 6_000L).map { chapter(it, ChapterDownloadStatus.NONE).copy(novelId = 1L) }
         chapters.forEach { fixture.rows[it.id] = it }
         fixture.writer.enqueue(chapters, force = false, startService = true)
         assertTrue(fixture.writeBindCounts.all { it <= 999 })
         assertTrue(chapters.all { fixture.rows.getValue(it.id).downloadStatus == ChapterDownloadStatus.QUEUED.ordinal })
-        assertEquals(2_001, fixture.serviceDrain()?.size)
+        assertEquals(5_001, fixture.serviceDrain()?.size)
+        assertEquals(1, fixture.bookScans)
     }
 
     @Test
@@ -150,6 +151,7 @@ class DownloadRequestWriterTest {
 
     private class Fixture(private val hidden: Boolean = false) {
         var paused = true
+        var bookScans = 0
         val requests = DownloadServiceRequests()
         val writeBindCounts = mutableListOf<Int>()
         val rows = linkedMapOf(
@@ -159,7 +161,13 @@ class DownloadRequestWriterTest {
         )
         private val chapterDao = dao<ChapterDao> { method, args ->
             when (method) {
-                "queueRequestedDownloads" -> {
+                "downloadBooks" -> (args[0] as List<*>).mapNotNull { rows[it as Long]?.novelId }.distinct()
+                "singleDownloadLinks" -> {
+                    bookScans++
+                    rows.values.filter { it.novelId in (args[0] as List<*>) }
+                        .groupBy { it.novelId to it.url }.values.mapNotNull { it.singleOrNull()?.id }
+                }
+                "queueUniqueDownloads" -> {
                     @Suppress("UNCHECKED_CAST")
                     val ids = args[0] as List<Long>
                     @Suppress("UNCHECKED_CAST")
@@ -220,8 +228,12 @@ class DownloadRequestWriterTest {
 
         @Suppress("UNCHECKED_CAST")
         private inline fun <reified T> dao(crossinline invoke: (String, Array<out Any?>) -> Any?): T =
-            Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, args ->
-                invoke(method.name, args.orEmpty())
+            Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { proxy, method, args ->
+                if (method.name == "queueRequestedDownloads") {
+                    // Run the DAO's transaction body. Android's compile SDK lacks the JVM helper.
+                    java.lang.reflect.InvocationHandler::class.java.methods.single { it.name == "invokeDefault" }
+                        .invoke(null, proxy, method, args)
+                } else invoke(method.name, args.orEmpty())
             } as T
     }
 }

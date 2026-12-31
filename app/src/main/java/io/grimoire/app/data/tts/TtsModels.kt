@@ -13,6 +13,7 @@ data class TtsNowPlaying(
     val novelTitle: String,
     val chapterUrl: String,
     val chapterName: String,
+    val chapterId: Long? = null,
 )
 
 /** Position within the current chapter, used for highlighting and resume. */

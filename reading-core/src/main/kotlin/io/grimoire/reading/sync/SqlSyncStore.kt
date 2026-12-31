@@ -316,6 +316,9 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             mirror?.chapterAbsent(sql, this, novelId, chapterId, chapterUrl)
         }
 
+        override suspend fun recheckChapters(entries: List<QueuedEdit>): Boolean =
+            mirror?.recheckChapters(sql, this, entries) == true
+
         override suspend fun looksFirst(edit: SyncEdit): Boolean = mirror?.looksFirst(sql, this, edit) == true
 
         override suspend fun fileRefused(refusal: BookFileRefusal, features: SyncFeatures) {

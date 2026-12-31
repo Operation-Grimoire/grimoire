@@ -36,6 +36,15 @@ class RoomReadingStateDao internal constructor(
         auth: dagger.Lazy<io.grimoire.app.domain.auth.HiddenCategoriesAuthManager>,
     ) : this(database, saved, AndroidSyncClock(context), PreferencesAnchorStore(context), { auth.get().isUnlocked.value })
 
+    /** Keep one set per open row so observations and completion commands cannot cross siblings. */
+    internal fun forRow(id: Long) = forReader { id }
+
+    internal fun forReader(owner: (ChapterKey) -> Long?): ChapterRowAccess {
+        val scoped = saved.forReader(owner)
+        return ChapterRowAccess(scoped, RoomReadingCheckpointDao(database, scoped),
+            RoomReadingStateDao(database, scoped, clock, anchors, unlocked))
+    }
+
     private data class ChapterTarget(val rowId: Long, val novelId: Long, val storedUrl: String, val binding: ReadingStateBinding)
     private data class WholeNovel(val rowId: Long, val key: NovelKey)
     private data class Batch(
@@ -52,7 +61,7 @@ class RoomReadingStateDao internal constructor(
     ) : PreparedNovelReadingCompletion
 
     private val scope = UUID.randomUUID().toString()
-    private suspend fun chapter(key: ChapterKey) = database.chapterDao().getByNovelUrl(key.novel.sourceId, key.novel.url, key.url)
+    private suspend fun chapter(key: ChapterKey) = saved.resolve(key)
     private fun value(key: ChapterKey, c: ChapterEntity) = ReadingCompletionState(key, if (c.read) ReadStatus.READ else ReadStatus.UNREAD, c.firstReadAt)
     private suspend fun record(key: ChapterKey, c: ChapterEntity) = database.readingStateStorageDao().find(c.id)?.let {
         decodeReadingStateRecord(it.state).also { r -> require(r.value == value(key, c)) { "Reading state and chapter disagree" } }
@@ -312,3 +321,9 @@ class RoomReadingStateDao internal constructor(
         value(key, c)
     }
 }
+
+internal class ChapterRowAccess(
+    val saved: RoomSavedChapterDao,
+    val checkpoints: RoomReadingCheckpointDao,
+    val state: RoomReadingStateDao,
+)

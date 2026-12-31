@@ -30,7 +30,7 @@ internal data class FoundChapter(val entries: List<LibraryUpdateEntity>, val cha
     val locked: Boolean get() = chapter?.locked ?: entry.locked
 
     /** Chapters of an imported book are not downloaded from anywhere. */
-    val canDownload: Boolean get() = entry.sourcePackage != LOCAL_PKG
+    val canDownload: Boolean get() = chapter != null && entry.sourcePackage != LOCAL_PKG
 }
 
 internal typealias UpdatesList = LogList<LocalDate, FoundChapter>
@@ -41,7 +41,7 @@ internal class UpdatesLog(val all: UpdatesList, val notified: UpdatesList?, val 
 /** One row per novel per day, newest first, with its chapters in reading order. */
 internal fun updatesByDay(
     entries: List<LibraryUpdateEntity>,
-    chapters: Map<Pair<Long, String>, ChapterEntity>,
+    chapters: Map<Long, ChapterEntity>,
     zone: ZoneId,
 ): UpdatesList = LogList(
     daySections(entries, zone, { it.foundAt }, { it.novelId.toString() }) { key, found ->
@@ -51,8 +51,10 @@ internal fun updatesByDay(
             title = latest.novelTitle,
             coverUrl = latest.novelThumbnailUrl,
             ids = found.map { it.id },
-            lines = found.groupBy { it.chapterUrl }
-                .map { (url, same) -> FoundChapter(same, chapters[latest.novelId to url]) }
+            lines = found.groupBy { it.chapterId ?: -it.id }
+                .map { (id, same) ->
+                    FoundChapter(same, chapters[id]?.takeIf { it.novelId == latest.novelId && it.url == same.first().chapterUrl })
+                }
                 .sortedBy { it.number },
             time = latest.foundAt,
         )

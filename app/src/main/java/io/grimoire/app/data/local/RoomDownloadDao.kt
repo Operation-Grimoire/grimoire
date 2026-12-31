@@ -16,7 +16,17 @@ import javax.inject.Singleton
 
 /** Owns the Android transaction boundary, without leaking Room rows or status ordinals to core. */
 @Singleton
-class RoomDownloadDao @Inject constructor(private val database: AppDatabase, private val owner: DownloadWriteOwner) : DownloadDao {
+class RoomDownloadDao private constructor(
+    private val database: AppDatabase,
+    private val owner: DownloadWriteOwner,
+    private val rowId: Long?,
+) : DownloadDao {
+    @Inject constructor(database: AppDatabase, owner: DownloadWriteOwner) : this(database, owner, null)
+
+    internal fun forRow(id: Long) = RoomDownloadDao(database, owner, id)
+
+    private fun ChapterEntity.matchesRow() = rowId == null || id == rowId
+
     private val chapters get() = database.chapterDao()
     private val states get() = database.chapterDownloadStateDao()
 
@@ -29,8 +39,9 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
     override suspend fun claim(key: ChapterKey): DownloadAttempt? {
         val ownerId = owner.requireOwner()
         return database.withTransaction {
-            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull() ?: return@withTransaction null
-            if (key.novel.sourceId == LOCAL_SOURCE_ID || chapter.locked || chapter.downloadStatus !in listOf(1, 5)) return@withTransaction null
+            val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url)
+                .singleOrNull()?.takeIf { it.matchesRow() } ?: return@withTransaction null
+            if (chapters.restricted(chapter.novelId, chapter.url) || key.novel.sourceId == LOCAL_SOURCE_ID || chapter.locked || chapter.downloadStatus !in listOf(1, 5)) return@withTransaction null
             // Legacy content receives protocol identity without rewriting its bytes or old image paths.
             val state = states.find(chapter.id) ?: ChapterDownloadStateEntity(chapter.id, UUID.randomUUID().toString())
             val id = UUID.randomUUID().toString()
@@ -101,10 +112,11 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
     private suspend fun finishCandidate(attempt: DownloadAttempt, ownerId: String): ChapterEntity? {
         val key = attempt.key
         val rows = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url)
-        if (rows.size < 2) return rows.singleOrNull()
+        if (rows.isEmpty()) return null
+        if (rows.size == 1 && !chapters.restricted(rows.first().novelId, key.url)) return rows.first().takeIf { it.matchesRow() }
         val chapter = chapters.activeDownloadAtAddress(key.novel.sourceId, key.novel.url, key.url, attempt.id)
             ?: return null
-        if (!chapter.locked && states.find(chapter.id)?.owns(attempt, ownerId) == true) {
+        if (chapter.matchesRow() && !chapter.locked && states.find(chapter.id)?.owns(attempt, ownerId) == true) {
             when (chapter.downloadStatus) {
                 2 -> chapters.setDownloadStatus(chapter.id, 4)
                 6 -> chapters.setDownloadStatus(chapter.id, 7)
@@ -114,8 +126,9 @@ class RoomDownloadDao @Inject constructor(private val database: AppDatabase, pri
     }
 
     override suspend fun currentReceipt(key: ChapterKey): DownloadReceipt? = database.withTransaction {
-        val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url).singleOrNull() ?: return@withTransaction null
-        if (chapter.locked) return@withTransaction null
+        val chapter = chapters.downloadCandidates(key.novel.sourceId, key.novel.url, key.url)
+                .singleOrNull()?.takeIf { it.matchesRow() } ?: return@withTransaction null
+        if (chapter.locked || chapters.restricted(chapter.novelId, key.url)) return@withTransaction null
         states.find(chapter.id)?.receipt(key)
     }
 

@@ -54,7 +54,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 sealed class BackupResult {
-    data class Success(val fileName: String, val fileUri: String, val novelCount: Int) : BackupResult()
+    data class Success(
+        val fileName: String,
+        val fileUri: String,
+        val novelCount: Int,
+        val omitted: Int = 0,
+        val keptComplete: Boolean = false,
+        val hasReview: Boolean = false,
+    ) : BackupResult()
+    data class Confirm(val omitted: Int) : BackupResult()
     data class Failure(val error: BackupError, val retryable: Boolean = true) : BackupResult()
 }
 
@@ -66,6 +74,7 @@ sealed class RestoreResult {
         val novelCount: Int,
         val chapterCount: Int,
         val pendingSettings: PendingBackupSettings? = null,
+        val reviewed: Int = 0,
     ) : RestoreResult()
     data class Failure(val error: BackupError) : RestoreResult()
 }
@@ -91,10 +100,10 @@ class BackupManager @Inject constructor(
 
     private val backupMutex = Mutex()
 
-    suspend fun backupTo(folderUri: Uri, automatic: Boolean = false): BackupResult = withContext(Dispatchers.IO) {
+    suspend fun backupTo(folderUri: Uri, automatic: Boolean = false, confirmed: Int = 0): BackupResult = withContext(Dispatchers.IO) {
         backupMutex.withLock {
             try {
-                createBackup(folderUri, automatic)
+                createBackup(folderUri, automatic, confirmed)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 backupFailure(e)
@@ -102,24 +111,21 @@ class BackupManager @Inject constructor(
         }
     }
 
-    private suspend fun createBackup(folderUri: Uri, automatic: Boolean): BackupResult {
+    private suspend fun createBackup(folderUri: Uri, automatic: Boolean, confirmed: Int): BackupResult {
         val folder = DocumentFile.fromTreeUri(context, folderUri)
             ?: return BackupResult.Failure(BackupError.FOLDER_UNAVAILABLE, retryable = false)
         if (!folder.exists() || !folder.canWrite()) {
             return BackupResult.Failure(BackupError.FOLDER_UNAVAILABLE, retryable = false)
         }
-        val fileName = generateFileName(automatic)
-        val target = folder.createFile(BACKUP_MIME_TYPE, fileName)
-            ?: return BackupResult.Failure(BackupError.WRITE_FAILED)
-
-        var written = false
-        return runCatching {
+        // Finish the snapshot privately before naming a file or asking for consent.
+        val staged = java.io.File(context.cacheDir, "backup-in-progress.gz")
+        try {
             val novels = novelDao.getForBackup()
             val categories = categoryDao.getAllOnce()
             val categoryById = categories.associateBy { it.id }
             val repos = repoDao.getAllOnce()
             val nuBookmarks = nuBookmarkDao.getAll().first()
-            val preferences = dumpPreferences()
+            val preferences = dataStore.dumpPreferences()
             val info = runCatching {
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }.getOrNull()
@@ -129,35 +135,45 @@ class BackupManager @Inject constructor(
             } ?: 0
             val appVersionName = info?.versionName.orEmpty()
 
-            context.contentResolver.openOutputStream(target.uri)?.use { raw ->
-                GZIPOutputStream(BufferedOutputStream(raw)).use { gz ->
-                    writeBackupStream(
-                        out = gz,
-                        novels = novels,
-                        categories = categories,
-                        categoryById = categoryById,
-                        repos = repos,
-                        nuBookmarks = nuBookmarks,
-                        preferences = preferences,
-                        appVersionCode = appVersionCode,
-                        appVersionName = appVersionName,
-                    )
-                }
-            } ?: throw IOException("No output stream for the backup file")
-            written = true
-            if (automatic) {
-                try {
-                    pruneAutomaticBackups(folderUri, folder, target)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    Log.w(TAG, "Automatic backup retention failed", e)
-                }
+            var omitted = 0
+            var hasReview = false
+            GZIPOutputStream(BufferedOutputStream(staged.outputStream())).use { gz ->
+                writeBackupStream(
+                    out = gz,
+                    novels = novels,
+                    categories = categories,
+                    categoryById = categoryById,
+                    repos = repos,
+                    nuBookmarks = nuBookmarks,
+                    preferences = preferences,
+                    appVersionCode = appVersionCode,
+                    appVersionName = appVersionName,
+                    omit = { omitted += it },
+                    review = { hasReview = true },
+                )
             }
-            BackupResult.Success(target.name ?: fileName, target.uri.toString(), novels.size)
-        }.getOrElse { e ->
-            if (!written) runCatching { target.delete() }
-            if (e is CancellationException) throw e
-            backupFailure(e)
+            if (confirmOmissions(automatic, confirmed, omitted)) return BackupResult.Confirm(omitted)
+            val fileName = backupName(generateFileName(automatic), omitted)
+            val target = folder.createFile(BACKUP_MIME_TYPE, fileName)
+                ?: return BackupResult.Failure(BackupError.WRITE_FAILED)
+            try {
+                context.contentResolver.openOutputStream(target.uri)?.use { out ->
+                    staged.inputStream().use { it.copyTo(out) }
+                } ?: throw IOException("No output stream for the backup file")
+            } catch (e: Throwable) {
+                runCatching { target.delete() }
+                throw e
+            }
+            val keptComplete = automatic && try {
+                pruneAutomaticBackups(folderUri, folder, target, incomplete = omitted > 0)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.w(TAG, "Automatic backup retention failed", e)
+                false
+            }
+            return BackupResult.Success(target.name ?: fileName, target.uri.toString(), novels.size, omitted, keptComplete, hasReview)
+        } finally {
+            staged.delete()
         }
     }
 
@@ -176,26 +192,32 @@ class BackupManager @Inject constructor(
         }.getOrDefault(false)
     }
 
-    private suspend fun pruneAutomaticBackups(folderUri: Uri, folder: DocumentFile, current: DocumentFile) {
-        val key = stringSetPreferencesKey(AUTOMATIC_BACKUP_REGISTRY_PREFIX + folderUri)
+    /** Keep separate ownership records, even if a provider renames a file. */
+    private suspend fun pruneAutomaticBackups(
+        folderUri: Uri, folder: DocumentFile, current: DocumentFile, incomplete: Boolean,
+    ): Boolean {
+        val completeKey = stringSetPreferencesKey(AUTOMATIC_BACKUP_REGISTRY_PREFIX + folderUri)
+        val key = if (incomplete) stringSetPreferencesKey(AUTOMATIC_BACKUP_REGISTRY_PREFIX + "incomplete:" + folderUri)
+            else completeKey
         val currentUri = current.uri.toString()
         // Register only after the complete gzip stream was closed successfully.
-        dataStore.edit { it[key] = it[key].orEmpty() + currentUri }
-        val tracked = dataStore.data.first()[key].orEmpty()
+        val registry = dataStore.edit { it[key] = it[key].orEmpty() + currentUri }
         val files = folder.listFiles()
         val candidates = files.filter { it.isFile }.map {
             AutomaticBackupFile(it.uri.toString(), it.name.orEmpty())
         }
-        val deletions = automaticBackupsToDelete(candidates, tracked, currentUri).toSet()
+        val deletions = automaticBackupsToDelete(candidates, registry[key].orEmpty(), currentUri, incomplete).toSet()
         val deleted = files.filter { it.uri.toString() in deletions }
             .filter { it.delete() }.map { it.uri.toString() }.toSet()
         // A provider may return an incomplete listing; retain provenance for missing files.
-        dataStore.edit { it[key] = it[key].orEmpty() - deleted }
+        if (deleted.isNotEmpty()) dataStore.edit { it[key] = it[key].orEmpty() - deleted }
+        return incomplete && hasCompleteBackup(candidates, registry[completeKey].orEmpty(), currentUri)
     }
 
     suspend fun restoreFrom(fileUri: Uri): RestoreResult = withContext(Dispatchers.IO) {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
         val backup = try {
-            readBackup(fileUri)
+            readBackup(fileUri, digest)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "Could not read the backup file", e)
@@ -206,7 +228,7 @@ class BackupManager @Inject constructor(
             return@withContext RestoreResult.Failure(BackupError.NEWER_VERSION)
         }
         try {
-            applyBackup(backup)
+            applyBackup(backup, digest.digest().joinToString("") { "%02x".format(it) })
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "Restore failed", e)
@@ -214,9 +236,9 @@ class BackupManager @Inject constructor(
         }
     }
 
-    private fun readBackup(fileUri: Uri): BackupFile? =
+    private fun readBackup(fileUri: Uri, digest: java.security.MessageDigest): BackupFile? =
         context.contentResolver.openInputStream(fileUri)?.use { raw ->
-            val buffered = BufferedInputStream(raw)
+            val buffered = BufferedInputStream(java.security.DigestInputStream(raw, digest))
             buffered.mark(2)
             val b1 = buffered.read()
             val b2 = buffered.read()
@@ -239,6 +261,8 @@ class BackupManager @Inject constructor(
         preferences: List<BackupPreference>,
         appVersionCode: Int,
         appVersionName: String,
+        omit: (Int) -> Unit,
+        review: () -> Unit,
     ) {
         // Stream the JSON manually so we never hold all chapters in memory at once.
         out.writeUtf8("{")
@@ -273,7 +297,9 @@ class BackupManager @Inject constructor(
             if (!first) out.writeUtf8(",")
             first = false
             // Only chapters with restorable state — untouched ones are re-scraped on open.
-            val chapters = database.backupChapters(n.id)
+            var skipped = 0
+            val chapters = database.backupChapters(n.id, review) { skipped += it }
+            omit(skipped)
             // Build one novel at a time and stream it, then let the GC reclaim chapters.
             val backupNovel = BackupNovel(
                 sourceId = n.sourceId,
@@ -305,34 +331,13 @@ class BackupManager @Inject constructor(
                 overrideStatus = n.overrideStatus,
                 overrideGenres = n.overrideGenres,
                 chapters = chapters,
-                markedUnreadAt = if (chapters.any { it.read || it.readProgress > 0f && it.readProgress < 1f }) null
+                markedUnreadAt = if (skipped > 0 || chapters.any { it.read || it.readProgress > 0f && it.readProgress < 1f }) null
                     else RoomSyncDatabase(database).transaction { ContinueResets.times(it, n.id, n.sourceId, n.url).markedAt },
             )
             json.encodeToStream(BackupNovel.serializer(), backupNovel, out)
         }
         out.writeUtf8("]}")
     }
-
-    /**
-     * Snapshot portable DataStore preferences, tagged by runtime value type.
-     * Credential-bearing keys are excluded: a backup is plaintext JSON the
-     * user may park in shared storage or a cloud drive. Older PIN records can only initialize an
-     * unconfigured device. Account bindings and other device state stay here.
-     */
-    private suspend fun dumpPreferences(): List<BackupPreference> =
-        dataStore.data.first().asMap().mapNotNull { (key, value) ->
-            if (!shouldExportPreference(key.name)) return@mapNotNull null
-            when (value) {
-                is Boolean -> BackupPreference(key.name, "b", value.toString())
-                is Int -> BackupPreference(key.name, "i", value.toString())
-                is Long -> BackupPreference(key.name, "l", value.toString())
-                is Float -> BackupPreference(key.name, "f", value.toString())
-                is Double -> BackupPreference(key.name, "d", value.toString())
-                is String -> BackupPreference(key.name, "s", value)
-                is Set<*> -> BackupPreference(key.name, "ss", stringSet = value.map { it.toString() })
-                else -> null // e.g. ByteArray — not used by app prefs, skip
-            }
-        }
 
     /** Apply compatible backed-up preferences after the database restore succeeds. */
     private suspend fun restorePreferences(preferences: List<BackupPreference>) {
@@ -342,9 +347,9 @@ class BackupManager @Inject constructor(
         }
     }
 
-    private suspend fun applyBackup(backup: BackupFile): RestoreResult.Success =
+    private suspend fun applyBackup(backup: BackupFile, digest: String): RestoreResult.Success =
         sourceIdMigrator.withRestoreSources(backup.novels.any { it.sourceId != LOCAL_SOURCE_ID }) { sources ->
-            val restored = database.withTransaction { applyDatabaseBackup(backup, sources) }
+            val restored = database.withTransaction { applyDatabaseBackup(backup, sources, digest) }
             restored.copy(pendingSettings = applySettings(PendingBackupSettings(backup.preferences)))
         }
 
@@ -364,9 +369,12 @@ class BackupManager @Inject constructor(
     private suspend fun applyDatabaseBackup(
         backup: BackupFile,
         sources: List<InstalledSourceIdentity>,
+        digest: String,
     ): RestoreResult.Success {
         var novelCount = 0
         var chapterCount = 0
+        var reviewed = 0
+        val occurrences = mutableMapOf<String, Int>()
         val categories = categoryDao.restoreCategories(backup.categories)
 
         for (repo in backup.repos) {
@@ -396,7 +404,12 @@ class BackupManager @Inject constructor(
             backup.novels.map { it.sourceId to it.url }, sources,
             novelDao.getAllKeys().mapTo(mutableSetOf()) { it.sourceId to it.url },
         )
-        for (savedNovel in backup.novels) {
+        val importedAt = System.currentTimeMillis()
+        fun key(n: BackupNovel) = (targets[n.sourceId to n.url] ?: n.sourceId) to n.url
+        val repeats = backup.novels.groupBy(::key).filterValues { it.size > 1 }.mapValues { (_, books) ->
+            books.asSequence().flatMap { it.chapters }.groupingBy { it.url }.eachCount().filterValues { it > 1 }.keys
+        }
+        for ((index, savedNovel) in backup.novels.withIndex()) {
             val sourceId = targets[savedNovel.sourceId to savedNovel.url] ?: savedNovel.sourceId
             val novel = savedNovel.copy(sourceId = sourceId)
             val existing = novelDao.getBySourceUrl(novel.sourceId, novel.url)
@@ -405,13 +418,17 @@ class BackupManager @Inject constructor(
             val novelId = novelDao.upsert(mergedNovel)
             val effectiveId = if (existing != null && novelId == -1L) existing.id else novelId
             novelCount++
-            chapterCount += novel.chapters.size
-            if (novel.chapters.isNotEmpty()) database.restoreChapters(effectiveId, novel.chapters)
-            novel.markedUnreadAt?.let { at ->
+            val repeated = repeats[key(savedNovel)].orEmpty()
+            val accepted = if (novel.chapters.isEmpty()) 0 else database.restoreChapters(
+                effectiveId, novel.chapters, RestoreOrigin(digest, index, repeated, importedAt, occurrences),
+            )
+            chapterCount += accepted
+            reviewed += novel.chapters.size - accepted
+            novel.markedUnreadAt?.takeIf { accepted == novel.chapters.size && repeated.isEmpty() }?.let { at ->
                 RoomSyncDatabase(database).transaction { ContinueResets.remember(it, effectiveId, at) }
             }
         }
-        return RestoreResult.Success(novelCount, chapterCount)
+        return RestoreResult.Success(novelCount, chapterCount, reviewed = reviewed)
     }
 
     private fun OutputStream.writeUtf8(s: String) = write(s.toByteArray(Charsets.UTF_8))
@@ -432,3 +449,24 @@ class BackupManager @Inject constructor(
         private const val TAG = "BackupManager"
     }
 }
+
+/**
+ * Snapshot portable DataStore preferences, tagged by runtime value type.
+ * Credential-bearing keys are excluded: a backup is plaintext JSON the
+ * user may park in shared storage or a cloud drive. Older PIN records can only initialize an
+ * unconfigured device. Account bindings and other device state stay here.
+ */
+internal suspend fun DataStore<Preferences>.dumpPreferences(): List<BackupPreference> =
+    data.first().asMap().mapNotNull { (key, value) ->
+        if (!shouldExportPreference(key.name)) return@mapNotNull null
+        when (value) {
+            is Boolean -> BackupPreference(key.name, "b", value.toString())
+            is Int -> BackupPreference(key.name, "i", value.toString())
+            is Long -> BackupPreference(key.name, "l", value.toString())
+            is Float -> BackupPreference(key.name, "f", value.toString())
+            is Double -> BackupPreference(key.name, "d", value.toString())
+            is String -> BackupPreference(key.name, "s", value)
+            is Set<*> -> BackupPreference(key.name, "ss", stringSet = value.map { it.toString() })
+            else -> null // e.g. ByteArray — not used by app prefs, skip
+        }
+    }

@@ -9,11 +9,14 @@ import androidx.room.PrimaryKey
  * novel is in the library. The novel/chapter fields are denormalized snapshots so the
  * entry keeps rendering even after the chapter list is replaced or the novel is pruned —
  * there is intentionally no foreign key. Re-opening refreshes [openedAt] and the snapshot
- * for the unique (sourcePackage, novelUrl, chapterUrl) while preserving the row ID.
+ * for the same local chapter while preserving the event ID.
  */
 @Entity(
     tableName = "reading_history",
-    indices = [Index(value = ["sourcePackage", "novelUrl", "chapterUrl"], unique = true)],
+    indices = [
+        Index("sourcePackage", "novelUrl", "chapterUrl"),
+        Index("novelId", "chapterId", unique = true),
+    ],
 )
 data class ReadingHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -27,4 +30,6 @@ data class ReadingHistoryEntity(
     val chapterName: String,
     val chapterNumber: Float = -1f,
     val openedAt: Long,
+    /** Null for an older event without a proven local chapter. */
+    val chapterId: Long? = null,
 )

@@ -24,7 +24,7 @@
     <string name="reader_orientation_auto">ऑटो</string>
     <string name="reader_orientation_landscape">लैंडस्केप</string>
     <string name="reader_orientation_portrait">पोर्ट्रेट</string>
-    <string name="reader_place_not_saved">इस अध्याय में आपने कहाँ तक पढ़ा है, यह सेव नहीं होता।</string>
+    <string name="reader_place_on_device">कई अध्यायों का लिंक एक ही है। उनमें आपकी प्रगति इसी डिवाइस पर रहती है।</string>
     <string name="reader_position_lost">इस अध्याय में आपकी जगह नहीं मिली</string>
     <string name="reader_reload_chapter">अध्याय फिर लोड करें</string>
     <string name="reader_settings_animate_grimoire">“grimoire” शब्द को एनिमेट करें</string>
@@ -45,4 +45,14 @@
     <string name="tts_show_all_languages">सभी भाषाएँ दिखाएँ</string>
     <string name="tts_usage_summary_reset">%2$,d में से %1$,d कैरेक्टर इस्तेमाल हुए, रीसेट: %3$s</string>
     <string name="tts_voice_paid">केवल सशुल्क प्लान में</string>
+    <string name="review_saved">जाँच के लिए सहेजे गए अध्याय (%1$d)</string>
+    <string name="review_delete_all">सभी मिटाएँ</string>
+    <string name="review_delete_question">इस किताब की सभी सहेजी गई कॉपियाँ मिटाएँ?</string>
+    <string name="review_delete_one">“%1$s” की सहेजी हुई कॉपी मिटाएँ?</string>
+    <string name="review_text">पाठ</string>
+    <string name="review_mark">पढ़ने का निशान</string>
+    <string name="review_place">स्थान</string>
+    <string name="review_shared">साइट ने कई अध्यायों के लिए एक ही लिंक दिया।</string>
+    <string name="review_changed">इस लिंक का अध्याय बदल गया।</string>
+    <string name="review_missing">अध्याय अब सूची में नहीं है।</string>
 </resources>

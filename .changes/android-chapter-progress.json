@@ -1,0 +1,13 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "When several chapters share a link, each one keeps its own place, read mark and saved text on this device. Older copies wait under “Saved chapters to review” on the book page."
+    },
+    {
+      "category": "feature",
+      "text": "If some progress must stay on this device, you can back up the rest. Automatic backups mark that file incomplete and keep your last complete copy."
+    }
+  ],
+  "desktop": []
+}

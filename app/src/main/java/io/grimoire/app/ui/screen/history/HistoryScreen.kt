@@ -50,7 +50,7 @@ private const val READING_TAB = 0
 @Composable
 fun HistoryScreen(
     onNavigateBack: () -> Unit,
-    onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?) -> Unit,
+    onOpenReader: (pkg: String, novelUrl: String, chapterUrl: String, novelId: Long?, chapterId: Long) -> Unit,
     onOpenNovel: (pkg: String, novelUrl: String) -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
@@ -128,8 +128,9 @@ fun HistoryScreen(
             if (page == READING_TAB) {
                 val openChapter: (OpenedChapter) -> Unit = { (entry) ->
                     // The book's file here can be an edition without this chapter.
-                    if (isAbsentChapter(entry.chapterUrl)) onOpenNovel(entry.sourcePackage, entry.novelUrl)
-                    else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId)
+                    val id = entry.chapterId
+                    if (isAbsentChapter(entry.chapterUrl) || id == null) onOpenNovel(entry.sourcePackage, entry.novelUrl)
+                    else onOpenReader(entry.sourcePackage, entry.novelUrl, entry.chapterUrl, entry.novelId, id)
                 }
                 reading?.takeIf { !it.isEmpty }?.let { log ->
                     NovelLogList(

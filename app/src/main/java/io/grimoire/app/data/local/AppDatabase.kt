@@ -5,6 +5,9 @@ import io.grimoire.app.data.local.entity.ReadingStateReceiptEntity
 import io.grimoire.app.data.local.dao.ReadingStateStorageDao
 import io.grimoire.app.data.local.entity.ReadingCheckpointEntity
 import io.grimoire.app.data.local.dao.ReadingCheckpointStateDao
+import io.grimoire.app.data.local.dao.ChapterProtectionDao
+import io.grimoire.app.data.local.entity.ChapterAddress
+import io.grimoire.app.data.local.entity.ChapterHold
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import io.grimoire.app.data.local.entity.ChapterDownloadStateEntity
@@ -37,6 +40,8 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
 
 @Database(
     entities = [
+        ChapterAddress::class,
+        ChapterHold::class,
         ReadingStateEntity::class,
         ReadingStateReceiptEntity::class,
         ReadingCheckpointEntity::class,
@@ -60,9 +65,10 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
     // 40 the Book Locker files of imported books, 43 upgrades the sync tables for whole-list marks and extension sync.
     // 44 adds the original files of source EPUBs and what their chapters are known by.
     // Every version from 40 on has its schema in app/schemas.
-    version = 44,
+    version = 45,
 )
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun chapterProtectionDao(): ChapterProtectionDao
     abstract fun readingStateStorageDao(): ReadingStateStorageDao
     abstract fun readingCheckpointStateDao(): ReadingCheckpointStateDao
     abstract fun novelDao(): NovelDao

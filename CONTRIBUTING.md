@@ -38,6 +38,21 @@ Run at least `compileDebugKotlin` and `testDebugUnitTest` before opening a PR.
 Pure projection/logic changes should come with a unit test (see
 `LibraryFilterTest`, `ChapterProjectionTest` for the pattern).
 
+Write new screen tests in `app/src/test/screens` using `ScreenTest` (Robolectric).
+Assert semantics and actions as in `LibrarySelectionTest`. Move an existing case
+when you touch it and the same assertions work on the JVM. Keep Android-dependent
+checks in `app/src/androidTest` for process restarts and PIN locks (`LockedOfferTest`),
+database upgrades (`ChapterCodecMigrationTest`), WebView pages (`ExtensionHostApiTest`),
+APK installation (`PrivateExtensionInstallTest`), the system back gesture (swipe
+from the edge) and real layout such as navigation bar insets (`WhatSyncsSheetTest`).
+
+Use Roborazzi only for visual details such as the selected cover border.
+Run `./gradlew :app:testDebugUnitTest --tests '*.LibrarySelectionTest'`.
+If the picture changes, inspect `app/build/outputs/roborazzi/selected-cover_compare.png`.
+Approve an intentional change by copying the adjacent `selected-cover_actual.png`
+over `app/src/test/screenshots/selected-cover.png`, rerunning the test and
+committing the reviewed image.
+
 For local API development, pass `-PgrimoireApiDir=/path/to/grimoire-extensions-api`
 and `-PextensionsApiVersion=VERSION` to use the composite instead of published
 packages. Without either property, builds use the `extensionsApi` catalog pin;

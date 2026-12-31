@@ -54,6 +54,8 @@ internal class ChapterContentPrepassFactory(
                 path,
                 null,
                 SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
+                // Let the guarded Room opener offer recovery. Never delete a damaged library.
+                { throw android.database.sqlite.SQLiteDatabaseCorruptException() },
             ).use { db ->
                 if (db.version !in PREPASS_FROM_VERSIONS) return
                 val executor = FrameworkSqlExecutor(db)
@@ -63,7 +65,7 @@ internal class ChapterContentPrepassFactory(
                     Log.i(TAG, "moved $moved chapter bodies in ${System.currentTimeMillis() - start} ms")
                 }
             }
-        }.onFailure { Log.w(TAG, "chapter content pre-pass failed; migration will finish it", it) }
+        }.onFailure { Log.w(TAG, "Chapter pre-pass failed: ${it.javaClass.simpleName}") }
     }
 
     private companion object {

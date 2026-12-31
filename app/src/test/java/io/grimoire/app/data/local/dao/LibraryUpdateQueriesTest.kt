@@ -6,10 +6,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LibraryUpdateQueriesTest {
+    private val NEW_CHAPTER_COUNT_QUERY = BOUND_COUNT.replace(":subscribed", "0")
+    private val SUBSCRIBED_NEW_CHAPTER_COUNT_QUERY = BOUND_COUNT.replace(":subscribed", "1")
     private fun Connection.count(query: String, foundAfter: Long, excludeHidden: Boolean = true): Int =
         prepareStatement(query).use {
-            it.setBoolean(1, excludeHidden)
-            it.setLong(2, foundAfter)
+            it.setBoolean(2, excludeHidden)
+            it.setLong(1, foundAfter)
             it.executeQuery().use { rows -> rows.next(); rows.getInt(1) }
         }
 
@@ -20,7 +22,14 @@ class LibraryUpdateQueriesTest {
                 sql.execute("CREATE TABLE novels (id INTEGER, categoryId INTEGER, notifyOnNewChapters INTEGER, notifyOnNewLockedChapters INTEGER)")
                 sql.execute("CREATE TABLE chapters (id INTEGER, novelId INTEGER, url TEXT, read INTEGER)")
                 sql.execute("CREATE TABLE library_updates (id INTEGER, novelId INTEGER, chapterUrl TEXT, foundAt INTEGER)")
+                sql.execute("CREATE TABLE source_chapter_identities (chapterId INTEGER, listed INTEGER)")
                 inserts.forEach(sql::execute)
+                sql.execute("ALTER TABLE library_updates ADD COLUMN novelUrl TEXT DEFAULT 'book'")
+                sql.execute("ALTER TABLE novels ADD COLUMN url TEXT DEFAULT 'book'")
+                sql.execute("ALTER TABLE novels ADD COLUMN sourceId INTEGER DEFAULT 9")
+                sql.execute("CREATE TABLE chapter_addresses(sourceId,novelUrl,book,url,permanent,verifying,doubted)")
+                sql.execute("ALTER TABLE library_updates ADD COLUMN chapterId INTEGER")
+                sql.execute("UPDATE library_updates SET chapterId=(SELECT id FROM chapters c WHERE c.novelId=library_updates.novelId AND c.url=chapterUrl)")
             }
             db.check()
         }

@@ -280,10 +280,11 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     settingsPage(route = ROUTE_UPDATES) {
         LibraryUpdatesScreen(
             onNavigateBack = { navController.popBackStack() },
-            onOpenReader = { pkg, novelUrl, chapterUrl, novelId ->
-                navController.navigate(
-                    "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}&novelId=${novelId ?: -1L}"
-                )
+            onOpenReader = { pkg, novelUrl, chapterUrl, novelId, chapterId ->
+                navController.openReader(androidx.core.os.bundleOf(
+                    "pkg" to pkg, "novelUrl" to novelUrl, "chapterUrl" to chapterUrl,
+                    "novelId" to (novelId ?: -1L), "chapterId" to chapterId,
+                ))
             },
             onOpenNovel = { pkg, novelUrl ->
                 navController.navigate(
@@ -297,10 +298,11 @@ internal fun NavGraphBuilder.moreDestinations(navController: NavHostController, 
     composable(route = ROUTE_HISTORY) {
         HistoryScreen(
             onNavigateBack = { navController.popBackStack() },
-            onOpenReader = { pkg, novelUrl, chapterUrl, novelId ->
-                navController.navigate(
-                    "reader?pkg=${Uri.encode(pkg)}&novelUrl=${Uri.encode(novelUrl)}&chapterUrl=${Uri.encode(chapterUrl)}&novelId=${novelId ?: -1L}"
-                )
+            onOpenReader = { pkg, novelUrl, chapterUrl, novelId, chapterId ->
+                navController.openReader(androidx.core.os.bundleOf(
+                    "pkg" to pkg, "novelUrl" to novelUrl, "chapterUrl" to chapterUrl,
+                    "novelId" to (novelId ?: -1L), "chapterId" to chapterId,
+                ))
             },
             onOpenNovel = { pkg, novelUrl ->
                 navController.navigate(

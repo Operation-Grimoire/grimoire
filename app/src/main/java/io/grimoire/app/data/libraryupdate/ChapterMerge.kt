@@ -268,6 +268,8 @@ internal class ChapterRefreshPlan(
     /** What to tell the reader about, as [newChapters] has it: indexes of fetched chapters. */
     val new: List<Int>,
     private val fetched: List<Chapter>,
+    // A restricted old address can lose its row while the unlock notice still belongs to this listing.
+    private val unlocks: List<ChapterEntity?> = merge.priors,
 ) {
     /** The rows of [new] once the plan is carried out. [insertedIds] has the row id of each insert, in their order. */
     fun newRows(insertedIds: List<Long>): List<NewChapter> {
@@ -278,7 +280,7 @@ internal class ChapterRefreshPlan(
         }
         return new.map { i ->
             val chapter = fetched[i]
-            val prior = merge.priors[i] ?: return@map NewChapter(inserted.getValue(i), unlocked = false)
+            val prior = merge.priors[i] ?: return@map NewChapter(inserted.getValue(i), unlocked = unlocks[i] != null)
             NewChapter(
                 prior.copy(
                     url = chapter.url, name = chapter.name, uploadDate = chapter.uploadDate,

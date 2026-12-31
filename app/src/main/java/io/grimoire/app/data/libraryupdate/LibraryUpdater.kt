@@ -343,6 +343,7 @@ class LibraryUpdater @Inject constructor(
                         novelTitle = novel.title,
                         novelThumbnailUrl = novel.thumbnailUrl,
                         chapterUrl = ch.url,
+                        chapterId = ch.id.takeIf { it > 0 },
                         chapterName = ch.name,
                         chapterNumber = ch.chapterNumber,
                         foundAt = now,

@@ -782,7 +782,7 @@ private fun BackupRestoreSection(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            text = LocalResources.current.restoredCounts(restoreState.novelCount, restoreState.chapterCount),
+                            text = LocalResources.current.restoredCounts(restoreState.novelCount, restoreState.chapterCount, restoreState.reviewed),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

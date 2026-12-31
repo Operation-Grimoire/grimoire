@@ -49,6 +49,15 @@ class ReaderContentTest {
         NovelPage(99, PageContent.Text("Plain", "<b>Different</b>")), NovelPage(99, PageContent.Image("remote")),
         NovelPage(99, PageContent.Separator()), NovelPage(99, PageContent.Text("Last")))
 
+    @Test fun textOnlyCopyKeepsTheOriginalForRecheckingAndCountsOnlyVisibleItems() {
+        val content = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED), textOnly = true) {
+            error("Images at a shared link do not belong to a known row")
+        }
+        assertEquals(pages, content.loaded!!.pages)
+        assertTrue(content.pages.none { it.content is PageContent.Image })
+        assertEquals(1 + content.pages.size, content.projection.itemCount)
+    }
+
     @Test fun visualEvidenceStaysOnlyUntilTheReaderHasConsumedItAndWordCountsSucceed() = runBlocking {
         val observed = ChapterStorageObservation(key, "scope", "generation", ChapterContentPresence.SAVED)
         val content = androidReaderContent(7, key, LoadedChapter(pages, ChapterOrigin.SAVED, storageObservation = observed))

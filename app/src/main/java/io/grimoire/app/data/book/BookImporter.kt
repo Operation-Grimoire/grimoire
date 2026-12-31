@@ -482,7 +482,9 @@ class BookImporter @Inject constructor(
                     database.browsingHistoryDao().deleteByNovel(LOCAL_PKG, existing.url)
                     before.forEachIndexed { index, same ->
                         // Of two entries for one chapter the last one stays: that of the row it takes its state from.
-                        same.asReversed().forEach { database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, it.url, url, urls[index]) }
+                        same.asReversed().forEach {
+                            database.readingHistoryDao().rekey(LOCAL_PKG, existing.url, it.url, url, urls[index], novel.id, same.first().id)
+                        }
                     }
                     left = rows.map { it.url }
                     rows.map { it.id }.filter { it !in kept }.chunked(999).forEach { chapterDao.deleteByIds(it) }

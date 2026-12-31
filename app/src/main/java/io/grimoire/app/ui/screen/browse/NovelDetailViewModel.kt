@@ -51,6 +51,12 @@ import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.app.data.local.dao.NovelDao
 import io.grimoire.app.data.local.dao.CatalogBook
 import io.grimoire.app.data.library.LibraryAccess
+import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.ReviewChapter
+import io.grimoire.app.data.local.review
+import io.grimoire.app.util.readableText
+import io.grimoire.reading.decodeChapterContent
+import androidx.room.withTransaction
 import io.grimoire.app.data.local.dao.UpdateIssueDao
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -134,6 +140,7 @@ class NovelDetailViewModel @Inject constructor(
     private val novelDao: NovelDao,
     private val libraryRepository: LibraryRepository,
     private val access: LibraryAccess,
+    private val database: AppDatabase,
     private val chapterDao: ChapterDao,
     private val chapterLists: ChapterListRefresher,
     private val readingHistoryDao: ReadingHistoryDao,
@@ -307,6 +314,39 @@ class NovelDetailViewModel @Inject constructor(
     /** Database id of the saved novel, or <= 0 before it has been persisted. */
     val novelId: StateFlow<Long> = _liveNovelId.asStateFlow()
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val heldLinks = _liveNovelId.flatMapLatest { id ->
+        if (id <= 0) flowOf(emptySet<String>())
+        else database.chapterProtectionDao().restrictedLinks(id).map { it.toSet() }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), emptySet())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val reviewCopies = _liveNovelId.flatMapLatest { id ->
+        if (id <= 0) flowOf(emptyList()) else access.watch(setOf(id)).flatMapLatest { visible ->
+            if (!visible) flowOf(emptyList()) else database.chapterProtectionDao().reviewCopies(id).map { holds ->
+                withContext(Dispatchers.Default) { holds.map { it.review() } }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), emptyList())
+
+    internal suspend fun openCopy(book: Long, id: Long): List<String> = withContext(Dispatchers.IO) {
+        val stored = database.withTransaction {
+            val current = novelDao.catalogBook(book) ?: return@withTransaction null
+            if (book != novelId.value || current.locked(isUnlocked.value)) return@withTransaction null
+            val copies = database.chapterProtectionDao()
+            copies.copy(book, id)?.bodyId?.let { copies.readBody(book, it) }
+        } ?: return@withContext emptyList()
+        try {
+            decodeChapterContent(stored).map { it.readableText() }.filter { it.isNotBlank() }
+        } catch (_: IllegalArgumentException) {
+            emptyList()
+        }
+    }
+
+    internal fun deleteCopies(book: Long, id: Long?) {
+        if (book == novelId.value) downloadManager.deleteReviewCopies(book, id)
+    }
+
     private val _chaptersRead = MutableStateFlow(false)
 
     /** False while [chapters] is empty only because the saved list has not been read yet. */
@@ -325,25 +365,22 @@ class NovelDetailViewModel @Inject constructor(
         .flatMapLatest { id -> if (id > 0L) readingHistoryDao.latestForNovel(id) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    // A pull may change only the unread stamp. Do not conflate equal resume targets.
-    private val syncedResume = combine(
-        syncRunner.synced.onStart { emit(Unit) },
-        latestReadingHistory,
-    ) { _, _ -> Unit }
-        .map { syncRunner.resumeTargetFor(canonicalSourceId, novelUrl) }
-
+    // A new list can supply the missing owner of a Resume, or reveal a shared link.
+    // A pull may change only the unread stamp. Recheck even if the place looks unchanged.
     private val resolvedResume: StateFlow<ResolvedResume?> = combine(
         chapters,
         latestReadingHistory,
-        syncedResume,
+        syncRunner.synced.onStart { emit(Unit) },
+        heldLinks,
         resets.changes,
-    ) { list, history, target, _ ->
+    ) { list, history, _, _, _ ->
+        val target = syncRunner.resumeTargetFor(canonicalSourceId, novelUrl)
         resolveResume(
             sourceId = canonicalSourceId,
             novelUrl = novelUrl,
             chapters = list,
             latestHistoryChapterUrl = history?.chapterUrl,
-            latestHistoryOpenedAt = history?.openedAt,
+            latestHistoryOpenedAt = history?.openedAt, latestHistoryChapterId = history?.chapterId,
             syncedResume = target?.resume,
             preferSyncedResume = target?.preferOverHistory == true,
             fallbackSyncedChapterUrl = target?.fallbackChapterUrl,
@@ -1079,9 +1116,10 @@ class NovelDetailViewModel @Inject constructor(
             .take(count),
     )
 
-    fun deleteAllDownloads() = downloadManager.deleteDownloads(
-        chapters.value.filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS },
-    )
+    fun deleteAllDownloads() {
+        downloadManager.deleteDownloads(chapters.value.filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS })
+        if (cachedNovelId > 0L) downloadManager.deleteReviewCopies(cachedNovelId, null, downloadsOnly = true)
+    }
     fun cancelDownload(chapter: ChapterEntity) = downloadManager.cancel(chapter)
     fun cancelAllDownloads() { if (cachedNovelId > 0L) downloadManager.cancelAll(cachedNovelId) }
     fun deleteDownload(chapter: ChapterEntity) = downloadManager.deleteDownload(chapter)
@@ -1165,7 +1203,7 @@ class NovelDetailViewModel @Inject constructor(
         val target = syncRunner.resumeTargetFor(canonicalSourceId, novelUrl)
         val history = readingHistoryDao.latestForNovel(novel.id).first()
         val resume = resolveResume(
-            canonicalSourceId, novelUrl, list, history?.chapterUrl, history?.openedAt, target?.resume,
+            canonicalSourceId, novelUrl, list, history?.chapterUrl, history?.openedAt, target?.resume, latestHistoryChapterId = history?.chapterId,
             preferSyncedResume = target?.preferOverHistory == true,
             fallbackSyncedChapterUrl = target?.fallbackChapterUrl, fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
             timing = resets.times(canonicalSourceId, novelUrl, list),

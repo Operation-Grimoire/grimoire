@@ -90,10 +90,13 @@ internal class SourceEdition private constructor(
             for (move in moves) {
                 execute("UPDATE chapters SET url = ? WHERE id = ?", listOf(move.to, move.row))
                 execute(
-                    "UPDATE OR REPLACE reading_history SET chapterUrl = ? WHERE novelUrl = ? AND chapterUrl = ? AND (novelId = ? OR novelId IS NULL)",
-                    listOf(move.to, novel.url, move.from, novel.id),
+                    "UPDATE OR REPLACE reading_history SET chapterUrl=?, novelId=?, chapterId=? " +
+                        "WHERE novelUrl=? AND chapterUrl=? AND (novelId=? OR novelId IS NULL) " +
+                        "AND (chapterId=? OR chapterId IS NULL)",
+                    listOf(move.to, novel.id, move.row, novel.url, move.from, novel.id, move.row),
                 )
-                execute("UPDATE library_updates SET chapterUrl = ? WHERE novelId = ? AND chapterUrl = ?", listOf(move.to, novel.id, move.from))
+                execute("UPDATE library_updates SET chapterUrl=?, chapterId=? WHERE novelId=? AND chapterUrl=? " +
+                    "AND (chapterId=? OR chapterId IS NULL)", listOf(move.to, move.row, novel.id, move.from, move.row))
             }
             LibraryMirror.openingsFollow(this, novel.id, moves.associate { it.from to it.to })
         }

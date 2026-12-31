@@ -24,7 +24,7 @@
     <string name="reader_orientation_auto">自动</string>
     <string name="reader_orientation_landscape">横屏</string>
     <string name="reader_orientation_portrait">竖屏</string>
-    <string name="reader_place_not_saved">你在本章的阅读位置不会保存。</string>
+    <string name="reader_place_on_device">多个章节共用此链接。这些章节的阅读进度仅保存在此设备上。</string>
     <string name="reader_position_lost">找不到你在本章的阅读位置</string>
     <string name="reader_reload_chapter">重新加载本章</string>
     <string name="reader_settings_animate_grimoire">为“grimoire”一词添加动画</string>
@@ -45,4 +45,14 @@
     <string name="tts_show_all_languages">显示所有语言</string>
     <string name="tts_usage_summary_reset">已使用 %1$,d 个字符（共 %2$,d 个），%3$s 重置</string>
     <string name="tts_voice_paid">仅限付费套餐</string>
+    <string name="review_saved">待检查的已保存章节（%1$d）</string>
+    <string name="review_delete_all">全部删除</string>
+    <string name="review_delete_question">删除这本书的所有已保存副本？</string>
+    <string name="review_delete_one">删除“%1$s”的已保存副本？</string>
+    <string name="review_text">正文</string>
+    <string name="review_mark">阅读标记</string>
+    <string name="review_place">阅读位置</string>
+    <string name="review_shared">网站为多个章节使用了同一个链接。</string>
+    <string name="review_changed">此链接的章节已更改。</string>
+    <string name="review_missing">此章节已从列表中移除。</string>
 </resources>

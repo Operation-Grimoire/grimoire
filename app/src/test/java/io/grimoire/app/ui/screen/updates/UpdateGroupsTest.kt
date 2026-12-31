@@ -35,6 +35,7 @@ class UpdateGroupsTest {
         novelUrl = "/$novelId",
         novelTitle = "Novel $novelId",
         chapterUrl = url,
+        chapterId = if (url == "/story" || url == "/x") 101 else id + 100,
         chapterName = "Chapter $id",
         chapterNumber = number,
         foundAt = foundAt,
@@ -43,11 +44,11 @@ class UpdateGroupsTest {
     )
 
     private fun chapter(entry: LibraryUpdateEntity, status: ChapterDownloadStatus = NONE, read: Boolean = false, locked: Boolean = false) =
-        ChapterEntity(id = entry.id + 100, novelId = entry.novelId, url = entry.chapterUrl, name = entry.chapterName, read = read,
+        ChapterEntity(id = requireNotNull(entry.chapterId), novelId = entry.novelId, url = entry.chapterUrl, name = entry.chapterName, read = read,
             locked = locked, downloadStatus = status.ordinal)
 
     private fun log(vararg entries: LibraryUpdateEntity, chapters: List<ChapterEntity> = emptyList()) =
-        updatesByDay(entries.toList(), chapters.associateBy { it.novelId to it.url }, zone)
+        updatesByDay(entries.toList(), chapters.associateBy { it.id }, zone)
 
     @Test
     fun `an update keeps its chapter after the list was numbered again`() {

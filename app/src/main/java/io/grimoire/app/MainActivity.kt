@@ -16,6 +16,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
+import io.grimoire.app.data.backup.LibraryUpgrade
+import io.grimoire.app.ui.screen.settings.backup.UpgradeProgress
 import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.reading.storage.ReadingPeriod
 import io.grimoire.app.ui.component.LocalPrivateReading
@@ -107,6 +109,7 @@ internal class PublicScreenState(
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
+    @Inject lateinit var upgrade: LibraryUpgrade
     @Inject lateinit var privacy: IncognitoManager
     private val memory by viewModels<PrivateScreenMemory>()
 
@@ -190,6 +193,11 @@ class MainActivity : FragmentActivity() {
                     colorTheme = theme.colorTheme,
                 ) {
                     if (Build.VERSION.SDK_INT >= 33) RestoreRecentsPicture((application as GrimoireApp).recents.get().pictures)
+                    val status by upgrade.state.collectAsState()
+                    if (status != LibraryUpgrade.Status.READY) {
+                        UpgradeProgress(status, upgrade)
+                        return@GrimoireTheme
+                    }
                     val dialogs = installDialogs(installs)
                     val period by privacy.period.collectAsState()
                     androidx.compose.runtime.LaunchedEffect(period) { memory.forPeriod(period) }

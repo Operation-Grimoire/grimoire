@@ -3,6 +3,8 @@ package io.grimoire.app.data.reading
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.UNLISTED_CHAPTERS
 import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.sync.ExchangeBook
+import io.grimoire.app.data.sync.hasChapterProtection
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.sync.SourceChapters
@@ -49,7 +51,7 @@ class ContinueResets @Inject constructor(private val database: AppDatabase) {
 
         fun times(
             sql: SyncSql, novelId: Long, source: Long, url: String, checkReset: Boolean = true,
-            now: Long = System.currentTimeMillis(),
+            now: Long = System.currentTimeMillis(), hasLocalResets: Boolean = true,
         ): ContinueTiming {
             val state = sql.query("SELECT account,deviceId,serverTime,wallAtServerTime FROM sync_state WHERE id=1") {
                 SyncState(it.text(0)!!, it.text(1)!!, serverTime = it.long(2), wallAtServerTime = it.long(3))
@@ -57,14 +59,18 @@ class ContinueResets @Inject constructor(private val database: AppDatabase) {
             val shift = state?.time(0) ?: 0L
             if (!checkReset) return ContinueTiming(serviceOffset = shift)
             // A corrected clock must not leave a future reset ahead of the next opening.
-            val local = sql.query("SELECT markedAt FROM continue_resets WHERE novelId=? AND markedAt<=?",
+            val local = if (!hasLocalResets) null else sql.query("SELECT markedAt FROM continue_resets WHERE novelId=? AND markedAt<=?",
                 listOf(novelId, now)) { it.long(0) }.firstOrNull()
             val wire = LibraryMirror.wireSource(source, url)
             val remote = if (state != null && wire != null && SyncLimits.url(url) != null) {
                 val id = SyncIds.novelId(wire, url)
                 val chapters = SourceChapters(sql)
-                if (!chapters.hasNovel(url)) SyncRecords(sql).lastUnreadAt(id)
-                else SyncRecords(sql).lastUnreadAt(id) { !chapters.isOfAnother(novelId, id, it.chapterId, it.chapterTitle, it.hlc) }
+                val book = if (sql.hasChapterProtection()) ExchangeBook.read(sql, novelId, persist = false) else null
+                val sourceBook = chapters.hasNovel(url)
+                SyncRecords(sql).lastUnreadAt(id) { record ->
+                    book?.accepts(record) != false && (!sourceBook ||
+                        !chapters.isOfAnother(novelId, id, record.chapterId, record.chapterTitle, record.hlc))
+                }
             } else null
             return ContinueTiming(listOfNotNull(local, remote?.minus(shift)).maxOrNull(), shift)
         }

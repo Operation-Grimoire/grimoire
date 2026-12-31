@@ -1112,15 +1112,15 @@ class SyncRunnerReconnectTest {
         incognito.set(false)
 
         // Case 2: Newer remote resume (/c/12 at 15_000) arrives before /c/12 exists in chapters.
-        // The marker stays at /c/5, resumeTargetFor returns /c/12, and adding /c/12 via refresh leads Continue there.
+        // Keep the safe marker until the list tells us whether /c/12 has exactly one owner.
         remote.changes += SyncRecord.Resume(novelId, ch12, null, seq = 12, hlc = Hlc(15_000L, 0, "dev_other"))
         runner.syncNow()
         runCurrent()
         assertEquals("/c/5", install.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novel))
         val missingTarget = runner.resumeTargetFor(17L, "/n/1")
-        assertEquals(ch12, missingTarget?.resume?.chapterId)
+        assertEquals(ch5, missingTarget?.resume?.chapterId)
         assertEquals(true, missingTarget?.preferOverHistory)
-        assertEquals("/c/5", missingTarget?.fallbackChapterUrl)
+        assertNull(missingTarget?.fallbackChapterUrl)
         assertEquals("/c/5", continueUrl(missingTarget))
 
         // Refresh adds chapters 11 and 12: Continue immediately resolves to /c/12, and the next sync updates the marker too.
@@ -1131,6 +1131,11 @@ class SyncRunnerReconnectTest {
         runCurrent()
         assertEquals("/c/12", install.text("SELECT chapterUrl FROM ${LibraryMirror.MIRRORED_RESUMES} WHERE novelId = ?", novel))
         assertEquals("/c/12", continueUrl(runner.resumeTargetFor(17L, "/n/1")))
+
+        // A second live owner must also stop a previously cached offer.
+        install.save(ChapterEntity(novelId = novel, url = "/c/12", name = "Another chapter", chapterNumber = 13f))
+        assertNull(runner.resumeTargetFor(17L, "/n/1"))
+        assertNull(runner.openedElsewhere(17L, "/n/1"))
         runner.stop()
     }
 

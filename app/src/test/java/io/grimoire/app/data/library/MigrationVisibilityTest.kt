@@ -78,6 +78,7 @@ class MigrationVisibilityTest {
                 if (method.name == name) rows() else error("Not used here: ${method.name}")
             } as T
 
+        override fun chapterProtectionDao() = error("Not used here")
         override fun readingStateStorageDao() = error("Not used here")
         override fun readingCheckpointStateDao() = error("Not used here")
         override fun chapterDownloadStateDao() = error("Not used here")

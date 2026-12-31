@@ -64,8 +64,8 @@ The maintained reader UI suite covers these behaviors.
 
 The integration runner also checks real EPUB and TXT imports with `BookImporterTest`.
 `CategoryRestoreTest` exercises same-name hidden and public shelves, a settings
-write failure after the library commits, retrying settings without replaying the
-library merge, and independent novel and chapter plural forms.
+write failure after the library commits, and retrying settings without replaying the
+library merge. The JVM checks independent novel and chapter plural forms in `RestoredCountsTest`.
 
 Fixture setup uses a debug-only Hilt entry point to existing bindings. It does not
 replace providers or add a production test switch. The interface is in
@@ -127,9 +127,11 @@ also check outgoing links and dialog and sheet calls in the book screens.
 For a new destination, identify whether it
 stands alone, owns a book, or inherits a book from its caller. Exercise each
 inherited destination through a background lock. The runner also checks the
-fixed `SCREEN_TESTS` inventory for Room visibility and media titles, library filter and
-selection semantics, relocking behind another page, sign-in redirects and
-overlapping extension refreshes. These checks use local fixtures. Verify actual TalkBack speech and Android media controls on a device.
+fixed `SCREEN_TESTS` inventory for Room visibility and media titles, relocking
+behind another page, sign-in redirects and overlapping extension refreshes.
+The [JVM screen tests](../CONTRIBUTING.md#build--test) cover library filters and
+selection, the Book Locker link and direct installation requests for an official offer.
+These checks use local fixtures. Verify actual TalkBack speech and Android media controls on a device.
 Also check a library update with notifications enabled and news only from a
 hidden book. Both with the shelf open and locked, the alert should show the
 chapter count and open Updates without naming or linking the book. A public
