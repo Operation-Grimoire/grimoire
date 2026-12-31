@@ -231,6 +231,32 @@ class LibraryUpdater @Inject constructor(
         return result is NovelRefreshResult.Ok || result == NovelRefreshResult.Warned
     }
 
+    /**
+     * The first chapter list of a library book that has none here. Nothing in it is news and no
+     * problem is recorded. Returns how many chapters the source listed, and throws what it throws.
+     */
+    internal suspend fun fetchFirstList(novelId: Long): Int? {
+        val snapshot = novelDao.getById(novelId) ?: return null
+        val loaded = extensionManager.extensions.value.firstOrNull { it.id == snapshot.sourceId } ?: return null
+        val src = loaded.source ?: return null
+        return chapterLists.requests.fetch(snapshot.sourceId, snapshot.url) { request ->
+            val fetched = src.getNovelDetails(Novel(url = snapshot.url, title = "", language = Language.UNKNOWN))
+            val chapters = fetchAllChapters(src, fetched, window = 1)
+            val saved = chapterLists.saveDetails(request) {
+                val book = novelDao.catalogBook(novelId) ?: return@saveDetails null
+                if (!book.novel.favorite || book.locked(authManager.isUnlocked.value)) return@saveDetails null
+                val updated = mergeNovelMetadata(book.novel, fetched, System.currentTimeMillis())
+                novelDao.upsert(updated)
+                updated
+            } ?: return@fetch null
+            chapterLists.refresh(
+                request, saved.id, loaded.info.packageName, chapters, status = fetched.status,
+                allowHidden = authManager.isUnlocked::value,
+            )
+            chapters.size
+        }
+    }
+
     private suspend fun refreshNovel(
         snapshot: NovelEntity,
         extensions: List<LoadedExtension>,

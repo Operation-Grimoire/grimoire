@@ -755,4 +755,11 @@
     <string name="novel_start_chapter">بدء الفصل %1$s</string>
     <string name="novel_continue_named">متابعة %1$s</string>
     <string name="novel_start_named">بدء %1$s</string>
+    <string name="novel_chapters_offline">تحتاج قائمة الفصول إلى اتصال.</string>
+    <string name="hidden_pin_changed">تغيّر رمز PIN منذ آخر مرة استخدمته هنا.</string>
+    <string name="hidden_pin_removed">أُزيل رمز PIN على جهاز آخر.</string>
+    <string name="onboarding_ready_arriving">مكتبتك في الطريق. تجد مصادرها ضمن «%1$s».</string>
+    <string name="onboarding_ready_arriving_only">مكتبتك في الطريق.</string>
+    <string name="novel_source_missing_chapters">ثبّت %1$s للحصول على قائمة الفصول.</string>
+    <string name="novel_source_missing_chapters_generic">ثبّت مصدر هذه الرواية للحصول على قائمة الفصول.</string>
 </resources>

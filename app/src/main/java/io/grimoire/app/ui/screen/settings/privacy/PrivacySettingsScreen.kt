@@ -1,5 +1,6 @@
 package io.grimoire.app.ui.screen.settings.privacy
 
+import io.grimoire.app.ui.settings.SettingsNavRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,13 +19,18 @@ import io.grimoire.app.ui.settings.SettingsSwitchRow
 @Composable
 fun PrivacySettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToHiddenCategories: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PrivacySettingsViewModel = hiltViewModel(),
 ) {
     val crashReports by viewModel.crashReportsEnabled.collectAsState()
     val usageAnalytics by viewModel.usageAnalyticsEnabled.collectAsState()
 
+    val hasPin by viewModel.hasPin.collectAsState()
+
     SettingsPageScaffold(stringResource(R.string.settings_privacy_title), onNavigateBack, modifier) {
+        // Where hidden categories are unlocked, for who looks for it here.
+        if (hasPin) SettingsNavRow(SettingEntry.HiddenCategories, onClick = onNavigateToHiddenCategories)
         Text(
             stringResource(R.string.privacy_diagnostics_note),
             style = MaterialTheme.typography.bodyMedium,

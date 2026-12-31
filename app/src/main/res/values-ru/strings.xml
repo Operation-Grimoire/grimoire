@@ -720,4 +720,11 @@
     <string name="novel_start_chapter">Начать главу %1$s</string>
     <string name="novel_continue_named">Продолжить: %1$s</string>
     <string name="novel_start_named">Начать: %1$s</string>
+    <string name="novel_chapters_offline">Для списка глав нужно подключение.</string>
+    <string name="hidden_pin_changed">PIN-код изменился с тех пор, как вы использовали его здесь.</string>
+    <string name="hidden_pin_removed">PIN-код удалён на другом устройстве.</string>
+    <string name="onboarding_ready_arriving">Ваша библиотека загружается. Её источники — в разделе «%1$s».</string>
+    <string name="onboarding_ready_arriving_only">Ваша библиотека загружается.</string>
+    <string name="novel_source_missing_chapters">Установите %1$s, чтобы получить список глав.</string>
+    <string name="novel_source_missing_chapters_generic">Установите источник этого романа, чтобы получить список глав.</string>
 </resources>

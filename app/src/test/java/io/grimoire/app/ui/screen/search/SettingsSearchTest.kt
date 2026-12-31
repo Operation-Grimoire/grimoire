@@ -162,7 +162,7 @@ class SettingsSearchTest {
 
     @Test fun savingBooksAutomaticallyIsFoundOnlyWhereItsRowIs() {
         fun canFind(signedIn: Boolean, shown: Boolean) = SettingEntry.SaveSourceBooks in search(
-            "Save books automatically", met = metNeeds(false, false, signedIn, false, false, sourceBooks = shown),
+            "Save books from sources automatically", met = metNeeds(false, false, signedIn, false, false, sourceBooks = shown),
         )
         assertFalse(canFind(false, true))
         assertFalse(canFind(true, false))

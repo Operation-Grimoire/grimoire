@@ -29,7 +29,14 @@ import io.grimoire.ui.icon.*
 
 /** A failed load and the one button that can fix it. */
 @Composable
-internal fun DetailLoadError(message: String, actionLabel: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DetailLoadError(
+    message: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The page has the book and only something more is missing. */
+    calm: Boolean = false,
+) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -37,7 +44,7 @@ internal fun DetailLoadError(message: String, actionLabel: String, onAction: () 
     ) {
         Text(
             message,
-            color = MaterialTheme.colorScheme.error,
+            color = if (calm) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )

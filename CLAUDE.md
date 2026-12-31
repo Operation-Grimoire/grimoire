@@ -174,7 +174,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Chapter projection (pure) | `ui/screen/browse/ChapterProjection.kt` + `ChapterProjectionTest` |
 | The current day (anything that says "today" or counts from it; a page left open moves on at midnight) | `util/CurrentDay.kt` |
 | Incognito (stays on over a restart; read before anything can record) | `data/preferences/IncognitoManager.kt`, `data/sync/IncognitoWrites.kt` ([`docs/sync.md`](docs/sync.md)) |
-| When hidden categories lock after the app was left | `domain/auth/HiddenRelock.kt` + `HiddenRelockTest` |
+| When hidden categories lock (screen off, or after the app was left) | `domain/auth/HiddenRelock.kt` + `HiddenRelockTest` |
 | Which history entries are left out while hidden categories are locked (History, More) | `HISTORY_SHOWN` in `data/local/dao/ChapterObservationQueries.kt` |
 | The one list of Updates, History and Downloads | `ui/component/NovelLog.kt` (grouping, chapter wording, what is open; pure, + `NovelLogTest`), `NovelLogRow.kt`, `NovelLogList.kt`. Each page only makes its rows (`UpdateGroups.kt`, `HistoryGroups.kt`, `DownloadsProjection.kt`) off the main thread and gives the end of a row its action |
 | Day names ("Today", "Friday", "Dec 19") | `ui/component/DateBuckets.kt` (+ `DayNameTest`) |
@@ -195,6 +195,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Preferences | `data/preferences/*.kt` (one class per logical group) |
 | Background library refresh | `data/libraryupdate/*` |
 | Replacing a novel's chapter list (every refresh goes through it; what follows a chapter to a new address, when a list is refused) | `data/libraryupdate/ChapterListRefresher.kt` |
+| Chapter lists of library books that have none yet (a new phone) | `data/libraryupdate/FirstChapterLists.kt` + `FirstChapterListsTest` |
 | Which fetched chapter is which saved one (pure) | `data/libraryupdate/ChapterMerge.kt`, `ChapterNumberMatch.kt` + `ChapterListReplacedTest`, `ChapterListMatchTest`, `ChapterListNewsTest` |
 | Backup format | `data/backup/BackupModels.kt` |
 | The text of an EPUB chapter: what counts, paragraphs, title (one rule for Android and Desktop, `docs/epub-text.md`) | `reading-core`'s `io.grimoire.reading.epub` + `EpubDocumentTest`; reading the file is `data/epub/EpubParser.kt` |

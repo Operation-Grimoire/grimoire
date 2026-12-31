@@ -1,5 +1,6 @@
 package io.grimoire.app
 
+import android.os.PowerManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -120,6 +121,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var downloadManager: DownloadManager
 
     @Inject lateinit var accountSync: AccountSync
+    @Inject lateinit var hiddenAuth: io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
+    @Inject lateinit var hiddenRelock: io.grimoire.app.domain.auth.HiddenRelock
 
     @Inject internal lateinit var extensionSync: io.grimoire.app.ui.screen.extensions.AndroidExtensionSync
 
@@ -193,6 +196,7 @@ class MainActivity : FragmentActivity() {
                     colorTheme = theme.colorTheme,
                 ) {
                     if (Build.VERSION.SDK_INT >= 33) RestoreRecentsPicture((application as GrimoireApp).recents.get().pictures)
+                    else CoverWhileScreenOff()
                     val status by upgrade.state.collectAsState()
                     if (status != LibraryUpgrade.Status.READY) {
                         UpgradeProgress(status, upgrade)
@@ -209,6 +213,10 @@ class MainActivity : FragmentActivity() {
                         LocalInstallDialogOpen provides dialogs.visible,
                         io.grimoire.app.ui.screen.extensions.LocalExtensionSync provides extensionSync,
                         LocalSynopsisRenderLinks provides theme.renderSynopsisLinks,
+                        io.grimoire.app.ui.screen.library.LocalHiddenPinChanged provides
+                            hiddenAuth.pinChanged.collectAsState(false).value,
+                        io.grimoire.app.ui.screen.library.LocalHiddenPinRemoved provides
+                            !hiddenAuth.hasPin.collectAsState(true).value,
                     ) {
                         ProvideAppHaptics(enabled = theme.hapticsEnabled) {
                             SystemInstallPrompt(this@MainActivity, installs, dialogs)
@@ -258,6 +266,13 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         memory.discardSaved()
+    }
+
+    // Locked before anything can be drawn when the screen comes back. The page saved its
+    // reading place and was covered on the pause, which is handled before this.
+    override fun onPause() {
+        super.onPause()
+        if (!getSystemService(PowerManager::class.java).isInteractive) hiddenRelock.screenOff()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

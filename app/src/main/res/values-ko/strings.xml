@@ -678,4 +678,11 @@
     <string name="novel_start_chapter">챕터 %1$s 시작</string>
     <string name="novel_continue_named">%1$s 이어 읽기</string>
     <string name="novel_start_named">%1$s 시작</string>
+    <string name="novel_chapters_offline">챕터 목록을 받으려면 연결이 필요해요.</string>
+    <string name="hidden_pin_changed">여기서 마지막으로 사용한 뒤 PIN이 변경되었어요.</string>
+    <string name="hidden_pin_removed">다른 기기에서 PIN이 삭제되었어요.</string>
+    <string name="onboarding_ready_arriving">서재를 받아오는 중이에요. 해당 소스는 “%1$s”에 있어요.</string>
+    <string name="onboarding_ready_arriving_only">서재를 받아오는 중이에요.</string>
+    <string name="novel_source_missing_chapters">챕터 목록을 받으려면 %1$s을(를) 설치하세요.</string>
+    <string name="novel_source_missing_chapters_generic">챕터 목록을 받으려면 이 소설의 소스를 설치하세요.</string>
 </resources>

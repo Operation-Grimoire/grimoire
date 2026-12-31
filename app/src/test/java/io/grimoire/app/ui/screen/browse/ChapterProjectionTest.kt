@@ -159,6 +159,7 @@ class ChapterProjectionTest {
         showChapterControls = chapterControls,
         hasChaptersError = extras,
         showLockedBanner = extras,
+        showSourceMissing = extras,
     )
 
     @Test

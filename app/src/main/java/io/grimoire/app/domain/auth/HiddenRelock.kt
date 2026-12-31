@@ -26,19 +26,19 @@ internal interface OfferInstallTrip {
 }
 
 /**
- * Locks hidden categories once the app was left for [GRACE_MILLIS]. Not at once: the file picker, a
- * share sheet and the in-app browser also put the app in the background.
+ * Locks hidden categories at once when the screen turns off, and once the app was left for
+ * [GRACE_MILLIS]. Leaving does not lock at once: the file picker, a share sheet and the in-app browser
+ * also put the app in the background.
  *
  * One trip gets longer, up to [TRIP_MILLIS] from its start: the app opened Android's installer for an
  * offer while Android does not let it install yet, so the installer sends the reader to the "Install
  * unknown apps" setting. The extra time ends as soon as the app is on screen again, the
- * installer answers, the screen turns off, or the reader goes home or to the recent apps.
- * From then on [GRACE_MILLIS]
+ * installer answers, or the reader goes home or to the recent apps. From then on [GRACE_MILLIS]
  * since the app was left counts, so leaving at second 105 locks at second 135: the limit shortens nobody's
  * [GRACE_MILLIS].
  *
  * Android tells the process late that it was left, and a sleeping device tells it on waking only. When the
- * screen turned off or the reader went elsewhere before that, the time away counts from there.
+ * reader went elsewhere before that, the time away counts from there.
  *
  * In memory only: a new process starts locked. Android 11 ends the process when the reader allows the
  * app to install, so there the longer time does not help. Main thread only.
@@ -49,7 +49,7 @@ class HiddenRelock internal constructor(
     /** Goes on while the device sleeps, which the wait below does not. */
     private val now: () -> Long,
     private val mayInstall: () -> Boolean,
-    /** Calls back when the reader turns to something else. Returns how to stop watching. */
+    /** Calls back when the reader goes home or to the recent apps. Returns how to stop watching. */
     private val watchLeaving: (() -> Unit) -> () -> Unit,
     private val lock: () -> Unit,
 ) : OfferInstallTrip {
@@ -96,6 +96,20 @@ class HiddenRelock internal constructor(
         if (tripUntil == null) return
         endTrip()
         if (leftAt != null) lockWhenDue()
+    }
+
+    /**
+     * The screen turned off: locked now, whatever was waited for. Told twice, by the screen
+     * that pauses and by Android's broadcast, whichever comes first.
+     */
+    fun screenOff() {
+        waiting?.cancel()
+        waiting = null
+        limit?.cancel()
+        endTrip()
+        leftAt = null
+        turnedAwayAt = null
+        lock()
     }
 
     /** The app is no longer on screen. */
@@ -149,11 +163,9 @@ class HiddenRelock internal constructor(
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = left()
             }
-            val actions = IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
-                // Android sends this one for the home and recents buttons and gestures.
-                @Suppress("DEPRECATION")
-                addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
-            }
+            // Android sends this one for the home and recents buttons and gestures.
+            @Suppress("DEPRECATION")
+            val actions = IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
             ContextCompat.registerReceiver(context, receiver, actions, ContextCompat.RECEIVER_NOT_EXPORTED)
             return { context.unregisterReceiver(receiver) }
         }

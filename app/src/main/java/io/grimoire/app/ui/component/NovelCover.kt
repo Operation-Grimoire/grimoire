@@ -24,13 +24,13 @@ import coil.compose.AsyncImage
 
 /**
  * A novel's cover, cropped to 2:3. A book icon stands in when there is no cover or it fails to
- * load, so a row or card never shows a hole. The title always sits next to the cover, so the
- * image itself stays silent for screen readers.
+ * load, so a row, card or page never shows a hole. The title always sits next to the cover, so
+ * the image stays silent for screen readers unless a [contentDescription] is given.
  *
  * [modifier] sets the width and shape; see [NovelCoverThumbnail] for the size lists use.
  */
 @Composable
-fun NovelCover(model: Any?, modifier: Modifier = Modifier) {
+fun NovelCover(model: Any?, modifier: Modifier = Modifier, contentDescription: String? = null) {
     var failed by remember(model) { mutableStateOf(model == null) }
     Box(
         modifier = modifier
@@ -49,7 +49,7 @@ fun NovelCover(model: Any?, modifier: Modifier = Modifier) {
         if (model != null) {
             AsyncImage(
                 model = model,
-                contentDescription = null,
+                contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 onSuccess = { failed = false },
                 onError = { failed = true },

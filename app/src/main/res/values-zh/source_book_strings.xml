@@ -1,7 +1,6 @@
 <resources>
-    <string name="source_book_auto">自动保存图书</string>
-    <string name="source_book_choose">逐本选择</string>
-    <string name="source_book_new_only">仅限新下载的图书</string>
+    <string name="source_book_auto">自动保存来自书源的图书</string>
+    <string name="source_book_imports_saved">你导入的图书始终会保存。</string>
     <string name="source_book_delete_warning">这是此书唯一的副本。阅读位置和标记将保留。</string>
     <string name="source_book_delete_unknown">无法检查你的 Book Locker。这可能是此书唯一的副本。阅读位置和标记将保留。</string>
     <string name="source_book_delete_other_edition">你的 Book Locker 中有此书的其他版本。阅读位置和标记将保留。</string>

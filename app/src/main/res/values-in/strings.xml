@@ -678,4 +678,11 @@
     <string name="novel_start_chapter">Mulai bab %1$s</string>
     <string name="novel_continue_named">Lanjutkan %1$s</string>
     <string name="novel_start_named">Mulai %1$s</string>
+    <string name="novel_chapters_offline">Daftar bab memerlukan koneksi.</string>
+    <string name="hidden_pin_changed">PIN telah berubah sejak terakhir Anda gunakan di sini.</string>
+    <string name="hidden_pin_removed">PIN dihapus di perangkat lain.</string>
+    <string name="onboarding_ready_arriving">Pustaka Anda sedang tiba. Sumbernya ada di “%1$s”.</string>
+    <string name="onboarding_ready_arriving_only">Pustaka Anda sedang tiba.</string>
+    <string name="novel_source_missing_chapters">Pasang %1$s untuk mendapat daftar bab.</string>
+    <string name="novel_source_missing_chapters_generic">Pasang sumber novel ini untuk mendapat daftar bab.</string>
 </resources>

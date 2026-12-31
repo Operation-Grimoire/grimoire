@@ -49,9 +49,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -363,6 +360,8 @@ private fun NovelDetailContent(
         else -> false
     }
     val hasNovel = book != null && (novel.title.isNotBlank() || (!isLoadingNovel && novelError == null))
+    // Without its source there is no way to a chapter list this device does not have yet.
+    val noListWithoutSource = sourceMissing && chapters.isEmpty() && chaptersRead && !sourceBook
     val detailItems = detailItems(
         hasNovel = hasNovel,
         hasError = novelError != null && !isLoadingNovel,
@@ -372,7 +371,8 @@ private fun NovelDetailContent(
         showEpubDownload = showEpubDownload(action, bookFile, viewModel.isEpubSource, showBookLocker, bookDownload),
         showNovelUpdates = nuState !is NuInfoState.Idle && nuState !is NuInfoState.Disabled,
         // The chapters of an EPUB are in its file. Without them there is nothing to count.
-        showChapterControls = !sourceBook || chapters.isNotEmpty(),
+        showChapterControls = (!sourceBook || chapters.isNotEmpty()) && !noListWithoutSource,
+        showSourceMissing = noListWithoutSource,
         hasChaptersError = chaptersError != null,
         showLockedBanner = showLoginBanner,
     )
@@ -923,6 +923,15 @@ private fun NovelDetailContent(
                                     modifier = Modifier.animateItem(),
                                 )
 
+                                DetailItem.SOURCE_MISSING -> MissingSourceChapters(
+                                    sourceName = missingSourceName,
+                                    canInstall = missingSourceAvailable != null,
+                                    installState = missingSourceInstallState,
+                                    onInstall = viewModel::installMissingSource,
+                                    onOpenExtensions = { onOpenExtensions(missingSourceName.orEmpty()) },
+                                    modifier = Modifier.animateItem(),
+                                )
+
                                 DetailItem.CHAPTER_CONTROLS -> {
                                     if (copies.isNotEmpty() && !selectionMode) {
                                         ReviewButton(copies.size) { reviewing = true }
@@ -943,7 +952,7 @@ private fun NovelDetailContent(
                                                 displayedChapters.size,
                                                 chapters.size,
                                             )
-                                            chapters.isEmpty() && (!chaptersRead || isLoadingChapters || chaptersError != null) ->
+                                            chapters.isEmpty() && (!chaptersRead || isLoadingNovel || isLoadingChapters || chaptersError != null) ->
                                                 stringResource(R.string.novel_chapters_title)
                                             total > 0 -> stringResource(R.string.novel_read_progress, read, total)
                                             else -> pluralStringResource(
@@ -980,6 +989,7 @@ private fun NovelDetailContent(
                                         stringResource(R.string.action_retry),
                                         onAction = viewModel::retryChapters,
                                         modifier = Modifier.animateItem(),
+                                        calm = chapters.isEmpty(),
                                     )
                                 }
 
@@ -1010,7 +1020,7 @@ private fun NovelDetailContent(
                             val note = if (keptHere) stringResource(R.string.book_locker_kept_local) else null
                             ChapterItem(
                                 chapter = chapter,
-                                modifier = if (note == null) Modifier else Modifier.semantics { stateDescription = note },
+                                note = note,
                                 allowDownloadChanges = !viewModel.isLocal && !sourceBook &&
                                     (!onDevice || chapter.locked || chapter.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS),
                                 selected = chapter.id in selectedIds,
@@ -1023,12 +1033,6 @@ private fun NovelDetailContent(
                                 onDeleteDownload = { deletion.request(listOf(chapter)) },
                                 onRedownload = { viewModel.redownloadChapter(chapter) },
                             )
-                            if (note != null) {
-                                Text(note,
-                                    Modifier.clearAndSetSemantics { }.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
                         }
                     }
                 }

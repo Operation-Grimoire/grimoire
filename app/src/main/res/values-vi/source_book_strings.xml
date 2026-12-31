@@ -1,7 +1,6 @@
 <resources>
-    <string name="source_book_auto">Tự động lưu sách</string>
-    <string name="source_book_choose">Chọn cho từng cuốn sách</string>
-    <string name="source_book_new_only">Chỉ các lượt tải mới</string>
+    <string name="source_book_auto">Tự động lưu sách từ các nguồn</string>
+    <string name="source_book_imports_saved">Sách bạn nhập luôn được lưu.</string>
     <string name="source_book_delete_warning">Đây là bản duy nhất của cuốn sách. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>
     <string name="source_book_delete_unknown">Không thể kiểm tra Book Locker của bạn. Đây có thể là bản duy nhất của cuốn sách. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>
     <string name="source_book_delete_other_edition">Book Locker của bạn có một ấn bản khác của cuốn sách này. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>

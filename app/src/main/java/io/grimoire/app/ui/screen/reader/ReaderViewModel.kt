@@ -217,6 +217,9 @@ class ReaderViewModel @Inject constructor(
     internal val positionMessage: StateFlow<ReaderPositionMessage?> = _positionMessage.asStateFlow()
     private val livePosition = MutableStateFlow<ReaderPosition?>(null)
     private val privatePosition = MutableStateFlow<ReaderPosition?>(null)
+    /** The reader's controls say when nothing read is saved. */
+    val incognito: StateFlow<Boolean> = incognitoManager.enabled
+
     private val period get() = incognitoManager.period.value
     private var activePeriod: ReadingPeriod? = null
     private var registering: Registration? = null

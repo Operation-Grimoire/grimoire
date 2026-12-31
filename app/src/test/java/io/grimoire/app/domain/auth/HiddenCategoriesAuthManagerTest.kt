@@ -350,6 +350,10 @@ class HiddenCategoriesAuthManagerTest {
         assertEquals(remoteHash, localHash())
         // Biometrics stay this device's own choice.
         assertTrue(preferences.biometricEnabled.changes().first())
+        // Who types the old PIN is told that it changed, until a PIN is set or accepted here.
+        assertTrue(auth.pinChanged.first())
+        auth.setPin("1357")
+        assertFalse(auth.pinChanged.first())
     }
 
     @Test fun aRemovalFromAnotherDeviceRemovesThePinHere() = runTest {
@@ -364,6 +368,7 @@ class HiddenCategoriesAuthManagerTest {
         runCurrent()
         auth.reconcile()
         assertFalse(auth.hasPin.first())
+        assertTrue(auth.pinChanged.first())
         // Nothing is sent back.
         assertEquals(1, service.lockPushes.size)
     }

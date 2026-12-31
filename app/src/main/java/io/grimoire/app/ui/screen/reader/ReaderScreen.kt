@@ -118,6 +118,8 @@ fun ReaderScreen(
     onOpenBook: (pkg: String, url: String, sourceId: Long) -> Unit,
     onOpenWebView: (url: String) -> Unit = {},
     onOpenTtsSettings: () -> Unit = {},
+    /** The PIN prompt of a hidden book was closed without unlocking. */
+    onCancelLocked: () -> Unit = onNavigateBack,
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
@@ -131,15 +133,16 @@ fun ReaderScreen(
     val chapterWebUrl by viewModel.chapterWebUrl.collectAsStateWithLifecycle()
     val exitScope = rememberCoroutineScope()
     var exiting by remember { mutableStateOf(false) }
-    val requestBack: () -> Unit = {
+    fun leaveBy(navigate: () -> Unit) {
         if (!exiting) {
             exiting = true
             // Drain Room writes and update navigation on the Android main thread.
             exitScope.launch(Dispatchers.Main.immediate) {
-                try { if (viewModel.flushForExit()) onNavigateBack() } finally { exiting = false }
+                try { if (viewModel.flushForExit()) navigate() } finally { exiting = false }
             }
         }
     }
+    val requestBack: () -> Unit = { leaveBy(onNavigateBack) }
     BackHandler { requestBack() }
     if (exitBlocked) ReaderExitDialog(
         onLeave = {
@@ -158,7 +161,7 @@ fun ReaderScreen(
         return
     }
     if (hidden == true && !unlocked) {
-        if (!exitBlocked) HiddenBookDialog(hidden, onDismiss = { if (!auth.isUnlocked.value) requestBack() })
+        if (!exitBlocked) HiddenBookDialog(hidden, onDismiss = { if (!auth.isUnlocked.value) leaveBy(onCancelLocked) })
         return
     }
     val missing by viewModel.copyMissing.collectAsStateWithLifecycle()
@@ -264,6 +267,7 @@ fun ReaderScreen(
         }.take(280).ifBlank { null }
     }
     var barsVisible by remember { mutableStateOf(false) }
+    val incognito by viewModel.incognito.collectAsStateWithLifecycle()
     var showSettings by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
     var restoredScrollContent by remember { mutableStateOf<ReaderContent?>(null) }
@@ -546,6 +550,7 @@ fun ReaderScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             chapterPercent = if (readOnlyChapter == null && showChapterProgressPercent) chapterPercent else null,
             novelPercent = if (readOnlyChapter == null && showNovelProgressPercent) (novelProgress * 100).toInt() else null,
+            incognito = if (incognito) stringResource(R.string.more_incognito) else null,
         ) {
             val read = currentChapter?.read == true
             val markLabel = stringResource(if (read) R.string.reader_mark_unread else R.string.reader_mark_read)

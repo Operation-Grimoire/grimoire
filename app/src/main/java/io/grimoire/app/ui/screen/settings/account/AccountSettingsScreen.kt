@@ -340,7 +340,7 @@ private fun SignedInBody(
             entry = SettingEntry.SaveSourceBooks,
             checked = autoUpload,
             onCheckedChange = onAutoUpload,
-            subtitle = stringResource(if (autoUpload) R.string.source_book_new_only else R.string.source_book_choose),
+            subtitle = stringResource(R.string.source_book_imports_saved),
             icon = AppIcons.CloudUpload,
             enabled = canSwitchSaveSourceBooks(autoUpload, bookLockerUsage, state),
         )

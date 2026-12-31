@@ -1,0 +1,399 @@
+package io.grimoire.app.data.sync
+
+import io.grimoire.app.data.book.LOCAL_PKG
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.entity.ChapterEntity
+import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.resolveResume
+import io.grimoire.app.data.reading.selectContinueChapter
+import io.grimoire.reading.sync.EditResult
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.PullResponse
+import io.grimoire.reading.sync.PushResponse
+import io.grimoire.reading.sync.RecordRef
+import io.grimoire.reading.sync.RecordKind
+import io.grimoire.reading.sync.Rejection
+import io.grimoire.reading.sync.StampedEdit
+import io.grimoire.reading.sync.SyncDevice
+import io.grimoire.reading.sync.SyncEdit
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncRemote
+import io.grimoire.reading.sync.SyncSession
+import io.grimoire.reading.sync.queueAt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import java.util.Random
+
+/**
+ * The two-device timelines of the shared Continue rule, through the Android mirror and runner.
+ * Desktop runs the same file.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(Parameterized::class)
+class ContinueSyncVectorsTest(
+    private val name: String, private val vector: JsonObject, private val book: JsonObject, private val imported: Boolean,
+) {
+    private val clock = TestClock()
+    private val start = clock.now
+    private val service = Service()
+    private val url = if (imported) "txt:sha256:" + "a".repeat(64) else book.getValue("url").jsonPrimitive.content
+    private val source = if (imported) LOCAL_SOURCE_ID else SOURCE
+    private val novelId = SyncIds.novelId(if (imported) LocalBooks.SOURCE_ID else SOURCE, url)
+    private fun chapterUrl(c: Int) = if (imported) "$url/$c" else "/c/$c"
+
+    /** Stands in for the service: the last writer of each field wins, by its clock. */
+    private inner class Service : SyncRemote {
+        val records = HashMap<RecordRef, SyncRecord>()
+        private var seq = 0L
+        val pushed = ArrayList<SyncEdit>()
+
+        private fun answer(edit: SyncEdit, hlc: Hlc): SyncRecord {
+            val record = when (edit) {
+                is SyncEdit.PutNovel -> {
+                    val old = records[edit.target] as? SyncRecord.Novel
+                        ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = hlc)
+                    val moved = edit.membership != null && edit.membership!!.inLibrary != old.inLibrary
+                    old.copy(
+                        inLibrary = edit.membership?.inLibrary ?: old.inLibrary,
+                        membershipRevision = old.membershipRevision + if (moved) 1 else 0,
+                        snapshot = edit.snapshot ?: old.snapshot, seq = ++seq, hlc = hlc,
+                    )
+                }
+                is SyncEdit.PutChapterState -> {
+                    val old = records[edit.target] as? SyncRecord.ChapterState
+                    val label = edit.chapterTitle != null || edit.chapterNumber != null
+                    SyncRecord.ChapterState(
+                        edit.chapterId, edit.novelId, edit.chapterUrl, edit.read?.read ?: old?.read ?: false,
+                        listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(), edit.progress ?: old?.progress,
+                        ++seq, hlc,
+                        if (label) edit.chapterTitle else old?.chapterTitle,
+                        if (label) edit.chapterNumber else old?.chapterNumber,
+                    )
+                }
+                is SyncEdit.PutResume -> {
+                    (records[edit.target] as? SyncRecord.Resume)?.takeIf { it.hlc > hlc }?.let { return it }
+                    SyncRecord.Resume(edit.novelId, edit.chapterId, edit.anchor, ++seq, hlc, edit.chapterTitle, edit.chapterNumber)
+                }
+                else -> error("Not part of these timelines: $edit")
+            }
+            records[record.ref] = record
+            return record
+        }
+
+        override suspend fun register(deviceId: String, device: SyncDevice) = Unit
+
+        override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
+            pushed += edits.map { it.edit }
+            return PushResponse(edits.map { EditResult.Accepted(EditResult.Outcome.APPLIED, answer(it.edit, it.hlc)) }, clock.now)
+        }
+
+        override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
+            val after = cursor?.toLong() ?: 0
+            val changes = records.values.filter { it.seq > after }.sortedBy { it.seq }
+            return PullResponse(changes, (changes.lastOrNull()?.seq ?: after).toString(), true, clock.now)
+        }
+    }
+
+    private inner class Device(val name: String, private val test: TestScope, private val chapters: Int) {
+        val install = LibraryInstall(service, Random(name.length.toLong()), Random(name.length + 1L), clock = clock)
+        private var runner = runner()
+        private var signedIn = false
+
+        private fun runner() = SyncRunner(
+            install.database, test.backgroundScope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { service },
+            clock = clock, random = Random(name.length + 7L), sourcePackageFor = { if (it == LOCAL_SOURCE_ID) LOCAL_PKG else "source" },
+        ) { "installation of $name" }
+
+        val novel: Long get() = install.long("SELECT id FROM novels WHERE url = ?", url)!!
+
+        fun signIn() {
+            signedIn = true
+            test.startSync()
+        }
+
+        private fun TestScope.startSync() {
+            backgroundRun { runner.start(SyncConnection(SyncSession("owner", "https://sync.test") { "token" })) }
+        }
+
+        private fun TestScope.backgroundRun(block: suspend () -> Unit) {
+            var failure: Throwable? = null
+            var done = false
+            backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    block()
+                } catch (e: Throwable) {
+                    failure = e
+                }
+                done = true
+            }
+            runCurrent()
+            failure?.let { throw it }
+            check(done) { "Still waiting: ${runner.status.value}" }
+        }
+
+        fun sync() {
+            if (!signedIn) return
+            check(runner.syncNow())
+            test.runCurrent()
+            check(runner.status.value is SyncStatus.Synced) { "$name: ${runner.status.value}" }
+        }
+
+        /** Pulls without sending. The runner sends what waits right after its fetches, so this is the engine's. */
+        fun fetch() = test.run { backgroundRun { if (signedIn) checkNotNull(install.engine.fetch()) } }
+
+        fun signOut() {
+            test.run { backgroundRun { runner.leave() } }
+            signedIn = false
+        }
+
+        fun restart() {
+            test.run { backgroundRun { runner.stop() } }
+            runner = runner()
+            test.run { startSync() }
+        }
+
+        fun collect() = install.sync { }
+
+        /** Stores the book and its chapters, outside the library unless [inLibrary]. */
+        fun store(inLibrary: Boolean) {
+            val row = install.long("SELECT id FROM novels WHERE url = ?", url)
+                ?: install.save(NovelEntity(sourceId = source, url = url, title = "Vectors", favorite = inLibrary))
+            list(row, chapters)
+        }
+
+        fun list(row: Long, count: Int) {
+            for (c in 1..count) {
+                if (install.long("SELECT id FROM chapters WHERE novelId = ? AND url = ?", row, chapterUrl(c)) == null) {
+                    install.save(ChapterEntity(novelId = row, url = chapterUrl(c), name = "Chapter $c", chapterNumber = c.toFloat()))
+                }
+            }
+        }
+
+        /** Puts the book in the library, for the first time or again. */
+        fun add() {
+            store(inLibrary = true)
+            install.exec("UPDATE novels SET favorite = 1 WHERE id = ?", novel)
+        }
+
+        /** What the Continue button opens on this device. */
+        fun continues(): Int? {
+            var chosen: String? = null
+            test.run {
+                backgroundRun {
+                    val target = runner.resumeTargetFor(source, url)
+                    val rows = install.database.sql.query(
+                        "SELECT id, url, chapterNumber, read, readProgress, firstReadAt FROM chapters WHERE novelId = ? ORDER BY chapterNumber, id",
+                        listOf(novel),
+                    ) {
+                        ChapterEntity(
+                            id = it.long(0)!!, novelId = novel, url = it.text(1)!!, name = "", chapterNumber = it.double(2)!!.toFloat(),
+                            read = it.long(3) != 0L, readProgress = it.double(4)!!.toFloat(), firstReadAt = it.long(5),
+                        )
+                    }
+                    val last = install.database.sql.query(
+                        "SELECT chapterUrl, openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1",
+                        listOf(novel),
+                    ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
+                    val resume = resolveResume(
+                        source, url, rows, last?.first, last?.second, target?.resume,
+                        preferSyncedResume = target?.preferOverHistory == true,
+                        fallbackSyncedChapterUrl = target?.fallbackChapterUrl, fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
+                    )
+                    chosen = selectContinueChapter(rows, resume)?.url
+                }
+            }
+            return chosen?.substringAfterLast('/')?.toInt()
+        }
+
+        fun history(): List<Int> = install.database.sql.query(
+            "SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC", listOf(novel),
+        ) { it.text(0)!!.substringAfterLast('/').toInt() }
+
+        fun held(): Int = install.long("SELECT COUNT(*) FROM chapter_holds WHERE kind = 'OUT' AND reason != 'DISPLACED'")!!.toInt()
+
+        /** The service refused the claim that waits. */
+        fun reject() = install.sync {
+            val claims = queued(0, 100).filter { it.edit is SyncEdit.PutResume }
+            check(claims.isNotEmpty()) { "$name has no claim to refuse" }
+            claims.forEach { replace(it.copy(rejection = Rejection.OTHER)) }
+        }
+
+        /** Holds a claim of [chapter], made at [openedAt], until its link is verified. */
+        fun hold(chapter: Int, openedAt: Long) {
+            install.exec(
+                "INSERT OR REPLACE INTO chapter_addresses VALUES (?, ?, 0, ?, 0, NULL, 0, 1, 0, 0, 0)", SOURCE, url, chapterUrl(chapter),
+            )
+            val id = novelId
+            install.sync {
+                val edit = SyncEdit.PutResume(
+                    id, SyncIds.chapterId(id, chapterUrl(chapter)), chapterTitle = "Chapter $chapter", chapterNumber = chapter.toDouble(),
+                )
+                queueAt(edit, Hlc(openedAt, 0, state()!!.deviceId), openedAt)
+            }
+            install.sync { install.mirror.recheckChapters(install.database.sql, this, queued(0, 100)) }
+            check(held() == 1) { "$name did not hold the claim" }
+        }
+    }
+
+    @Test fun timeline() = runTest {
+        val listed = vector["chapters"]?.jsonObject
+        val devices = listOf("phone", "desktop").associateWith { name ->
+            Device(name, this, listed?.get(name)?.jsonPrimitive?.int ?: book.getValue("chapters").jsonPrimitive.int)
+        }
+        // Both devices add the book and sync once, unless the case says who has it from the start. A device in
+        // `outside` stores it without adding it, and syncs before the account has it.
+        val library = vector["library"]?.jsonArray?.map { it.jsonPrimitive.content } ?: listOf("phone", "desktop")
+        val outside = vector["outside"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        for ((name, device) in devices.entries.sortedBy { it.key !in outside }) {
+            clock.now += 1
+            when {
+                name in outside -> {
+                    device.store(inLibrary = false)
+                    device.signIn()
+                }
+                name !in library -> device.signIn()
+                name == "desktop" && "phone" in library && "phone" !in outside -> {
+                    device.signIn()
+                    device.add()
+                }
+                else -> {
+                    device.add()
+                    device.signIn()
+                }
+            }
+            device.sync()
+        }
+
+        var at = 0L
+        val opened = HashMap<String, Long>()
+        val wrong = ArrayList<String>()
+        for ((index, element) in vector.getValue("steps").jsonArray.withIndex()) {
+            val step = element.jsonObject
+            step["at"]?.let { at = it.jsonPrimitive.long }
+            clock.now = start + 60_000 + at * 1000
+            val action = step.getValue("do").jsonPrimitive.content
+            val device = step["device"]?.let { devices.getValue(it.jsonPrimitive.content) }
+            val chapter = step["chapter"]?.jsonPrimitive?.int
+            val label = "step $index (${device?.name ?: "both"} $action ${chapter ?: ""} at $at)"
+            fun expect(what: String, expected: Any?, actual: Any?) {
+                if (expected != actual) wrong += "$label: $what is $actual, the file says $expected"
+            }
+            val before = service.pushed.size
+            when (action) {
+                "open" -> if (step["incognito"]?.jsonPrimitive?.boolean == true) {
+                    // The reader keeps no History there; what it saves of the chapter is marked as private.
+                    val incognito = IncognitoSwitch(device!!.install.database)
+                    incognito.set(true)
+                    device.install.exec("UPDATE chapters SET readProgress = 0.3 WHERE novelId = ? AND url = ?", device.novel, chapterUrl(chapter!!))
+                    incognito.set(false)
+                } else {
+                    val chosen = step["chosenBefore"]?.jsonPrimitive?.long ?: 0L
+                    device!!.install.open(device.novel, chapterUrl(chapter!!), clock.now - chosen)
+                    opened[device.name] = clock.now
+                    if (step["unnoted"]?.jsonPrimitive?.boolean == true) device.install.exec("DELETE FROM sync_changes WHERE kind = 'resume'")
+                }
+                "read" -> for (c in step.getValue("chapters").jsonArray) {
+                    device!!.install.exec(
+                        "UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = ? WHERE novelId = ? AND url = ?",
+                        clock.now / 1000 * 1000, device.novel, chapterUrl(c.jsonPrimitive.int),
+                    )
+                }
+                "scroll" -> device!!.install.exec(
+                    "UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = ?",
+                    step.getValue("fraction").jsonPrimitive.content.toDouble(), device.novel, chapterUrl(chapter!!),
+                )
+                "list" -> device!!.list(device.novel, step.getValue("chapters").jsonPrimitive.int)
+                "add" -> device!!.add()
+                "sync" -> device!!.sync()
+                "fetch" -> device!!.fetch()
+                "collect" -> device!!.collect()
+                "reject" -> device!!.reject()
+                "hold" -> {
+                    val since = step["since"]?.jsonPrimitive?.long?.let { start + 60_000 + it * 1000 } ?: opened.getValue(device!!.name)
+                    device!!.hold(chapter!!, since)
+                }
+                "verified" -> device!!.install.exec("UPDATE chapter_addresses SET verifying = 0")
+                "share" -> device!!.install.save(
+                    ChapterEntity(novelId = device.novel, url = chapterUrl(chapter!!), name = "Other chapter $chapter", chapterNumber = chapter!!.toFloat()),
+                )
+                "unshare" -> {
+                    device!!.install.exec("DELETE FROM chapters WHERE name = 'Other chapter $chapter'")
+                    device.install.exec("UPDATE chapter_addresses SET verifying = 0, doubted = 0")
+                }
+                "signOut" -> device!!.signOut()
+                "signIn" -> {
+                    device!!.signIn()
+                    device.sync()
+                }
+                "remove" -> device!!.install.exec("UPDATE novels SET favorite = 0 WHERE id = ?", device.novel)
+                "undo" -> device!!.install.exec("UPDATE novels SET favorite = 1 WHERE id = ?", device.novel)
+                "restart" -> device!!.restart()
+                // Android follows the account without a repair run.
+                "forgetRepair" -> Unit
+                "expect" -> {
+                    step["account"]?.let {
+                        val id = novelId
+                        val place = (service.records[RecordRef(RecordKind.RESUME, id)] as? SyncRecord.Resume)?.chapterId
+                        expect("the account's place", it.jsonPrimitive.int, (1..20).firstOrNull { c -> SyncIds.chapterId(id, chapterUrl(c)) == place })
+                    }
+                    step["continue"]?.jsonObject?.forEach { (name, c) ->
+                        expect("Continue on the $name", c.jsonPrimitive.int, devices.getValue(name).continues())
+                    }
+                    step["history"]?.jsonObject?.forEach { (name, list) ->
+                        var lines = list.jsonArray.map { it.jsonPrimitive.int }
+                        // Android leaves History as it is when it takes a place over a later opening here: no line is added.
+                        if (this@ContinueSyncVectorsTest.name == "round-4") lines = lines - 10
+                        expect("History on the $name", lines, devices.getValue(name).history())
+                    }
+                    step["held"]?.jsonObject?.forEach { (name, n) ->
+                        expect("claims held on the $name", n.jsonPrimitive.int, devices.getValue(name).held())
+                    }
+                }
+                else -> error("Unknown step $action")
+            }
+            step["sendsResume"]?.let {
+                expect("a claim sent", it.jsonPrimitive.boolean, service.pushed.drop(before).any { edit -> edit is SyncEdit.PutResume })
+            }
+        }
+        assertEquals("$name:\n" + wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    companion object {
+        private const val SOURCE = 17L
+
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0} imported={3}")
+        fun vectors(): List<Array<Any>> = listOf("continue-sync-vectors.json", "continue-sync-vectors-extra.json").flatMap { file ->
+            val root = Json.parseToJsonElement(
+                checkNotNull(ContinueSyncVectorsTest::class.java.getResource("/$file")) { "Missing $file" }.readText(),
+            ).jsonObject
+            val book = root.getValue("book").jsonObject
+            root.getValue("vectors").jsonArray.flatMap {
+                val vector = it.jsonObject
+                val name = vector.getValue("name").jsonPrimitive.content
+                val words = vector.getValue("steps").jsonArray.map { step -> step.jsonObject.getValue("do").jsonPrimitive.content }
+                // An imported book's links are never shared, and no claim of one is held for them.
+                val both = if ("share" in words || "hold" in words) listOf(false) else listOf(false, true)
+                both.map { imported -> arrayOf<Any>(name, vector, book, imported) }
+            }
+        }
+    }
+}

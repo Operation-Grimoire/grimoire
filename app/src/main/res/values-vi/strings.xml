@@ -678,4 +678,11 @@
     <string name="novel_start_chapter">Bắt đầu chương %1$s</string>
     <string name="novel_continue_named">Tiếp tục %1$s</string>
     <string name="novel_start_named">Bắt đầu %1$s</string>
+    <string name="novel_chapters_offline">Cần có kết nối để tải danh sách chương.</string>
+    <string name="hidden_pin_changed">Mã PIN đã thay đổi kể từ lần bạn dùng ở đây.</string>
+    <string name="hidden_pin_removed">Mã PIN đã bị xóa trên một thiết bị khác.</string>
+    <string name="onboarding_ready_arriving">Thư viện của bạn đang đến. Các nguồn của nó nằm trong “%1$s”.</string>
+    <string name="onboarding_ready_arriving_only">Thư viện của bạn đang đến.</string>
+    <string name="novel_source_missing_chapters">Cài %1$s để nhận danh sách chương.</string>
+    <string name="novel_source_missing_chapters_generic">Cài nguồn của tiểu thuyết này để nhận danh sách chương.</string>
 </resources>

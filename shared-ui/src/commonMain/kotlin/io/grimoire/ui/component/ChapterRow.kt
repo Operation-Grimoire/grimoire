@@ -3,7 +3,8 @@ package io.grimoire.ui.component
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,7 @@ fun chapterTitleColor(read: Boolean, locked: Boolean): Color = when {
  * Chapter list row: title, upload date and read progress, and a platform [trailing] control
  * such as the lock or download state.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChapterRow(
     name: String,
@@ -52,6 +53,8 @@ fun ChapterRow(
     containerColor: Color = Color.Unspecified,
     enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
+    /** What else is to be said about the chapter, on the second line with its date and place. */
+    note: String? = null,
 ) {
     val contentAlpha = if (read && !locked) READ_CONTENT_ALPHA else 1f
     val dateText = remember(uploadDate) {
@@ -59,7 +62,7 @@ fun ChapterRow(
     }
     val place = effectivePlace(read, readProgress.toDouble())
     val progressText = if (!read && place > 0.0) "${shownPercent(read, readProgress.toDouble())}%" else null
-    val details = listOfNotNull(dateText, progressText)
+    val details = listOfNotNull(dateText, progressText, note)
 
     ListItem(
         colors = if (selected) {
@@ -73,7 +76,7 @@ fun ChapterRow(
         },
         supportingContent = if (details.isNotEmpty()) {
             {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     details.forEach { detail ->
                         Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                             style = MaterialTheme.typography.bodySmall)

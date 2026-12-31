@@ -14,6 +14,13 @@ class LibraryUpdatePreferences @Inject constructor(store: PreferenceStore) {
     val onlyOnWifi = store.getBoolean("library_update_only_on_wifi", false)
     val requiresCharging = store.getBoolean("library_update_requires_charging", false)
     val concurrency = store.getInt("library_update_concurrency", 4)
+
+    /** Books, by row id, whose first chapter list failed before, or had no chapter. Never synced or backed up. */
+    val firstListsFailed = store.getString("library_first_lists_failed", "")
+    val firstListsEmpty = store.getString("library_first_lists_empty", "")
+
+    /** Sources left alone after a failed first list, as `source:until`. Never synced or backed up. */
+    val firstListsResting = store.getString("library_first_lists_resting", "")
     /**
      * When false (default), self-contained novels are skipped by library sync: local
      * file imports and EPUB-source extensions (e.g. Z-Library, libgen) have no

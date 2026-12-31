@@ -144,6 +144,40 @@ may hold nothing but a label.
 `PutResume` sets the chapter to resume a novel at: one `SyncRecord.Resume` for each
 novel. Here the label is part of the value, so a newer resume without one clears it.
 
+**Which place Continue follows.** The same on every app. If a device has no unsent opening
+for a book, Continue follows the account's place, whatever the clocks say. Opening a
+chapter other than the account's place makes a new claim and is sent. Opening the
+account's own chapter sends nothing, unless that chapter is finished and the account's
+place is older than the finish (a reread, by `ContinueRule.isBeingReread`).
+
+Reopening the account's own chapter sends nothing by itself. But it counts as an opening of
+this device that waits: if a place arrives that was made before this reopening and points to
+another chapter, `ResumeRule.resolve` decides as for two openings without knowledge of each
+other. If this device wins, its reopening is sent now, with its own time. If the arriving
+place wins, it is adopted, and the reopening is settled for good: no later sign-in, Undo or
+restart brings it back.
+
+On Android:
+
+- A claim that waits, was refused, is held back or is in a frozen push counts as unsent.
+  Every further opening replaces it, and `ResumeRule` decides as before.
+- The account's place is followed only after a complete pull, for a book in the library,
+  and only when the account's chapter is found here without doubt. A chapter that cannot
+  be sent, such as one of a shared link, keeps the local place.
+- Signing in, and a book coming into the library, weigh the openings that have not had
+  their say: those made while signed out or while the book was outside the library. The
+  newest is sent with its own time when the account's place is older and of another
+  chapter. Removing a book and Undo, with nothing opened in between, send nothing when the
+  account has a place. So does a book that another device brings back.
+  A claim that waits and is older than a place another device sent is dropped unsent: the
+  service would not take it. An opening dated more than two minutes ahead of the clock, as
+  by a wrong clock corrected since, does not stand over the account's place.
+  An opening or reopening that had not been sent at sign-out counts too. Where the account
+  has no place, an opening goes with its own time. What was opened since signing out is no
+  reread of a chapter another device had finished without this one hearing of it.
+- History keeps its dates and lines, and an open page never moves. Nothing is rewritten,
+  so places that an earlier version ignored are followed again without a repair run.
+
 ## Reading places
 
 ### What a place means
@@ -377,6 +411,9 @@ reconciles it with `hiddenLockView` after every sync and every change here:
   ends without one: a first sign-in takes the account's lock over the device's. A device
   without a PIN sends nothing; `enabled: false` goes only when someone removes a PIN.
 - Removing the PIN keeps hidden categories hidden. A new PIN shows them again.
+- After another device changed or removed the PIN here, the PIN prompt and the setup say
+  that it changed, until a PIN is set or accepted on this device. The flag is kept on the
+  device, so it is said offline too. It says nothing else, and tries are not limited.
 - A PIN from before (SHA-256) is checked as before, re-hashed with PBKDF2 at its next
   unlock and sent. A lock that sync brings first replaces it.
 - Signing out clears the store's lock with the rest; which lock the PIN agreed with is
@@ -595,12 +632,15 @@ installed, or removed on any device without explicit user action.
   the original book. Update problems associates a website with the book
   whose address was selected. Opening another book starts a new check.
   Independent searches and bookmarks remain available.
+- **When hidden categories lock (Android).** At once when the screen turns off, whether the app is
+  on screen or in the background. `MainActivity.onPause` and the screen-off broadcast both tell
+  `HiddenRelock`, after the page saved its reading place; the window stays covered until the locked
+  page is composed. Switching apps and Home have 30 s. Read aloud and downloads carry on.
 - **On the way to Android's "Install unknown apps" (Android).** `HiddenRelock` locks hidden
   categories 30 s after the app was left. If Android does not let the app install yet, installing from
   an offer has up to 120 s from the moment the app opens the installer. That time ends early when the app is on screen again, the installer
-  answers, the screen turns off, or the reader goes to the home screen or the recent apps. The 30 s
-  count from the first sign of leaving: a device that falls asleep before Android says that the app was
-  left locks too. Leaving at second 105 still has the usual 30 s.
+  answers, or the reader goes to the home screen or the recent apps. The 30 s
+  count from the first sign of leaving. The screen turning off ends it and locks. Leaving at second 105 still has the usual 30 s.
 
 ## Storage
 

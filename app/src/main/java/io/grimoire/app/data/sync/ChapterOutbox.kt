@@ -114,6 +114,14 @@ internal class ChapterOutbox(private val sql: SyncSql, private val sync: SyncTra
                 (book.blocked(url) ?: Reason.LABEL).name, key))
     }
 
+    /**
+     * Whether something was opened in the novel after [at], also without a claim, as reopening the
+     * account's own chapter is: the mirror notes each opening that had its say.
+     */
+    private fun openedAfter(novelId: String, at: Long): Boolean =
+        sql.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_openings'") { true }.isNotEmpty() &&
+            sql.query("SELECT 1 FROM sync_openings WHERE novelId=? AND settled>?", listOf(novelId, at)) { true }.isNotEmpty()
+
     private data class Hold(val id: Long, val novel: Long, val chapter: Long, val url: String, val payload: String)
 
     suspend fun release(show: suspend (SyncRecord) -> Unit) {
@@ -166,6 +174,7 @@ internal class ChapterOutbox(private val sql: SyncSql, private val sync: SyncTra
                         edit.novelId != id || edit.chapterId != SyncIds.chapterId(id, row.url) ||
                             stored != null && stored.hlc >= stamp || resumes.any { it > stamp } ||
                             sync.queuedFor(edit.target, 0).any { it.hlc >= stamp } ||
+                            openedAfter(id, entry.queuedWallMillis ?: Long.MAX_VALUE) ||
                             sql.query("SELECT 1 FROM sync_changes WHERE kind='resume' AND localId=? AND at>? LIMIT 1",
                                 listOf(novel, entry.queuedWallMillis ?: Long.MAX_VALUE)) { true }.isNotEmpty()
                     }

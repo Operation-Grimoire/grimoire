@@ -31,4 +31,10 @@ internal fun loadErrorMessageRes(error: Throwable): Int {
 /** [loadErrorMessageRes] resolved against an already localized [Context]. */
 internal fun Context.loadErrorMessage(error: Throwable): String = getString(loadErrorMessageRes(error))
 
+/** As [loadErrorMessage], under a book's chapter list: offline, what needs the connection is the list. */
+internal fun Context.chaptersErrorMessage(error: Throwable): String {
+    val res = loadErrorMessageRes(error)
+    return getString(if (res == R.string.load_error_offline) R.string.novel_chapters_offline else res)
+}
+
 private const val MAX_CAUSES = 32
