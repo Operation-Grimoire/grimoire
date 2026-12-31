@@ -10,7 +10,6 @@ import org.jsoup.nodes.Element
  * What is in [known] too is not kept in memory a second time.
  */
 internal fun earlierText(
-    title: String,
     body: Element,
     known: Map<String, String> = emptyMap(),
     hasImage: (Element) -> Boolean,
@@ -35,5 +34,5 @@ internal fun earlierText(
     }
     if (pages.isEmpty()) return null
     var at = 0
-    return EarlierText(title, pages.map { it.second }, pages.map { (element, _) -> (element?.let(place) ?: at).also { at = it } })
+    return EarlierText(pages.map { it.second }, pages.map { (element, _) -> (element?.let(place) ?: at).also { at = it } })
 }

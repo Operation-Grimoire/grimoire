@@ -124,9 +124,11 @@ class SourceEditionMarksTest {
         val rows = phone.app.database.sql.query("SELECT id, url, name, chapterNumber FROM chapters") {
             ChapterEntity(id = it.long(0)!!, novelId = 1, url = it.text(1)!!, name = it.text(2)!!, chapterNumber = it.double(3)!!.toFloat())
         }
+        val forest = addressesOf(next).addresses[1]
+        // From the edition before, where it was the first one. This one was known here by its number too.
         val mark = BackupChapter("$url/0", "Forest", chapterNumber = 1f, read = true, readProgress = 1f)
         val restored = ofThisEdition(phone.app.database.sql, 1, rows, listOf(mark)).single()
-        assertEquals("$url/1", restored.url)
+        assertEquals(forest, restored.url)
         val merged = mergeBackupChapter(restored, rows.single { it.url == restored.url }, 1)
         phone.app.exec("UPDATE chapters SET read = 1, readProgress = 1 WHERE id = ?", merged.id)
         for (book in listOf(old, next, old)) {
@@ -155,10 +157,10 @@ class SourceEditionMarksTest {
 
     @Test fun growingAtTheEndWithTwoNamesCannotConfuseOtherText() {
         val a = Phone(bookOf(story("Forest", "Pine trees"), story("River", "Small fish")).copy(
-            listed = listOf(ListedChapter("Chapter 1", 0), ListedChapter("Chapter 2", 1))))
+            listed = lazyOf(listOf(ListedChapter("Chapter 1", 0), ListedChapter("Chapter 2", 1)))))
         a.mark("Forest", true)
         a.take(bookOf(story("Preface", "New introduction"), story("Forest", "Big pine trees"), story("River", "Many small fish")).copy(
-            listed = listOf(ListedChapter("Chapter 1", 0), ListedChapter("Chapter 2", 1), ListedChapter("Chapter 3", 2))))
+            listed = lazyOf(listOf(ListedChapter("Chapter 1", 0), ListedChapter("Chapter 2", 1), ListedChapter("Chapter 3", 2)))))
         assertEquals(listOf(0L, 1L, 0L), listOf("Preface", "Forest", "River").map { a.value(it) })
     }
 

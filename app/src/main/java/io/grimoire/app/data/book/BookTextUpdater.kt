@@ -2,8 +2,10 @@ package io.grimoire.app.data.book
 
 import android.util.Log
 import androidx.room.withTransaction
+import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.epub.EpubParser
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.sync.SupportSyncSql
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.storage.ObservedSavedChapter
 import io.grimoire.reading.storage.SavedChapterDao
@@ -34,6 +36,7 @@ class BookTextUpdater @Inject constructor(
     private val database: AppDatabase,
     private val files: BookFileStore,
     private val writer: BookChapterWriter,
+    private val images: ChapterImageStore,
 ) {
     private val running = files.changes
     private val failed = HashSet<String>()
@@ -53,7 +56,7 @@ class BookTextUpdater @Inject constructor(
                 if (attempts >= ATTEMPTS) return@withLock
                 try {
                     files.markTextAttempts(novelUrl, attempts + 1)
-                    replace(novelUrl, EpubParser.parse(original, null).withEachPlaceOnce())
+                    replace(novelUrl, EpubParser.parse(original, null))
                     files.markCurrentText(novelUrl)
                 } catch (cancelled: CancellationException) {
                     runCatching { files.markTextAttempts(novelUrl, attempts) }
@@ -72,20 +75,25 @@ class BookTextUpdater @Inject constructor(
     }
 
     private suspend fun replace(novelUrl: String, parsed: ParsedBook) {
+        var left = emptyList<String>()
+        var book = 0L
         val replaced = database.withTransaction {
             val novel = database.novelDao().getBySourceUrl(LOCAL_SOURCE_ID, novelUrl) ?: return@withTransaction emptyList()
             val rows = database.chapterDao().getChaptersOnce(novel.id)
             // A book whose chapters came by sync only has nothing to replace.
             if (rows.none { database.chapterDao().getContentByteLength(it.id) != null }) return@withTransaction emptyList()
-            val changes = keyedChanges(novelUrl, rows, parsed)
-            for (change in changes) {
+            val known = rowsOfBook(SupportSyncSql(database.openHelper.writableDatabase), novel, rows, parsed)
+            book = novel.id
+            left = known.left
+            for (change in known.changes) {
                 if (change.row != null && change.row.name != change.chapter.title) {
                     database.readingHistoryDao().rename(LOCAL_PKG, novelUrl, change.url, change.chapter.title)
                 }
             }
-            writer.write(novel, changes)
+            writer.write(novel, known.changes)
         }
         writer.clean(replaced)
+        left.forEach { images.deleteChapter(book, it) }
     }
 
     private companion object {

@@ -2,6 +2,7 @@ package io.grimoire.app.data.backup
 
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.grimoire.app.data.local.MIGRATION_44_45
+import io.grimoire.app.data.local.MIGRATION_45_46
 import io.grimoire.app.data.sync.LibraryDatabase
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.data.sync.SYNC_SCHEMA_CALLBACK
@@ -239,6 +240,7 @@ class RecoveryFileTest {
             assertEquals(rows, rows.keys.associateWith(db::rows))
         }
         assertTrue(fault > 10)
+        MIGRATION_45_46.migrate(db.support)
         assertNull(db.roomAccepts())
         assertEquals(rows, rows.keys.associateWith(db::rows))
         assertEquals(listOf("99|/n|1||0|null|0|0|0|1|0"), db.rows("chapter_addresses"))

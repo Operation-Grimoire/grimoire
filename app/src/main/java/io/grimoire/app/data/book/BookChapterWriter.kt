@@ -48,7 +48,8 @@ class BookChapterWriter @Inject constructor(private val database: AppDatabase, p
         }
         val now = change.chapter.novelPages()
         val stored = chapters.getContent(row.id)?.let(::decodeChapterContent)
-        if (stored == now && !change.reused && row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS) {
+        val illustrated = change.chapter.pages.any { it is BookPage.Image }
+        if (stored == now && !(change.reused && illustrated) && row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS) {
             // The app may have been closed after this text was stored and before [clean].
             return Replaced(novel.id, change.url, database.chapterDownloadStateDao().find(row.id)?.cacheRevision)
         }
@@ -56,7 +57,6 @@ class BookChapterWriter @Inject constructor(private val database: AppDatabase, p
             val moved = MovedText(stored, now, change.chapter.earlier)
             val place = moved.row(ReaderRow(row.readAnchorItemIndex, row.readAnchorItemOffset))
             chapters.moveReadAnchor(row.id, place.index, place.offset)
-            // It is gone already where the chapter got another address.
             val key = ChapterKey(NovelKey(novel.sourceId, novel.url), change.url)
             val checkpoints = database.readingCheckpointStateDao()
             checkpoints.find(row.id)?.let { saved ->

@@ -35,6 +35,8 @@ import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.local.entity.ReadRequestEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.SourceChapterEntity
+import io.grimoire.app.data.local.entity.EpubNumbersEntity
+import io.grimoire.app.data.local.entity.NumberedMarkEntity
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.app.data.local.entity.UpdateIssueEntity
 
@@ -48,6 +50,8 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
         NovelEntity::class,
         NovelFileEntity::class,
         SourceChapterEntity::class,
+        EpubNumbersEntity::class,
+        NumberedMarkEntity::class,
         ChapterEntity::class,
         ChapterContentEntity::class,
         ChapterDownloadStateEntity::class,
@@ -64,8 +68,9 @@ import io.grimoire.app.data.local.entity.UpdateIssueEntity
     // 37 adds the sync tables, which are not entities: see LibrarySyncSchema. 39 adds the hidden-categories lock to them,
     // 40 the Book Locker files of imported books, 43 upgrades the sync tables for whole-list marks and extension sync.
     // 44 adds the original files of source EPUBs and what their chapters are known by.
+    // 46 adds what the old chapter numbers of source EPUBs mean.
     // Every version from 40 on has its schema in app/schemas.
-    version = 45,
+    version = 46,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun chapterProtectionDao(): ChapterProtectionDao

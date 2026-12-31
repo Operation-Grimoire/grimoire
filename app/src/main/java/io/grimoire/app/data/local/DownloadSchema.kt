@@ -38,6 +38,7 @@ internal val DOWNLOAD_SCHEMA_CALLBACK = object : RoomDatabase.Callback() {
         installDownloadTriggers(db)
         installCheckpointTriggers(db)
         installReadingStateTriggers(db)
+        installNumberedMarkTrigger(db)
     }
 }
 

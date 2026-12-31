@@ -23,6 +23,9 @@ class SyncRecords(private val sql: SyncSql) {
         return result
     }
 
+    /** Every stored chapter state of a novel. */
+    fun chapterStatesOf(novelId: String): List<SyncRecord.ChapterState> = chapterStates("WHERE novelId = ?", listOf(novelId))
+
     /** The read flags a manual tap follows, including earlier edits still awaiting an answer. */
     fun readChapterUrls(novelId: String, urls: Set<String>): Set<String> {
         if (urls.isEmpty()) return emptySet()

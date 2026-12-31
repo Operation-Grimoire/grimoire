@@ -219,7 +219,7 @@ class LibraryMirrorTest {
         a.install()
         assertEquals(
             LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "index index_sync_changes_row",
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_devices" + "index index_sync_changes_row",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()

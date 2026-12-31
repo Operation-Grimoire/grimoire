@@ -430,7 +430,10 @@ class BookLockerSync(
 
     private fun isOfAnother(sql: SyncSql, sourceId: Long, novelUrl: String, resume: SyncRecord.Resume): Boolean =
         sql.query("SELECT id FROM novels WHERE sourceId=? AND url=?", listOf(sourceId, novelUrl)) { it.long(0)!! }.firstOrNull()
-            ?.let { SourceChapters(sql).isOfAnother(it, resume.novelId, resume.chapterId, resume.chapterTitle, resume.hlc) } == true
+            ?.let { novel ->
+                val chapters = SourceChapters(sql)
+                chapters.here(novel, resume).let { chapters.isOfAnother(novel, it.novelId, it.chapterId, it.chapterTitle, it.hlc) }
+            } == true
 
     /** [file] is the name of the original among the kept ones: with [hash], or with neither. */
     private data class SourceRow(val favorite: Boolean, val hidden: Boolean, val hash: String?, val owner: String?, val file: String?)

@@ -7,6 +7,7 @@ import io.grimoire.app.BuildConfig
 import io.grimoire.app.R
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.reading.DeferredChapterRelease
+import io.grimoire.reading.sync.HttpAccountRemote
 import io.grimoire.reading.sync.HttpSyncRemote
 import io.grimoire.reading.sync.SyncDevice
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,7 @@ fun appSyncRunner(
         network = network,
         onOfflineWait = onOfflineWait,
         awaitSourceNames = awaitSourceNames,
+        accountFor = { session -> HttpAccountRemote(session, transport) },
     )
 }
 

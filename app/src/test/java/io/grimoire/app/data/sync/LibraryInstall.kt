@@ -3,9 +3,15 @@ package io.grimoire.app.data.sync
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.ParsedBook
+import io.grimoire.app.data.book.SourceAddresses
 import io.grimoire.app.data.book.SourceEdition
+import io.grimoire.app.data.book.addressesOf
+import io.grimoire.app.data.book.sourceChapterIdentity
 import io.grimoire.app.data.book.joinTitles
 import io.grimoire.app.data.book.novelPages
+import io.grimoire.app.data.book.NumberedChapter
+import io.grimoire.app.data.book.put
+import io.grimoire.app.data.book.readingOrder
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -120,17 +126,21 @@ internal open class LibraryInstall(
         chapter, "text of ${titles.first()}", joinTitles(titles.toList()), listed.flag(),
     )
 
-    /** Stores [book] as the file of a source EPUB, the way `BookImporter` does with Room. */
-    fun download(novel: NovelEntity, book: ParsedBook): SourceEdition = runBlocking {
+    /**
+     * Stores [book] as the file of a source EPUB, the way `BookImporter` does with Room. With [move] it is the file that
+     * the chapters here were made of by an earlier version.
+     */
+    fun download(novel: NovelEntity, book: ParsedBook, file: SourceAddresses = addressesOf(book), move: Boolean = false): SourceEdition = runBlocking {
         database.transaction { sql ->
-            val rows = sql.query("SELECT id, url, name, chapterNumber FROM chapters WHERE novelId = ?", listOf(novel.id)) {
-                ChapterEntity(id = it.long(0)!!, novelId = novel.id, url = it.text(1)!!, name = it.text(2)!!, chapterNumber = it.double(3)!!.toFloat())
+            val rows = sql.query("SELECT id, url, name, chapterNumber, read, firstReadAt, readProgress FROM chapters WHERE novelId = ?", listOf(novel.id)) {
+                ChapterEntity(id = it.long(0)!!, novelId = novel.id, url = it.text(1)!!, name = it.text(2)!!, chapterNumber = it.double(3)!!.toFloat(),
+                    read = it.long(4) == 1L, firstReadAt = it.long(5), readProgress = it.double(6)!!.toFloat())
             }
             val known = sql.query(
                 "SELECT k.chapterId, k.text, k.pictures, k.titles, k.listed, k.others FROM source_chapter_identities k JOIN chapters c ON c.id = k.chapterId " +
                     "WHERE c.novelId = ?", listOf(novel.id),
             ) { SourceChapterEntity(it.long(0)!!, it.text(1)!!, it.text(2)!!, it.text(3)!!, it.long(4) == 1L, it.text(5)!!) }.associateBy { it.chapterId }
-            SourceEdition.take(sql, novel, rows, known, book).also { edition ->
+            SourceEdition.take(sql, novel, rows, known, book, file, same = move).also { edition ->
                 for (change in edition.changes) {
                     val id = change.row?.id ?: save(ChapterEntity(novelId = novel.id, url = change.url, name = change.chapter.title, chapterNumber = change.number))
                     exec("UPDATE chapters SET url = ?, name = ?, chapterNumber = ? WHERE id = ?", change.url, change.chapter.title, change.number.toDouble(), id)
@@ -140,6 +150,20 @@ internal open class LibraryInstall(
                 }
                 edition.note(sql)
             }
+        }
+    }
+
+    /**
+     * Stores [book] as an earlier version did: the chapters of the reading order it had, at their numbers. Such a device
+     * has no more to do with the file.
+     */
+    fun numbered(novel: NovelEntity, book: ParsedBook, list: List<NumberedChapter> = book.readingOrder().map { NumberedChapter(it.title, it.chapter) }) {
+        list.forEachIndexed { n, old ->
+            val id = save(ChapterEntity(novelId = novel.id, url = "${novel.url}/$n", name = old.title, chapterNumber = n + 1f, downloadStatus = 3))
+            val chapter = old.chapter?.let(book.chapters::get) ?: return@forEachIndexed identify(id, old.title)
+            val content = encodeChapterContent(chapter.novelPages())
+            exec("INSERT INTO chapter_content (chapterId, content, contentVersion) VALUES (?, ?, ?)", id, content.content, content.version)
+            database.sql.put(sourceChapterIdentity(id, chapter, listOf(old.title), ""))
         }
     }
 

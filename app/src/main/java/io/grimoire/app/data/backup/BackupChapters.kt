@@ -2,8 +2,16 @@ package io.grimoire.app.data.backup
 
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.PHONE
 import io.grimoire.app.data.book.absentChapterAddress
+import io.grimoire.app.data.book.computerChapterAddress
+import io.grimoire.app.data.book.computerChapterPlace
+import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.book.isAbsentChapter
+import io.grimoire.app.data.book.passedPages
+import io.grimoire.app.data.book.readOnlyHere
+import io.grimoire.app.data.book.sourceChapterPlace
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -20,6 +28,9 @@ import kotlinx.serialization.json.Json
 import io.grimoire.app.data.sync.SourceChapters
 import io.grimoire.app.data.sync.SupportSyncSql
 import io.grimoire.app.data.sync.SyncIncognito
+import io.grimoire.app.data.sync.savedNumbers
+import io.grimoire.reading.epub.NumberingApp
+import io.grimoire.reading.epub.newPagesRead
 import io.grimoire.reading.sync.SyncSql
 
 /**
@@ -41,7 +52,11 @@ internal suspend fun AppDatabase.backupChapters(
         omit(copies)
     }
     val private = SyncIncognito.kept(openHelper.writableDatabase, novelId)
+    val known = SourceChapters(sql)
+    val passed = passedPages(sql, novelId)
     chapterDao().getBackupChaptersOnce(novelId).mapNotNull { c ->
+        // What may have been meant for another chapter, or nobody read, is not handed on.
+        if (known.isDoubted(c.id) || c.id in passed && c.readProgress <= 0) return@mapNotNull null
         val decision = decideBackup(Direction.OUT, book.evidence(c.url, expected = c.id,
             privateValue = c.id in private.marks || c.id in private.places))
         if (decision.outcome == Outcome.HOLD || decision.outcome == Outcome.REJECT) {
@@ -54,14 +69,14 @@ internal suspend fun AppDatabase.backupChapters(
             uploadDate = c.uploadDate,
             chapterNumber = c.chapterNumber,
             translator = c.translator,
-            read = c.read,
+            read = c.read && c.id !in passed,
             readProgress = c.readProgress,
             readAnchorItemIndex = c.readAnchorItemIndex,
             readAnchorItemOffset = c.readAnchorItemOffset,
             locked = c.locked,
             firstReadAt = c.firstReadAt,
             wordCount = c.wordCount,
-            privateMark = private.marks[c.id] ?: 0,
+            privateMark = private.marks[c.id]?.takeIf { c.id !in passed } ?: 0,
             privatePlace = c.id in private.places,
         )
     }
@@ -84,6 +99,10 @@ internal data class RestoreOrigin(
     val repeats: Set<String> = emptySet(),
     val importedAt: Long = System.currentTimeMillis(),
     val occurrences: MutableMap<String, Int> = mutableMapOf(),
+    /** The app that wrote the backup, when it says so. The two numbered the chapters of an EPUB differently. */
+    val app: NumberingApp? = null,
+    /** Whether the source of the novel has whole EPUB files. Null when it is not installed. */
+    val epub: Boolean? = null,
 )
 
 private val copyCodec = Json { allowSpecialFloatingPointValues = true }
@@ -126,7 +145,9 @@ internal suspend fun ChapterDao.restoreChapters(
     val safe = book.restorable(sql, backup, origin)
     if (safe.isEmpty()) return 0
     val here = getChaptersOnce(novelId).associateBy { it.url }
-    val chapters = ofThisEdition(sql, novelId, here.values, safe)
+    // Only the chapters of an EPUB were numbered by an app.
+    val app = origin.app.takeIf { isNumberedEpub(sql, novelId, here.values, safe, origin.epub) }
+    val chapters = ofThisEdition(sql, novelId, here.values, safe, app)
     val public = chapters.map { c -> mergeBackupChapter(c.withoutPrivate(isHere = c.url in here), here[c.url], novelId) }
     LibraryMirror.supersedeMarkActions(sql, public.mapNotNull { merged ->
         here[merged.url]?.takeIf { it.read != merged.read || it.firstReadAt != merged.firstReadAt }?.id
@@ -134,6 +155,7 @@ internal suspend fun ChapterDao.restoreChapters(
     SyncIncognito.marking(db, private = false) { restoreChapters(public) }
     keepUnlisted(sql, novelId)
     ExchangeBook.read(sql, novelId)
+    noteNumbers(sql, novelId, here.values, safe, app)
     val private = chapters.filter { it.isPrivate }.ifEmpty { return chapters.size }
     val rows = getChaptersOnce(novelId).associateBy { it.url }
     val beforePrivateChangeId = LibraryMirror.maxChangeId(sql)
@@ -166,31 +188,115 @@ internal suspend fun ChapterDao.restoreChapters(
 }
 
 /**
+ * Whether the numbers at the end of chapter addresses in the [backup] can be those an app gave the chapters of an EPUB.
+ * Websites have such addresses too. Where neither the book here nor its source ([epub]) says it, all chapters have to be as
+ * the apps made them: the numbers from 0, the chapters from 1, and no date.
+ */
+private fun isNumberedEpub(sql: SyncSql, novelId: Long, here: Collection<ChapterEntity>, backup: List<BackupChapter>, epub: Boolean?): Boolean {
+    val (source, novelUrl) = sql.query("SELECT sourceId, url FROM novels WHERE id = ?", listOf(novelId)) { it.long(0)!! to it.text(1)!! }.single()
+    if (source == LOCAL_SOURCE_ID) return false
+    epub?.let { return it }
+    if (SourceChapters(sql).has(novelId)) return true
+    fun numbered(url: String, number: Float, date: Long) = isAbsentChapter(url) || hasLastingAddress(url) ||
+        date == 0L && sourceChapterPlace(novelUrl, url)?.let { it + 1f } == number
+    return here.all { numbered(it.url, it.chapterNumber, it.uploadDate) } && backup.all { numbered(it.url, it.chapterNumber, it.uploadDate) }
+}
+
+/**
  * The backup can come from another edition of a source EPUB than the one [here], with other chapters at the same
  * addresses. A mark goes to a chapter of that name only: the one at its address, or the only one that has it, when it
  * is more than a number. The others are kept beside the list, as when this device takes another edition.
  */
-internal fun ofThisEdition(sql: SyncSql, novelId: Long, here: Collection<ChapterEntity>, backup: List<BackupChapter>): List<BackupChapter> {
+internal fun ofThisEdition(
+    sql: SyncSql, novelId: Long, here: Collection<ChapterEntity>, backup: List<BackupChapter>, app: NumberingApp? = null,
+): List<BackupChapter> {
     val known = SourceChapters(sql)
-    if (here.none { known.has(novelId, it.id) }) return backup
     val rows = here.associateBy { it.url }
+    val novelUrl = sql.query("SELECT url FROM novels WHERE id = ?", listOf(novelId)) { it.text(0)!! }.single()
+    val moved = known.hasLastingAddresses(novelId)
+    // An address of an earlier version says which chapter it is by the lists saved with the book, or by its document.
+    fun now(chapter: BackupChapter): ChapterEntity? {
+        val place = computerChapterPlace(chapter.url)
+        return when {
+            place != null && moved -> known.chapterAt(novelId, "$novelUrl/$place", chapter.name, hlc = null, writer = NumberingApp.COMPUTER)
+            known.isEarlier(novelId, chapter.url) -> known.chapterAt(novelId, chapter.url, chapter.name, hlc = null, writer = app)
+            else -> null
+        }?.let(rows::get)
+    }
+    // A number of the computer says nothing before the book has moved: this app counted another way.
+    fun ofComputer(chapter: BackupChapter) = if (app == NumberingApp.COMPUTER && !moved) sourceChapterPlace(novelUrl, chapter.url) else null
+    if (here.none { known.has(novelId, it.id) } || !moved && here.all { isAbsentChapter(it.url) }) return onceEach(backup.map { chapter ->
+        now(chapter)?.let { chapter.copy(url = it.url, name = it.name, chapterNumber = it.chapterNumber) }
+            ?: ofComputer(chapter)?.let { place ->
+                val before = here.firstOrNull { computerChapterPlace(it.url) == place && it.name == chapter.name }
+                chapter.copy(url = before?.url ?: computerChapterAddress(place))
+            } ?: chapter
+    })
     // The same backup restored again meets what it left the first time.
     val aside = here.filter { isAbsentChapter(it.url) }.associateByTo(HashMap()) { it.name to it.chapterNumber }.mapValues { it.value.url }
-    fun fits(chapter: BackupChapter) = rows[chapter.url]
+    fun fits(chapter: BackupChapter) = rows[chapter.url]?.takeIf { ofComputer(chapter) == null }
         ?.takeIf { !isAbsentChapter(it.url) && !known.isOfAnother(novelId, it.id, chapter.name, null) }
-    val taken = backup.mapNotNullTo(HashSet()) { fits(it)?.url }
-    return backup.map { chapter ->
+    val taken = backup.mapNotNullTo(HashSet()) { (fits(it) ?: now(it))?.url }
+    return onceEach(backup.map { chapter ->
         val row = rows[chapter.url]
-        val same = fits(chapter) ?: known.named(novelId, chapter.name)?.takeIf(taken::add)?.let(rows::get)
+        val same = fits(chapter) ?: now(chapter) ?: known.named(novelId, chapter.name)?.takeIf(taken::add)?.let(rows::get)
         if (same != null) chapter.copy(url = same.url, name = same.name, chapterNumber = same.chapterNumber)
         else if (row != null && isAbsentChapter(row.url)) chapter
-        else chapter.copy(url = aside[chapter.name to chapter.chapterNumber] ?: chapter.url.takeIf(::isAbsentChapter) ?: absentChapterAddress())
-    }
+        else chapter.copy(
+            url = aside[chapter.name to chapter.chapterNumber] ?: ofComputer(chapter)?.let(::computerChapterAddress)
+                // A lasting address says the chapter once the book has moved.
+                ?: chapter.url.takeIf { isAbsentChapter(it) || !moved && hasLastingAddress(it) } ?: absentChapterAddress(),
+        )
+    })
 }
 
-/** What [ofThisEdition] and a backup with such chapters bring is not in the list. */
-private fun keepUnlisted(sql: SyncSql, novelId: Long) = sql.execute(
-    "INSERT OR IGNORE INTO source_chapter_identities (chapterId, text, pictures, titles, listed, others) " +
-        "SELECT id, '', '', replace(name, char(10), ' '), 0, '' FROM chapters WHERE novelId = ? AND url GLOB 'absent:*'",
-    listOf(novelId),
-)
+/** An earlier version could list one document twice. Of its two entries the one that was read further says how far that was. */
+private fun onceEach(backup: List<BackupChapter>): List<BackupChapter> = backup.groupBy { it.url }.values.map { same ->
+    same.maxWith(compareBy<BackupChapter> { it.read }.thenBy { !it.isPrivate }.thenBy { it.readProgress })
+}
+
+/**
+ * What a backup with old chapter numbers leaves to be known: that this app counted them, for the day the file of the book
+ * comes, or with the file here already, the pages that its app did not list and the reader was past.
+ */
+private fun noteNumbers(sql: SyncSql, novelId: Long, before: Collection<ChapterEntity>, backup: List<BackupChapter>, app: NumberingApp?) {
+    val known = SourceChapters(sql)
+    val novelUrl = sql.query("SELECT url FROM novels WHERE id = ?", listOf(novelId)) { it.text(0)!! }.single()
+    val numbered = backup.filter { sourceChapterPlace(novelUrl, it.url) != null }
+    if (app == null || numbered.isEmpty()) return
+    if (!known.hasMoved(novelId)) {
+        if (app == NumberingApp.COMPUTER) return
+        val here = before.filter { it.read || it.readProgress > 0 }.mapTo(HashSet()) { it.url }
+        for (chapter in numbered) if (chapter.url !in here) sql.execute(
+            "INSERT OR REPLACE INTO numbered_marks (chapterId, app) SELECT id, ? FROM chapters WHERE novelId = ? AND url = ?",
+            listOf(PHONE, novelId, chapter.url),
+        )
+        return
+    }
+    val listed = savedNumbers(sql, novelId)?.of(app)?.mapNotNullTo(HashSet()) { it.address } ?: return
+    val rows = sql.query(
+        "SELECT c.id, c.url, c.read, c.readProgress > 0 OR c.firstReadAt IS NOT NULL FROM chapters c JOIN source_chapter_identities k ON k.chapterId = c.id " +
+            "WHERE c.novelId = ? AND k.listed = 1 ORDER BY c.chapterNumber, c.id", listOf(novelId),
+    ) { NumberedRow(it.long(0)!!, it.text(1)!!, it.long(2) == 1L, it.long(3) == 1L) }
+    readOnlyHere(sql, rows.newPagesRead { row -> if (row.url in listed) row.read else null }.filter { !it.read && !it.touched }.map { it.id })
+}
+
+private class NumberedRow(val id: Long, val url: String, val read: Boolean, val touched: Boolean)
+
+/**
+ * What [ofThisEdition] and a backup with such chapters bring is not in the list. Unless it is all there is of the book: then
+ * it is the list, until the file comes.
+ */
+private fun keepUnlisted(sql: SyncSql, novelId: Long) {
+    val rows = sql.query("SELECT id, url FROM chapters WHERE novelId = ?", listOf(novelId)) { it.long(0)!! to it.text(1)!! }
+    val moved = SourceChapters(sql).hasLastingAddresses(novelId)
+    val listed = listOf<(String) -> Boolean>({ !isAbsentChapter(it) && (moved || !hasLastingAddress(it)) }, { hasLastingAddress(it) }, { true })
+        .firstOrNull { kind -> rows.any { kind(it.second) } } ?: return
+    if (rows.all { listed(it.second) } && rows.none { isAbsentChapter(it.second) }) return
+    for ((id, url) in rows) if (isAbsentChapter(url) || !listed(url)) {
+        val flag = if (listed(url)) 1L else 0L
+        sql.execute("INSERT OR IGNORE INTO source_chapter_identities (chapterId, text, pictures, titles, listed, others) " +
+            "SELECT id, '', '', replace(name, char(10), ' '), ?, '' FROM chapters WHERE id = ?", listOf(flag, id))
+        sql.execute("UPDATE source_chapter_identities SET listed = ? WHERE chapterId = ? AND listed != ?", listOf(flag, id, flag))
+    }
+}

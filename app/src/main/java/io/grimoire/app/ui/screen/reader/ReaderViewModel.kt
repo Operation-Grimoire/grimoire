@@ -38,6 +38,8 @@ import io.grimoire.reading.anchor.ReaderViewport
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.app.data.book.BookTextUpdater
+import io.grimoire.app.data.book.SourceBookMover
+import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.book.UpToDateSavedChapterDao
 import io.grimoire.app.data.local.RoomReadingStateDao
 import io.grimoire.reading.storage.SavedChapterRepository
@@ -125,6 +127,7 @@ class ReaderViewModel @Inject constructor(
     private val acceptedReading: io.grimoire.app.data.reading.AcceptedReadingWrites,
     readingStateDao: RoomReadingStateDao,
     books: BookTextUpdater,
+    private val sourceBooks: SourceBookMover,
     private val novelDao: NovelDao,
     internal val hiddenCategories: io.grimoire.app.domain.auth.HiddenCategoriesAuthManager,
     private val readingHistoryDao: ReadingHistoryDao,
@@ -160,7 +163,7 @@ class ReaderViewModel @Inject constructor(
     // a process-death restore reopens the chapter the user is actually on rather than
     // the one they entered the reader with.
     private val initialChapterId = savedStateHandle.get<Long>("chapterId")?.takeUnless { it == -1L }
-    private val initialChapterUrl: String = checkNotNull(savedStateHandle["chapterUrl"])
+    private var initialChapterUrl: String = checkNotNull(savedStateHandle["chapterUrl"])
 
     private val source get() = extensionManager.extensions.value
         .firstOrNull { it.info.packageName == pkg }?.source
@@ -531,9 +534,21 @@ class ReaderViewModel @Inject constructor(
                 }
             }
             completionNovelKey = novel?.let { NovelKey(it.sourceId, it.url) }
+            // No page may hold an address that the book is about to leave.
+            if (novel != null && novel.sourceId != LOCAL_SOURCE_ID) sourceBooks.moveForReader(novel.id)
             // Look in the current edition. Only metadata is needed until loadPages reads the body.
             val chapters = novel?.let { access.classifiedList(it.id) }.orEmpty().filter { it.url.isNotBlank() }
-            val target = readerTarget(chapters, initialChapterUrl, initialChapterId)
+            var chapterId = initialChapterId
+            if (novel != null && chapters.none { it.url == initialChapterUrl }) {
+                val now = sourceBooks.addressNow(novel.id, novel.url, initialChapterUrl)
+                    ?: chapters.firstOrNull { it.id == chapterId && hasLastingAddress(it.url) }?.url
+                if (now != null) {
+                    initialChapterUrl = now
+                    // Of two numbers for one chapter only one row was left.
+                    chapterId = chapterId?.takeIf { id -> chapters.any { it.id == id } }
+                }
+            }
+            val target = readerTarget(chapters, initialChapterUrl, chapterId)
             if (novel == null || target == null) {
                 // A stale selection must never open a surviving sibling. Ordinary missing
                 // addresses keep their retry and open-book actions.

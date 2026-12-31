@@ -7,7 +7,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 internal const val SOURCE_ID_MIGRATION_KEY_PREFIX = "source_ids_pkg_derived_"
 internal const val SOURCE_ID_MIGRATION_KEY = SOURCE_ID_MIGRATION_KEY_PREFIX + "v2"
 
-internal data class InstalledSourceIdentity(val id: Long, val baseUrl: String?)
+/** [epub] says whether its books are whole EPUB files. Null when the source cannot be loaded. */
+internal data class InstalledSourceIdentity(val id: Long, val baseUrl: String?, val epub: Boolean? = null)
 internal data class SourceIdChange(val novelId: Long, val sourceId: Long)
 internal data class SourceIdMigrationPlan(val changes: List<SourceIdChange>, val unresolved: Int) {
     val complete: Boolean get() = unresolved == 0

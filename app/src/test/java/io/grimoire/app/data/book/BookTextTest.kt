@@ -8,6 +8,7 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.SourceChapterEntity
 import io.grimoire.app.data.sync.LibraryInstall
+import io.grimoire.app.data.sync.TestClock
 import io.grimoire.reading.ChapterKey
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.anchor.AnchorPosition
@@ -55,7 +56,7 @@ class BookTextTest {
             entry("art.png", "png")
             documents.forEach { (name, body) -> entry(name, "<html><head><title>My Book</title></head><body>$body</body></html>") }
         }
-        EpubParser.parse(file, null).withEachPlaceOnce()
+        EpubParser.parse(file, null)
     }
 
     private fun texts(vararg texts: String) = texts.mapIndexed { index, text -> NovelPage(index, PageContent.Text(text)) }
@@ -86,24 +87,79 @@ class BookTextTest {
         assertEquals(listOf(1f, 2f, 7f, 4f), keyedChanges(url, known, parsed).map { it.number })
     }
 
+    /** The rows a version before the shared rule made of a file with odd links. */
+    @Test fun rowsAtAddressesOfAnEarlierVersionMoveToTheirDocument() = runBlocking {
+        val service = StandInService()
+        val clock = TestClock()
+        val phone = LibraryInstall(service, Random(1), Random(2), clock = clock).also { it.install() }
+        val novel = NovelEntity(sourceId = 0, url = url, title = "My Book", favorite = true).let { it.copy(id = phone.save(it)) }
+        val rows = listOf(
+            "part.xhtml" to true, "One.xhtml?from=toc" to true, "one.XHTML#x" to false, "two.xhtml" to false, "gone.xhtml" to true,
+        ).mapIndexed { index, (place, read) ->
+            ChapterEntity(novelId = novel.id, url = "$url/$place", name = "Old $index", chapterNumber = index + 1f)
+                .let { it.copy(id = phone.save(it)) }.let { row -> if (read) row.copy(read = true, firstReadAt = clock.now).also { phone.save(it) } else row }
+        }
+        phone.exec("UPDATE chapters SET readProgress = 0.5 WHERE id = ?", rows[3].id)
+        phone.open(novel.id, rows[2].url, clock.now)
+        phone.engine.sync()
+        val then = service.chapterStates().associateBy { it.chapterUrl }
+        clock.now += 60_000
+
+        fun rows() = phone.database.sql.query("SELECT id, url, read, readProgress, name, chapterNumber, firstReadAt FROM chapters ORDER BY id", emptyList()) {
+            ChapterEntity(id = it.long(0)!!, novelId = novel.id, url = it.text(1)!!, read = it.long(2) == 1L, readProgress = it.double(3)!!.toFloat(),
+                name = it.text(4)!!, chapterNumber = it.double(5)!!.toFloat(), firstReadAt = it.long(6))
+        }
+        val book = phone.database.transaction { rowsOfBook(it, novel, rows(), parsed) }
+        assertEquals(listOf("part.xhtml", "one.xhtml", "picture.xhtml", "two.xhtml#top"), book.changes.map(::place))
+        assertEquals("Of two rows the one that was read is left", listOf(rows[0].id, rows[1].id, null, rows[3].id), book.changes.map { it.row?.id })
+        assertEquals(rows.subList(1, 4).map { it.url }.toSet(), book.left.toSet())
+        assertEquals("The document is not in the file: the row stays", listOf(1L, 2L, 4L, 5L), rows().map { it.id })
+        assertEquals("$url/one.xhtml", phone.text("SELECT chapterUrl FROM reading_history"))
+        assertEquals(rows[1].id, phone.long("SELECT chapterId FROM reading_history"))
+
+        phone.engine.sync()
+        val now = service.chapterStates().associateBy { it.chapterUrl }
+        assertEquals(then, now.filterKeys(then::containsKey))
+        assertEquals(setOf("$url/one.xhtml", "$url/two.xhtml#top"), now.keys - then.keys)
+        assertTrue(now.getValue("$url/one.xhtml").read)
+        assertEquals(0.5, now.getValue("$url/two.xhtml#top").progress!!.fraction, 0.0)
+        for ((new, old) in listOf("one.xhtml" to rows[1].url, "two.xhtml#top" to rows[3].url)) {
+            assertEquals("With the time the reader did it", then.getValue(old).hlc.wallMillis, now.getValue("$url/$new").hlc.wallMillis)
+        }
+        phone.assertQuiet()
+        assertEquals("Only once", emptyList<String>(), phone.database.transaction { rowsOfBook(it, novel, rows(), parsed) }.left)
+    }
+
+    /** Earlier versions kept a link as the file wrote it. */
+    @Test fun oneDocumentHoweverItsLinkIsWritten() {
+        val file = "$url/text/\u00c4 1+1.xhtml"
+        for (link in listOf("text/%C3%84%201+1.xhtml", "/text/%c3%a4%201+1.xhtml", "text\\\u00e4 1+1.XHTML#here", "./text//%C3%A4 1%2B1.xhtml?from=toc")) {
+            assertEquals(link, documentOf(file), documentOf("$url/$link"))
+        }
+        assertEquals("$url/100%.xhtml", documentOf("$url/100%.xhtml"))
+        assertTrue(documentOf("$url/text/a.xhtml") != documentOf("$url/a.xhtml"))
+
+        val phone = LibraryInstall(StandInService(), Random(1), Random(2)).also { it.install() }
+        val novel = NovelEntity(sourceId = 0, url = url, title = "My Book", favorite = true).let { it.copy(id = phone.save(it)) }
+        val row = ChapterEntity(novelId = novel.id, url = "$url//two.xhtml", name = "Two", chapterNumber = 4f, read = true).let { it.copy(id = phone.save(it)) }
+        val book = runBlocking { phone.database.transaction { rowsOfBook(it, novel, listOf(row), parsed) } }
+        assertEquals(listOf(null, null, null, row.id), book.changes.map { it.row?.id })
+        assertEquals("$url/two.xhtml#top", phone.text("SELECT url FROM chapters"))
+    }
+
     /** A book from a source that an earlier version stored: its chapters are `<address>/<number>`, on every device. */
-    @Test fun aBookFromASourceKeepsItsListAsItIs() {
+    @Test fun aBookFromASourceIsKnownByItsTexts() {
         val names = listOf("Part One", "My Book", "My Book", "Two")
         val before = listOf(texts("Part One"), stored, texts("Notes for the printer"), texts("Two", "Story.", "End."))
         val rows = names.mapIndexed { index, name -> ChapterEntity(id = index + 1L, novelId = 1, url = "book/$index", name = name, chapterNumber = index + 1f, read = index == 0) }
         fun known(text: List<NovelPage>, id: Long) = id to SourceChapterEntity(id, textKeyOf(text, listOf(names[id.toInt() - 1])), "", names[id.toInt() - 1], listed = true)
         val held = before.mapIndexed { index, text -> known(text, index + 1L) }.toMap()
 
-        fun changed(rows: List<ChapterEntity>, held: Map<Long, SourceChapterEntity>) = matchEdition("book", rows, held, parsed).map { it.row?.id }
-        val all = matchEdition("book", rows, held, parsed)
-        // The page that shows nothing any more keeps its number, or "Two" would get another one.
-        assertEquals(listOf("book/0", "book/1", "book/2", "book/3"), all.map { it.url })
-        assertEquals(listOf("Part One", "The Letter", "My Book", "Two"), all.map { it.chapter.title })
-        assertEquals(listOf(1L, 2L, 3L, 4L), all.map { it.row?.id })
-        assertEquals("One text corrected", listOf(1L, 2L, 3L, 4L), changed(rows, held + known(texts("Another text"), 2)))
-        assertEquals("One is new", listOf(1L, 2L, 3L, null), changed(rows.take(3), held))
-        assertEquals("Only a row that came by sync", listOf(null, 2L, null, null), changed(rows.subList(1, 2), emptyMap()))
-        assertEquals("No text was kept", listOf(1L, 2L, 3L, 4L), changed(rows, emptyMap()))
+        fun found(rows: List<ChapterEntity>, held: Map<Long, SourceChapterEntity>) =
+            matchEdition("book", rows, held, parsed.chapters, parsed.titles()).let { found -> parsed.chapters.indices.map { found[it]?.id } }
+        assertEquals(listOf("Part One", "The Letter", "My Book", "Two"), parsed.chapters.map { it.title })
+        assertEquals(listOf(1L, 2L, 3L, 4L), found(rows, held))
+        assertEquals("One is new", listOf(1L, 2L, 3L, null), found(rows.take(3), held))
     }
 
     @Test fun aBookImportedBeforeKeysIsStillKnownByWhatWasStoredThen() {

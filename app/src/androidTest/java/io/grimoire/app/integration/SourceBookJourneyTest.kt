@@ -29,6 +29,7 @@ import io.grimoire.app.auth.account.AccountInfo
 import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.book.epubEdition
+import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
@@ -328,7 +329,7 @@ class SourceBookJourneyTest {
             assertEquals(18, chapters.size)
             assertTrue(chapters.take(if (checkOld) 4 else 3).all { c -> c.read })
             until("opened at chapter $number") {
-                db.readingHistoryDao().latestForNovel(row.id).first()?.chapterUrl == "$url/${number - 1}"
+                db.readingHistoryDao().latestForNovel(row.id).first()?.chapterUrl == chapters[number - 1].url
             }
             assertEquals(locker.view(url, id)?.cloudHash, db.novelDao().original(row.id)?.sha256)
         }
@@ -433,11 +434,11 @@ class SourceBookJourneyTest {
         assertEquals(row.id, novel)
         runner.chaptersArrived()
         sync()
-        // The marks are of the other file. Only number 4 has the same name in both.
-        assertEquals(mapOf("Notes/b" to "true 0.0 0"), marks(novel))
+        // The marks are of the other file, whose chapters have other addresses.
+        assertEquals(emptyMap<String, String>(), marks(novel))
         val rows = db.chapterDao().getChapterMetadataOnce(novel)
         assertEquals(listOf("Preface", "One", "Two", "Notes", "Notes", "Harbor"), rows.map { it.name })
-        assertEquals((0..5).map { "$url/$it" }, rows.map { it.url })
+        assertTrue(rows.all { hasLastingAddress(it.url) })
         // Continue finds the chapter by its name, and says its number in this file.
         assertEquals(SyncIds.chapterId(key, rows.last().url), runner.resumeFor(id, url)?.chapterId)
         detail(false).use { waitFor("Continue chapter 6") }

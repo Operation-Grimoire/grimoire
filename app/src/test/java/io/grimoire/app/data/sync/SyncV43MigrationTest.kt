@@ -1,6 +1,7 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.local.MIGRATION_44_45
+import io.grimoire.app.data.local.MIGRATION_45_46
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.reading.resolveResume
@@ -73,6 +74,7 @@ class SyncV43MigrationTest {
                 if (version == 42) MIGRATION_42_43.migrate(db.support)
                 MIGRATION_43_44.migrate(db.support)
                 MIGRATION_44_45.migrate(db.support)
+                MIGRATION_45_46.migrate(db.support)
                 assertNull(db.roomAccepts())
                 val names = (2L..3L).map { id ->
                     add(id, 17, "/book/$id")
@@ -109,6 +111,7 @@ class SyncV43MigrationTest {
                 if (version == 42) MIGRATION_42_43.migrate(db.support)
                 MIGRATION_43_44.migrate(db.support)
                 MIGRATION_44_45.migrate(db.support)
+                MIGRATION_45_46.migrate(db.support)
             }
             val records = SyncRecords(db.sql)
             assertEquals(stamp.wallMillis, records.lastUnreadAt(novelId))
@@ -465,6 +468,7 @@ class SyncV43MigrationTest {
             // Room schema validation passes and all app/places/Incognito rows remain bit-for-bit identical.
             MIGRATION_43_44.migrate(db.support)
             MIGRATION_44_45.migrate(db.support)
+            MIGRATION_45_46.migrate(db.support)
             assertNull(db.roomAccepts())
             for ((table, expected) in libraryBefore) {
                 val upgraded = when (table) {
@@ -585,6 +589,7 @@ class SyncV43MigrationTest {
         assertTrue(SyncSchema.columns(db.sql, "sync_state").containsAll(listOf("extensionsActive", "pullFirst")))
         MIGRATION_43_44.migrate(db.support)
         MIGRATION_44_45.migrate(db.support)
+        MIGRATION_45_46.migrate(db.support)
         assertNull(db.roomAccepts())
 
         // Old queued edits push cleanly AND an interrupted full pull repeats safely to completion!
@@ -650,6 +655,7 @@ class SyncV43MigrationTest {
         MIGRATION_42_43.migrate(db.support)
         MIGRATION_43_44.migrate(db.support)
         MIGRATION_44_45.migrate(db.support)
+        MIGRATION_45_46.migrate(db.support)
         assertNull(db.roomAccepts())
         val mirror = LibraryMirror()
         mirror.install(db.sql)
@@ -691,6 +697,7 @@ class SyncV43MigrationTest {
 
         MIGRATION_43_44.migrate(db.support)
         MIGRATION_44_45.migrate(db.support)
+        MIGRATION_45_46.migrate(db.support)
         assertNull(db.roomAccepts())
         assertEquals(emptyList<String>(), db.rows("sync_state"))
         assertEquals(listOf("1|1|0|2|null"), db.rows("read_requests"))
@@ -698,7 +705,7 @@ class SyncV43MigrationTest {
         val privateTriggers = db.sql.query(
             "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_private_%' ORDER BY name",
         ) { it.text(0)!! }
-        assertEquals(listOf("sync_private_mark_over", "sync_private_place", "sync_private_place_over"), privateTriggers)
+        assertEquals(listOf("sync_private_mark_over", "sync_private_passed_over", "sync_private_place", "sync_private_place_over"), privateTriggers)
     }
 
     @Test fun migratedWaitingPlacePullsBeforePushingAndKeepsFurtherOffer() = runBlocking {
@@ -779,6 +786,7 @@ class SyncV43MigrationTest {
 
         MIGRATION_43_44.migrate(db.support)
         MIGRATION_44_45.migrate(db.support)
+        MIGRATION_45_46.migrate(db.support)
         assertNull(db.roomAccepts())
         val ch205Id = SyncIds.chapterId(novelId, "/c/205")
         val novelRec = SyncRecord.Novel(novelId, 17L, "/n/1", true, 1, NovelSnapshot("One"), seq = 11, hlc = stamp)

@@ -3,6 +3,7 @@ package io.grimoire.app.data.sync
 import io.grimoire.app.data.book.syncedChapterUrl
 import io.grimoire.app.data.local.dao.HISTORY_LISTED
 import io.grimoire.app.data.reading.DeferredChapterRelease
+import io.grimoire.reading.sync.AccountRemote
 import io.grimoire.reading.sync.BookStorageExceededException
 import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.HiddenLock
@@ -221,6 +222,8 @@ class SyncRunner(
      */
     private val extensionLane: AndroidExtensionLane? = null,
     private val extensionsEnabled: () -> Boolean = { false },
+    /** Lists the devices of the account, to know which app made a record. None: records that need it stay in doubt. */
+    private val accountFor: ((SyncSession) -> AccountRemote)? = null,
     /**
      * This install, from storage that backups and device transfers leave out. A saved
      * device id is reused only on the install that saved it, so a restored copy of the
@@ -431,6 +434,33 @@ class SyncRunner(
             }
         }
 
+        /**
+         * Old chapter numbers of an EPUB mean something else on Desktop than here. When a record needs that said, the
+         * account's list of devices says who made it, and the next sync reads those records once more.
+         */
+        private suspend fun learnWriters() {
+            val account = accountFor?.invoke(connection.session) ?: return
+            val asked = database.transaction { NumberWriters.asked(it) }.ifEmpty { return }
+            val listed = try {
+                buildMap<String, SyncDevice.Platform?> {
+                    var next: String? = null
+                    val pages = HashSet<String>()
+                    do {
+                        val page = account.listDevices(next)
+                        page.devices.forEach { put(it.id, it.platform) }
+                        next = page.nextToken
+                    } while (next != null && pages.add(next))
+                }
+            } catch (_: SyncRemoteException) {
+                return // They stay in doubt until the next sync asks again.
+            }
+            database.transaction { sql ->
+                NumberWriters.remember(sql, asked.associateWith { null } + listed)
+                sql.query("SELECT novelId FROM epub_numbers") { it.long(0)!! }.forEach { LibraryMirror.numbersToRead(sql, it) }
+            }
+            request(send = true)
+        }
+
         /** One sync. The library's changes are queued first, in short transactions. */
         suspend fun sync(): SyncReport {
             if (first) {
@@ -454,6 +484,7 @@ class SyncRunner(
                     throw failure
                 }
                 reconcilePendingDeferred()
+                learnWriters()
                 val files = books ?: return report
                 files.synced(report)
                 var total = report
@@ -967,7 +998,7 @@ class SyncRunner(
             val guard = if (sql.hasChapterProtection()) {
                 ExchangeBook.read(sql, local ?: return@transaction null) ?: return@transaction null
             } else null
-            val stored = SyncRecords(sql).resume(novelId)?.takeUnless { guard?.accepts(it) == false }
+            val stored = resumeOf(sql, novelId, local)?.takeUnless { guard?.accepts(it) == false }
                 ?.let { forContinue(sql, local, it) }
             val adopted = marker?.takeIf { guard?.blocked(it.first) == null }
             val adoptedChapterId = adopted?.first?.let(::syncedChapterUrl)?.let { SyncIds.chapterId(novelId, it) }
@@ -1018,10 +1049,14 @@ class SyncRunner(
             val here = sql.query("SELECT deviceId FROM sync_state") { it.text(0) }.firstOrNull()
             val local = novelRow(sql, sourceId, novelUrl) ?: return@transaction null
             val guard = if (sql.hasChapterProtection()) ExchangeBook.read(sql, local) else null
-            SyncRecords(sql).resume(SyncIds.novelId(wireSource, novelUrl))
+            resumeOf(sql, SyncIds.novelId(wireSource, novelUrl), local)
                 ?.takeIf { it.hlc.deviceId != here && guard?.accepts(it) != false && !isOfAnother(sql, local, it) }
         }
     }
+
+    /** Where the account resumes the novel in row [local], as a chapter here. */
+    private fun resumeOf(sql: SyncSql, novelId: String, local: Long?): SyncRecord.Resume? =
+        SyncRecords(sql).resume(novelId)?.let { if (local == null) it else SourceChapters(sql).here(local, it) }
 
     /** Whether [resume] is about a chapter of another edition of a source EPUB. See [SourceChapters]. */
     private fun isOfAnother(sql: SyncSql, novel: Long?, resume: SyncRecord.Resume): Boolean =

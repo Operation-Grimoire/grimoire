@@ -25,15 +25,18 @@ sealed interface BookPage {
  * where an EPUB holds it, or null for a format with no such places: the target of the
  * first table-of-contents entry for its document, or the document itself when there is
  * none, as `SyncIds.normalizeEpubChapterHref` writes it. It does not depend on how the
- * parser numbers chapters. [earlier] is what earlier versions made of the same document, if anything.
+ * parser numbers chapters. [file] is the name of that document in the archive. [earlier] is what earlier versions
+ * made of the same document, if anything.
  */
-data class BookChapter(val title: String, val pages: List<BookPage>, val href: String? = null, val earlier: EarlierText? = null)
+data class BookChapter(
+    val title: String, val pages: List<BookPage>, val href: String? = null, val earlier: EarlierText? = null, val file: String? = null,
+)
 
 /**
  * A chapter of an EPUB as versions up to 1.0.6 stored it. [pages] holds its paragraphs, null for an
  * image, and [places] the page of the chapter's text now at which each of them begins.
  */
-class EarlierText(val title: String, val pages: List<String?>, val places: List<Int>) {
+class EarlierText(val pages: List<String?>, val places: List<Int>) {
     val words: Int get() = chapterWordCount(pages.mapIndexed { index, text -> NovelPage(index, PageContent.Text(text.orEmpty())) })
 }
 
@@ -58,9 +61,9 @@ data class ParsedBook(
     /**
      * The reading order as earlier versions stored it, a chapter for each entry: when the file lists
      * a document more than once, or they made a chapter of another set of documents. Null when that
-     * is [chapters].
+     * is [chapters]. Only a book from before keys is compared with it, and it reads the file again.
      */
-    val listed: List<ListedChapter>? = null,
+    val listed: Lazy<List<ListedChapter>?> = lazyOf(null),
     /** Where the illustrations still are. Null for a book without any. */
     val source: BookSource? = null,
 )

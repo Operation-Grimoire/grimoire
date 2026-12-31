@@ -47,7 +47,7 @@ class ReadingCheckpointTest {
     @After fun cleanup() { database?.close(); context.deleteDatabase(name) }
     private fun open(migration: Migration = MIGRATION_34_35) {
         database = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+            .addMigrations(migration, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
         saved = RoomSavedChapterDao(db); dao = RoomReadingCheckpointDao(db, saved)
     }
     private suspend fun seed(content: Boolean = false) {
@@ -212,11 +212,11 @@ class ReadingCheckpointTest {
             assertEquals(34, raw.version)
             raw.rawQuery("SELECT count(*) FROM sqlite_master WHERE name='reading_checkpoints'", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
         }
-        open(); assertEquals(45, db.openHelper.writableDatabase.version)
+        open(); assertEquals(46, db.openHelper.writableDatabase.version)
         assertEquals(metadata, db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)
         assertEquals("cache", db.chapterDownloadStateDao().find(1)!!.cacheRevision); assertNull(dao.read(key))
-        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE tbl_name NOT IN ('chapter_holds','chapter_addresses','reading_history','library_updates') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_checkpoints','room_master_table','update_issues','task_log','kept_places','read_requests','novel_files','book_locker_files','source_chapter_identities','extension_origins','extension_pending','index_sync_mark_action_chapters_chapter','checkpoint_chapter_identity','checkpoint_novel_identity','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+        val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE tbl_name NOT IN ('chapter_holds','chapter_addresses','reading_history','library_updates') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_checkpoints','room_master_table','update_issues','task_log','kept_places','read_requests','novel_files','book_locker_files','source_chapter_identities','epub_numbers','numbered_marks','numbered_mark_answered','extension_origins','extension_pending','index_sync_mark_action_chapters_chapter','checkpoint_chapter_identity','checkpoint_novel_identity','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
         assertEquals(definitions, after)
     }
 }

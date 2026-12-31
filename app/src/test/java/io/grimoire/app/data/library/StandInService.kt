@@ -25,8 +25,10 @@ internal class StandInService : SyncRemote {
     fun novel(url: String): SyncRecord.Novel? =
         records.values.filterIsInstance<SyncRecord.Novel>().firstOrNull { it.novelUrl == url }
 
+    fun chapterStates() = records.values.filterIsInstance<SyncRecord.ChapterState>()
+
     /** Each chapter's id, address and read mark. */
-    fun chapters(): List<List<Any?>> = records.values.filterIsInstance<SyncRecord.ChapterState>()
+    fun chapters(): List<List<Any?>> = chapterStates()
         .map { listOf(it.chapterId, it.chapterUrl, it.read, it.firstReadAt) }
 
     override suspend fun register(deviceId: String, device: SyncDevice) = Unit

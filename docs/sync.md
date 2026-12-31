@@ -898,9 +898,13 @@ a newer attachment arrives. A device download can be deleted without the last-co
 warning only after a fresh download authorization for the identical edition and
 a second check of the account, revision and local edition at commit time.
 
-**Another edition.** A chapter of a source EPUB has the address `<novel>/<index>`, its position in
-the file from 0, on every device, for a first download and for every later edition. Another file of
-the book can have another chapter there, so the address alone never says which chapter is meant.
+**Another edition.** A chapter of a source EPUB has the address `epub:sha256:<hash of the file>/<href>`, as a
+chapter of an import has, from the shared list in `:reading-core` ([epub-chapters.md](epub-chapters.md)). Another
+file of the book has other addresses, so two editions share where the book is resumed, by title, and no marks.
+
+Up to beta 425 the address was `<novel>/<index>`, the position in the file, and Android and Desktop counted
+differently. See "Old chapter numbers" below. A book whose file is damaged, too large or gone keeps these numbers, and
+what is said below about one address for two chapters is about such books and such devices.
 
 A reader gets the file of the source again with "Download EPUB again" in the menu of the book page,
 offered while the source is installed and the original is here. The old file goes only once the new one
@@ -909,9 +913,9 @@ file it has, also with automatic saving on. The card then offers to remove that 
 upload this one.
 
 *When a device takes another file*, what was read moves once, in the transaction of the import, to
-the positions of the same chapters (`matchEdition`, `SourceEdition`). A chapter is the same one
+the same chapters of the new file (`matchEdition`, `SourceEdition`). A chapter is the same one
 
-1. with the same text: its letters and digits, without case, spaces and punctuation, and where these
+1. with the same address, or the same text: its letters and digits, without case, spaces and punctuation, and where these
    do not tell, its pictures by their bytes;
 2. or with a title, in full length, that only it has on both sides. A title that only counts
    ("Chapter 7", "7", "VII") proves nothing, and neither do two titles that disagree. The same text
@@ -964,9 +968,36 @@ nothing any more, and what was read here at its address is sent again: once for 
 devices never answer each other for ever. A device that takes a file does the same for a chapter that stays
 where it is.
 
-*Backup.* A mark from a backup goes onto a downloaded chapter by the same comparison, or onto the only
-listed one with its title when that is more than a number: one row, with the later mark and the further
-place. What does not fit is kept beside the list.
+*Old chapter numbers.* `SourceBookMover` gives the chapters of each source EPUB their lasting addresses once, soon
+after the start of the app or when the book is opened before that, and a file that comes back does it too. All of a book
+moves in one transaction, or nothing does. `epub_numbers` keeps what the numbers of both apps mean; a book with a row there
+has moved. Its marks, places and openings go out at the new addresses with the times they were made. A later record of
+another device that this one has not followed yet lends its time to nothing that waits here: it is read after the move and wins. That a chapter is
+unread, or has no place, goes out only when the reader did that: another device can have said more under the old number.
+
+What the account holds under a number is read by `Pass.readNumbers` after each pull that brings some, after the move, and when
+the book comes into the library: `SourceChapters.chapterAt` says which chapter is meant, and a later mark or place there
+goes to it and to its own record. A number is never written. When two chapters can be meant, only the app that made
+the record says which: the sync asks the account's list of devices for it once (`NumberWriters`, `sync_devices`). Until
+then nothing is changed. Continue is read the same way (`SourceChapters.here`). While the account's place is in doubt, this device
+passes on no place of its own for the book: what it had from the account stays there under its number (`resumesFollow`),
+and an opening made here waits as a reopening does (`reconcileResumes`). Until that sync Continue shows what it showed
+before the move, or what was opened here since. History gets the right chapter with the answer.
+
+A mark that is on this device already and may have come from another chapter of the other app is in doubt:
+`numbered_marks` has it, it stays on the device, and is neither sent nor in a backup until the reader marks or reads the
+chapter, also when the book is stored again or comes in another edition. The same table holds that a backup of this app brought a mark while the book has not moved. A page that the old list
+did not have counts as read when the reader was past it. It is marked like a page read in Incognito, with the time -1, for this
+device alone, and in no backup. Once nothing else of the book is read, it is not read any more either (a trigger on
+`chapters`), so that it never makes a book count as begun.
+
+*Backup.* A mark from a backup goes onto a downloaded chapter by the same comparison, or by its old number and the app
+the backup is from (`appVersionName`), or onto the only listed one with its title when that is more than a number: one row,
+with the later mark and the further place. What does not fit is kept beside the list. While the book is still at its old
+numbers, a chapter that the computer numbered has the address `absent:computer/<number>/<uuid>`: it is never sent, and goes to
+its chapter once the file says which one that is. It is listed only when nothing else of the book is here. Chapters of a website
+can end in a number too: they are left as they are, by what the installed source has, or without it unless they are numbered
+exactly as the apps did it (`isNumberedEpub`).
 
 Known limits: two editions with the same title at the same number cannot be told apart by a record; a
 mark that a device with another edition overwrote in the cloud stays only on the device that made it while

@@ -129,6 +129,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    packaging {
+        // For the tests of both apps.
+        resources.excludes += "/io/grimoire/reading/epub/epub-chapters.json"
+    }
     buildFeatures {
         compose = true
         buildConfig = true

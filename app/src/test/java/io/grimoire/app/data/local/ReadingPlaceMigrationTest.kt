@@ -57,6 +57,7 @@ class ReadingPlaceMigrationTest {
         MIGRATION_42_43.migrate(database.support)
         MIGRATION_43_44.migrate(database.support)
         MIGRATION_44_45.migrate(database.support)
+        MIGRATION_45_46.migrate(database.support)
         assertNull(database.roomAccepts())
 
         // The first start after it puts the new triggers in place, and notes only what was read and what changed.

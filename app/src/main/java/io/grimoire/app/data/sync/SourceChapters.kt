@@ -1,12 +1,17 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.chapterNamed
+import io.grimoire.app.data.book.documentOf
+import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.book.isEarlierTitleOf
 import io.grimoire.app.data.book.isTitleOf
+import io.grimoire.app.data.book.sourceChapterPlace
 import io.grimoire.app.data.book.splitTitles
 import io.grimoire.app.data.book.syncedChapterUrl
 import io.grimoire.app.data.local.entity.decodeChapterContent
 import io.grimoire.reading.StoredChapterContent
+import io.grimoire.reading.epub.EpubNumbers
+import io.grimoire.reading.epub.NumberingApp
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
@@ -15,9 +20,12 @@ import io.grimoire.reading.sync.decodeHlc
 import io.grimoire.reading.sync.encodeHlc
 
 /**
- * The address of a chapter of a source EPUB is only its position in the file, and another device can have another
- * edition, with another chapter there. A record that names a chapter this device never had there is about that one:
- * it is not applied here, and does not count for Continue. For one transaction.
+ * An earlier version gave a chapter of a source EPUB only its position in the file for an address, and another device can
+ * have another edition, with another chapter there. A record that names a chapter this device never had there is about
+ * that one: it is not applied here, and does not count for Continue.
+ *
+ * Once the chapters of a book have their lasting addresses, what comes under an old number is read by the lists that were
+ * saved then ([chapterAt]). For one transaction.
  */
 internal class SourceChapters(private val sql: SyncSql) {
     /**
@@ -31,8 +39,10 @@ internal class SourceChapters(private val sql: SyncSql) {
         fun with(later: Decision) = Decision(Hlc.newest(mark, later.mark), Hlc.newest(place, later.place), url)
 
         companion object {
+            /** The start of a chapter is a place only where the record also says "unread": then the reader went back there. */
             fun of(record: SyncRecord.ChapterState) = Decision(
-                record.hlc.takeIf { record.isMarked }, record.hlc.takeIf { (record.progress?.fraction ?: 0.0) > 0.0 }, record.chapterUrl,
+                record.hlc.takeIf { record.isMarked },
+                record.hlc.takeIf { record.progress?.let { it.fraction > 0.0 || record.isMarked && !record.read } == true }, record.chapterUrl,
             )
         }
     }
@@ -42,12 +52,26 @@ internal class SourceChapters(private val sql: SyncSql) {
         val decision: Decision?,
         /** Stored by an earlier version, and nothing was noted of its text yet. */
         val earlier: Boolean,
-    )
+    ) {
+        /** What was just written of it. The other chapters of the book are not read again for that: there can be thousands. */
+        fun with(titles: List<String> = this.titles, others: Set<String> = this.others) =
+            Known(row, url, name, titles, others, decisionIn(others.toList()), earlier)
+    }
 
     private val present by lazy { sql.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'source_chapter_identities'") { true }.isNotEmpty() }
-    private val novels = HashMap<Long, Map<Long, Known>>()
+    private val novels = HashMap<Long, MutableMap<Long, Known>>()
     private val ids = HashMap<Long, Map<String, Long>>()
-    private val novelsByUrl = HashMap<String, Boolean>()
+    private val moved = HashMap<Long, Moved?>()
+    private val documents = HashMap<Long, Map<String, String>>()
+    private val writers by lazy { NumberWriters(sql) }
+    private val doubted by lazy {
+        if (!hasNumbers) HashSet() else sql.query("SELECT chapterId FROM numbered_marks WHERE chapterId IN " +
+            "(SELECT id FROM chapters WHERE novelId IN (SELECT novelId FROM epub_numbers))") { it.long(0)!! }.toHashSet()
+    }
+    private val hasNumbers by lazy { sql.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'epub_numbers'") { true }.isNotEmpty() }
+
+    /** A book whose chapters left the numbers of earlier versions, or an import, whose addresses always name the file. */
+    private class Moved(val url: String, val numbers: EpubNumbers?)
 
     private fun of(novel: Long): Map<Long, Known> = if (!present) emptyMap() else novels.getOrPut(novel) {
         sql.query(
@@ -56,7 +80,11 @@ internal class SourceChapters(private val sql: SyncSql) {
         ) {
             val others = splitTitles(it.text(4)!!)
             Known(it.long(0)!!, it.text(1)!!, it.text(2)!!, splitTitles(it.text(3)!!), others.toSet(), decisionIn(others), it.long(5) == 1L)
-        }.associateBy { it.row }
+        }.associateByTo(HashMap()) { it.row }
+    }
+
+    private fun keep(novel: Long, known: Known) {
+        novels[novel]?.put(known.row, known)
     }
 
     fun has(novel: Long, chapter: Long): Boolean = chapter in of(novel)
@@ -70,15 +98,100 @@ internal class SourceChapters(private val sql: SyncSql) {
         if (line in known.others || decision.mark == null && decision.place == null) return
         val lines = known.others.filterNot { it.startsWith(DECIDED) } + line
         sql.execute("UPDATE source_chapter_identities SET others = ? WHERE chapterId = ?", listOf(lines.joinToString("\n"), chapter))
-        novels.remove(novel)
+        keep(novel, known.with(others = lines.toSet()))
     }
 
-    /** Whether a novel at [novelUrl] is a source EPUB here. */
-    fun hasNovel(novelUrl: String): Boolean = present && novelsByUrl.getOrPut(novelUrl) {
-        sql.query(
-            "SELECT 1 FROM novels n JOIN chapters c ON c.novelId = n.id JOIN source_chapter_identities k ON k.chapterId = c.id " +
-                "WHERE n.url = ? LIMIT 1", listOf(novelUrl),
-        ) { true }.isNotEmpty()
+    /** Whether the [novel] is a source EPUB here. */
+    fun has(novel: Long): Boolean = of(novel).isNotEmpty()
+
+    private fun moved(novel: Long): Moved? = moved.getOrPut(novel) {
+        val url = sql.query("SELECT url FROM novels WHERE id = ?", listOf(novel)) { it.text(0)!! }.firstOrNull() ?: return@getOrPut null
+        val numbers = if (hasNumbers) savedNumbers(sql, novel) else null
+        if (numbers != null || hasLastingAddress(url)) Moved(url, numbers) else null
+    }
+
+    /** Whether the chapters of the [novel] have their lasting addresses: it moved, or is an import. */
+    fun hasLastingAddresses(novel: Long): Boolean = moved(novel) != null
+
+    /** Whether the chapters of the [novel] left the numbers of earlier versions. */
+    fun hasMoved(novel: Long): Boolean = moved(novel)?.numbers != null
+
+    /**
+     * Whether [url] is an address that earlier versions gave a chapter of the [novel], and no chapter has now: an old
+     * number, or the link of an import written another way. What comes under it is read by [chapterAt].
+     */
+    fun isEarlier(novel: Long, url: String): Boolean {
+        val book = moved(novel) ?: return false
+        return if (book.numbers != null) sourceChapterPlace(book.url, url) != null else url !in documents(novel) && documents(novel)[documentOf(url)] != null
+    }
+
+    /** By document, the address of the only chapter in it, and by each address that address. */
+    private fun documents(novel: Long): Map<String, String> = documents.getOrPut(novel) {
+        val urls = sql.query("SELECT url FROM chapters WHERE novelId = ?", listOf(novel)) { it.text(0)!! }
+        urls.groupBy(::documentOf).filterValues { it.size == 1 }.mapValues { it.value.single() } + urls.associateWith { it }
+    }
+
+    /**
+     * The address of the chapter here that something under such an [earlier address][isEarlier] is about, or null when that
+     * is in doubt or in no list. The two apps numbered an EPUB differently: [hlc] says whose number it is, or [writer].
+     */
+    fun chapterAt(novel: Long, url: String, title: String?, hlc: Hlc?, writer: NumberingApp? = hlc?.let { writers.of(it.deviceId) }): String? {
+        val book = moved(novel) ?: return null
+        if (book.numbers == null) return documents(novel)[documentOf(url)]
+        return sourceChapterPlace(book.url, url)?.let { book.numbers.chapterAt(it, title, writer) }
+    }
+
+    /** The same for a [record] of the account. When only the app that made it could say more, the account is asked which one that was. */
+    fun chapterOf(novel: Long, record: SyncRecord.ChapterState): String? =
+        chapterAt(novel, record.chapterUrl, record.chapterTitle, record.hlc) ?: null.also { if (hasMoved(novel)) writers.ask(record.hlc.deviceId) }
+
+    /** The old number by which [resume] names a chapter of the [novel], as an address. */
+    private fun numberIn(novel: Long, resume: SyncRecord.Resume): String? =
+        moved(novel)?.let { book -> book.numbers?.numberOf(resume.chapterId, resume.novelId, book.url)?.let { "${book.url}/$it" } }
+
+    /** Whether [resume] names a chapter by an old number. As it comes from [here], that number is in doubt, or no chapter now. */
+    fun isNumbered(novel: Long, resume: SyncRecord.Resume): Boolean = numberIn(novel, resume) != null
+
+    /**
+     * Whether [resume] names a chapter by an old number that is in doubt, and the account can still say which app made it.
+     * It is asked as for [chapterOf].
+     */
+    fun awaits(novel: Long, resume: SyncRecord.Resume): Boolean {
+        val url = numberIn(novel, resume) ?: return false
+        return chapterAt(novel, url, resume.chapterTitle, resume.hlc) == null && writers.ask(resume.hlc.deviceId)
+    }
+
+    /**
+     * Where the account resumes the [novel], as a chapter here: a device with an earlier version says it by an old number.
+     * When it is in doubt which chapter that is, only a title that no other has says more.
+     */
+    fun here(novel: Long, resume: SyncRecord.Resume): SyncRecord.Resume {
+        val book = moved(novel) ?: return resume
+        val url = if (book.numbers != null) numberIn(novel, resume) else {
+            sql.query("SELECT chapterUrl FROM sync_chapter_states WHERE id = ?", listOf(resume.chapterId)) { it.text(0)!! }.firstOrNull()
+        }
+        if (url == null || !isEarlier(novel, url)) return resume
+        val now = chapterAt(novel, url, resume.chapterTitle, resume.hlc) ?: named(novel, resume.chapterTitle) ?: return resume
+        return resume.copy(chapterId = SyncIds.chapterId(resume.novelId, now), anchor = null)
+    }
+
+    /**
+     * Whether the mark or place of the [chapter] came under an old number and may have been meant for another one. It stays
+     * on this device until the reader does something to the chapter.
+     */
+    fun isDoubted(chapter: Long): Boolean = chapter in doubted
+
+    /** Something that is about this very chapter came. */
+    fun endDoubt(chapter: Long) {
+        if (doubted.remove(chapter)) sql.execute("DELETE FROM numbered_marks WHERE chapterId = ?", listOf(chapter))
+    }
+
+    /** Forgets what is known of the last decision about the chapter: the account took it back. */
+    fun undecided(novel: Long, chapter: Long) {
+        val known = of(novel)[chapter]?.takeIf { it.decision != null } ?: return
+        val lines = known.others.filterNot { it.startsWith(DECIDED) }
+        sql.execute("UPDATE source_chapter_identities SET others = ? WHERE chapterId = ?", listOf(lines.joinToString("\n"), chapter))
+        keep(novel, known.with(others = lines.toSet()))
     }
 
     /** Whether what has this [title] and stamp, at the address of [chapter], is about another chapter. */
@@ -89,9 +202,10 @@ internal class SourceChapters(private val sql: SyncSql) {
      * is another edition's too.
      */
     fun isOfAnother(novel: Long, novelId: String, chapterId: String, title: String?, hlc: Hlc?): Boolean {
-        val known = of(novel).values.ifEmpty { return false }
+        if (of(novel).isEmpty()) return false
         val here = ids.getOrPut(novel) {
-            known.filter { syncedChapterUrl(it.url) != null }.associate { SyncIds.chapterId(novelId, it.url) to it.row }
+            sql.query("SELECT url, id FROM chapters WHERE novelId = ?", listOf(novel)) { it.text(0)!! to it.long(1)!! }
+                .filter { syncedChapterUrl(it.first) != null }.associate { (url, row) -> SyncIds.chapterId(novelId, url) to row }
         }[chapterId] ?: return true
         return isOfAnother(novel, here, title, hlc)
     }
@@ -114,12 +228,14 @@ internal class SourceChapters(private val sql: SyncSql) {
     }
 
     private fun Known.isOther(novel: Long, title: String?, hlc: Hlc?): Boolean {
+        // Such an address names the file too, and in it no other chapter.
+        if (hasLastingAddress(url)) return false
         if (hlc != null && others.isNotEmpty() && encodeHlc(hlc) in others) return true
         if (title == null || isTitleOf(titles + name, title)) return false
         if (!earlier || !isEarlierTitleOf(name, pages(), title)) return true
         // Its text is not read again for the next record.
         sql.execute("UPDATE source_chapter_identities SET titles = titles || char(10) || ? WHERE chapterId = ?", listOf(title.replace('\n', ' '), row))
-        novels.remove(novel)
+        keep(novel, with(titles = titles + title.replace('\n', ' ')))
         return false
     }
 

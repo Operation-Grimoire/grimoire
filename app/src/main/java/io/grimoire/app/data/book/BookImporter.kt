@@ -106,7 +106,7 @@ class BookImporter @Inject constructor(
     private fun stageEpub(input: InputStream, originalName: String?): StagedBook {
         val file = files.stage(input)
         try {
-            val parsed = EpubParser.parse(file.file, originalName).withEachPlaceOnce()
+            val parsed = EpubParser.parse(file.file, originalName)
             return stagedBook(file.novelUrl, parsed, file)
         } catch (failure: Throwable) {
             files.discard(file)
@@ -234,7 +234,7 @@ class BookImporter @Inject constructor(
     }
 
     private fun parseOriginal(file: File, format: LocalBookFormat, name: String?): ParsedBook = when (format) {
-        LocalBookFormat.EPUB -> EpubParser.parse(file, name).withEachPlaceOnce()
+        LocalBookFormat.EPUB -> EpubParser.parse(file, name)
         LocalBookFormat.TXT -> TxtParser.parse(file, name)
     }
 
@@ -287,10 +287,31 @@ class BookImporter @Inject constructor(
                     return@withLock BookImportFailure.DIFFERENT_ORIGINAL
                 }
                 persist(EpubParser.parse(saved, originalName = original.fileName), sourceId, url,
-                    favorite = false, markRead = false, fromLocker = requireFavorite)
+                    favorite = false, markRead = false, fromLocker = requireFavorite, file = StagedFile(saved, original.sha256))
                 null
             }
         }
+    }
+
+    /**
+     * Gives the chapters of the source book in row [novelId], stored by an earlier version, their lasting addresses, by
+     * the kept file. Everything of the book moves in one transaction, or nothing does. False when there is nothing to
+     * move or no file to go by. The caller owns [BookFileStore.changes].
+     */
+    internal suspend fun moveSource(novelId: Long): Boolean {
+        val identities = database.sourceChapterDao()
+        if (identities.hasLastingAddresses(novelId)) return false
+        val novel = novelDao.getById(novelId) ?: return false
+        val original = novelDao.original(novelId) ?: return false
+        val saved = files.original(original.storedAs) ?: return false
+        // A book whose text is not here has nothing to be read. It moves when that comes back.
+        if (chapterDao.getChaptersOnce(novelId).none { chapterDao.getContentByteLength(it.id) != null }) return false
+        if (saved.length() != original.size || LocalBooks.sha256(saved) != original.sha256) {
+            throw UnreadableBookException(BookImportFailure.DIFFERENT_ORIGINAL, "The kept file is another one")
+        }
+        persist(EpubParser.parse(saved, originalName = original.fileName), novel.sourceId, novel.url,
+            favorite = false, markRead = false, file = StagedFile(saved, original.sha256), onlyChapters = true)
+        return true
     }
 
     /** Only verified bytes from the locker reach this point. Never overwrite a concurrent source download. */
@@ -312,6 +333,14 @@ class BookImporter @Inject constructor(
             check(old == null || files.original(old) == null)
         }
         val parsed = EpubParser.parse(staged.file, originalName = null)
+        // While the file the old numbers are of is still here, nothing has to be guessed. Without it the new one has to do.
+        if (existing != null && old != null) try {
+            moveSource(existing.id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Log.w("BookImporter", "The chapters were not moved by the file before", failure)
+        }
         val key = newSourceFile()
         files.keep(staged, key)
         val original = requireNotNull(files.original(key))
@@ -323,7 +352,8 @@ class BookImporter @Inject constructor(
             autoUpload = uploadAccount != null, uploadAccount = uploadAccount, storedAs = key,
         )
         try {
-            val result = persist(parsed, sourceId, url, favorite = false, markRead = false, original = metadata, fromLocker = fromLocker)
+            val result = persist(parsed, sourceId, url, favorite = false, markRead = false, original = metadata, fromLocker = fromLocker,
+                file = StagedFile(original, staged.sha256))
             if (old != null) files.original(old)?.delete()
             return result
         } catch (failure: Throwable) {
@@ -409,11 +439,12 @@ class BookImporter @Inject constructor(
     }
 
     /** Marks and places go to the chapters they are of, together with the new text. */
-    private suspend fun takeEdition(novel: NovelEntity, parsed: ParsedBook): SourceEdition {
+    private suspend fun takeEdition(novel: NovelEntity, parsed: ParsedBook, file: SourceAddresses, sha256: String): SourceEdition {
         noteTexts(novel)
         val known = database.sourceChapterDao().ofNovel(novel.id).associateBy { it.chapterId }
         val edition = SourceEdition.take(
             SupportSyncSql(database.openHelper.writableDatabase), novel, chapterDao.getChaptersOnce(novel.id), known, parsed,
+            file, same = novelDao.original(novel.id)?.sha256 == sha256,
         )
         // Comparing may have read pictures, and storing reads them again.
         parsed.source?.read?.set(0)
@@ -457,7 +488,8 @@ class BookImporter @Inject constructor(
      * [parsed] and keeps their rows, the user's metadata and the reading state. [favorite]
      * adds the book to the library and never removes it; [markRead] updates the
      * novel's last-read time. [keyed] is for a local book of that format: [url] is its
-     * file's hash, and each chapter's URL is its place in the book.
+     * file's hash, and each chapter's URL is its place in the book. A book of a source has a [file] of its own instead.
+     * With [onlyChapters] what the library shows of the book stays as it is.
      */
     private suspend fun persist(
         parsed: ParsedBook,
@@ -468,8 +500,11 @@ class BookImporter @Inject constructor(
         keyed: LocalBookFormat? = null,
         original: NovelFileEntity? = null,
         fromLocker: Boolean = false,
+        file: StagedFile? = null,
+        onlyChapters: Boolean = false,
     ): BookImportResult {
-        val thumbnailUrl = parsed.cover?.let { cover ->
+        val addresses = file?.let { SourceAddresses.of(it.file, it.sha256, parsed) }
+        val thumbnailUrl = parsed.cover?.takeUnless { onlyChapters }?.let { cover ->
             val dir = File(context.filesDir, "epub_covers").apply { mkdirs() }
             // The same file has the same cover: imported again, it takes the place of the one here.
             val name = if (keyed != null) url.substringAfterLast(':') else UUID.randomUUID().toString()
@@ -489,14 +524,14 @@ class BookImporter @Inject constructor(
             val existing = novelDao.getBySourceUrl(sourceId, url) ?: keyed?.let { unkeyed(it, parsed, wordCounts) }
             if (fromLocker) check(existing?.favorite == true)
             alreadyInLibrary = existing?.favorite == true
-            novelDao.upsert(
+            if (!onlyChapters) novelDao.upsert(
                 mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
                     System.currentTimeMillis()),
             )
             // @Upsert returns -1 on the update path, so the row is read back.
             val novel = novelDao.getBySourceUrl(sourceId, url) ?: error("Imported novel row not found after upsert")
             val rows = chapterDao.getChaptersOnce(novel.id)
-            val edition = if (keyed == null) takeEdition(novel, parsed) else null
+            val edition = addresses?.let { takeEdition(novel, parsed, it, file.sha256) }
             val changes = when {
                 edition != null -> {
                     left = edition.left
@@ -519,7 +554,10 @@ class BookImporter @Inject constructor(
                     rows.map { it.id }.filter { it !in kept }.chunked(999).forEach { chapterDao.deleteByIds(it) }
                     before.mapIndexed { index, same -> ChapterChange(same.firstOrNull(), urls[index], index + 1f, parsed.chapters[index]) }
                 }
-                else -> keyedChanges(url, rows, parsed)
+                else -> rowsOfBook(SupportSyncSql(database.openHelper.writableDatabase), novel, rows, parsed).let {
+                    left = it.left
+                    it.changes
+                }
             }
             replaced = writer.write(novel, changes)
             edition?.note(SupportSyncSql(database.openHelper.writableDatabase))
