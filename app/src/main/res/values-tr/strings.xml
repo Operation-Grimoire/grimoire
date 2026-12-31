@@ -631,6 +631,7 @@
     <string name="book_locker_waiting">Book Locker\'a yüklenmeyi bekliyor</string>
     <string name="book_locker_not_uploaded">Book Locker\'ınızda değil</string>
     <string name="book_locker_kept_local">Yalnızca bu cihazda</string>
+    <string name="chapter_on_device_only">Yalnızca bu cihazda</string>
     <string name="book_locker_upload">Book Locker\'a yükle</string>
     <string name="book_locker_remove">Book Locker’dan kaldır</string>
     <string name="book_locker_remove_title">Book Locker\'dan kaldırılsın mı?</string>
@@ -645,6 +646,7 @@
     <string name="book_locker_error_damaged">Dosya bu kitapla eşleşmedi</string>
     <string name="book_locker_error_failed">Book Locker\'a ulaşılamadı</string>
     <string name="load_error_offline">Çevrimdışısınız. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="load_error_offline_short">Çevrimdışısınız.</string>
     <string name="load_error_timeout">Bu çok uzun sürdü. Tekrar deneyin.</string>
     <string name="load_error_connection">Bağlanılamadı. Tekrar deneyin.</string>
     <string name="load_error_generic">Yüklenemedi. Tekrar deneyin.</string>
@@ -695,6 +697,7 @@
     <string name="hidden_pin_removed">PIN başka bir cihazda kaldırıldı.</string>
     <string name="onboarding_ready_arriving">Kitaplığınız geliyor. Kaynakları “%1$s” bölümünde.</string>
     <string name="onboarding_ready_arriving_only">Kitaplığınız geliyor.</string>
+    <string name="novel_account_chapters">Hesabınızdaki bölümler</string>
     <string name="novel_source_missing_chapters">Bölüm listesi için %1$s kaynağını yükleyin.</string>
     <string name="novel_source_missing_chapters_generic">Bölüm listesi için bu romanın kaynağını yükleyin.</string>
 </resources>

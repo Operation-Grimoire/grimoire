@@ -165,13 +165,16 @@ class ChapterProjectionTest {
     @Test
     fun `detail rows always include the action row and every optional row shown`() {
         assertEquals(listOf(DetailItem.HEADER, DetailItem.ACTIONS, DetailItem.CHAPTER_CONTROLS), items())
-        assertEquals(DetailItem.entries.toList(), items(hasError = true, extras = true))
+        assertEquals(DetailItem.entries - DetailItem.CHAPTERS_NOTE, items(hasError = true, extras = true))
     }
 
     @Test
     fun `an EPUB whose chapters are not known has no chapter heading`() {
         assertEquals(listOf(DetailItem.HEADER, DetailItem.ACTIONS), items(chapterControls = false))
-        assertEquals(DetailItem.entries - DetailItem.CHAPTER_CONTROLS, items(hasError = true, extras = true, chapterControls = false))
+        assertEquals(
+            DetailItem.entries - DetailItem.CHAPTER_CONTROLS - DetailItem.CHAPTERS_NOTE,
+            items(hasError = true, extras = true, chapterControls = false),
+        )
     }
 
     @Test

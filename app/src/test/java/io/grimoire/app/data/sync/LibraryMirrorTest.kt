@@ -64,6 +64,14 @@ class LibraryMirrorTest {
     /** Stands in for the service where a test needs its answer: the last writer of each field wins. */
     private val service = HashMap<RecordRef, SyncRecord>()
 
+    private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
+
+    /** Whether what [edit] says of this [field] is later than what the account has, as the service weighs it. */
+    private fun isLater(edit: SyncEdit, field: String, hlc: Hlc): Boolean {
+        val old = stamps[edit.target to field]?.takeIf { edit.target in service }
+        return (old == null || hlc >= old).also { if (it) stamps[edit.target to field] = hlc }
+    }
+
     private fun answer(entry: QueuedEdit): SyncRecord = answer(entry.edit, entry.hlc)
 
     private fun answer(edit: SyncEdit, hlc: Hlc): SyncRecord {
@@ -93,11 +101,14 @@ class LibraryMirrorTest {
             is SyncEdit.DeleteCategory -> SyncRecord.Deleted(edit.target, ++seq, hlc)
             is SyncEdit.PutChapterState -> {
                 val old = service[edit.target] as? SyncRecord.ChapterState
+                val label = edit.hasLabel() && isLater(edit, "label", hlc)
+                val read = edit.read?.takeIf { isLater(edit, "read", hlc) }
+                val progress = edit.progress?.takeIf { isLater(edit, "progress", hlc) }
                 SyncRecord.ChapterState(
-                    edit.chapterId, edit.novelId, edit.chapterUrl, edit.read?.read ?: old?.read ?: false,
-                    listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(), edit.progress ?: old?.progress, ++seq, hlc,
-                    if (edit.hasLabel()) edit.chapterTitle else old?.chapterTitle,
-                    if (edit.hasLabel()) edit.chapterNumber else old?.chapterNumber,
+                    edit.chapterId, edit.novelId, edit.chapterUrl, read?.read ?: old?.read ?: false,
+                    listOfNotNull(old?.firstReadAt, edit.firstReadAt).minOrNull(), progress ?: old?.progress, ++seq, listOfNotNull(old?.hlc, hlc).max(),
+                    if (label) edit.chapterTitle else old?.chapterTitle,
+                    if (label) edit.chapterNumber else old?.chapterNumber,
                 )
             }
             is SyncEdit.PutResume -> {
@@ -218,8 +229,8 @@ class LibraryMirrorTest {
 
         a.install()
         assertEquals(
-            LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_devices" + "index index_sync_changes_row",
+            LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "sync_known_read_noted" + "sync_known_read_gone" + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_known_read" + "table sync_places_outside" + "table sync_devices" + "index index_sync_changes_row",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -233,7 +244,7 @@ class LibraryMirrorTest {
         // Whether incognito is on, and what notes what is made in it, outlasts a sign-out.
         assertEquals(
             schema.keys + LibraryMirror.PRIVATE_TRIGGERS.keys.map { "trigger $it" } + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out",
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_known_read" + "table sync_places_outside" + "trigger sync_known_read_noted" + "trigger sync_known_read_gone",
             a.database.schema().keys,
         )
         assertEquals(emptyList<String>(), a.notes())
@@ -2044,6 +2055,138 @@ class LibraryMirrorTest {
         off.comesIn(offBook)
         on.engine.sync()
         assertBothOn(3, computer, phone)
+    }
+
+    /** The computer is at 6 with 1 to 5 finished, the phone has heard so, and the book is outside the library on the phone. */
+    private suspend fun finishedAndOutside(signedOutBefore: Boolean = false): Pair<Pair<Device, Long>, Pair<Device, Long>> {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        on.finishes(onBook, 1, 2, 3, 4, 5)
+        on.opens(onBook, 6)
+        on.engine.sync()
+        off.syncs()
+        if (signedOutBefore) {
+            off.signOut()
+            off.signIn()
+        }
+        off.exec("UPDATE novels SET favorite = 0 WHERE id = ?", offBook)
+        off.syncs()
+        // The time of a finish is cut to whole seconds.
+        delay(1_100)
+        return computer to phone
+    }
+
+    private suspend fun Device.readsAgain(novel: Long, c: Int, place: Double = 0.4) {
+        opens(novel, c)
+        exec("UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = '/c/$c'", place, novel)
+        store.transaction { }
+    }
+
+    private fun Device.placeIn(c: Int) = database.sql.query("SELECT readProgress FROM chapters WHERE url = '/c/$c'") { it.double(0)!! }.single()
+    private fun accountPlace(c: Int) =
+        (service[RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, c))] as SyncRecord.ChapterState).progress!!.fraction
+
+    @Test fun aChapterReadAgainOutsideTheLibraryIsWhereEverybodyContinues() = runBlocking {
+        for (signedOutBefore in listOf(false, true)) {
+            service.clear()
+            val (computer, phone) = finishedAndOutside(signedOutBefore)
+            val (off, offBook) = phone
+            off.readsAgain(offBook, 3, 0.7)
+            off.readsAgain(offBook, 4)
+            // Also into a category that is hidden.
+            off.exec("INSERT INTO categories (id, name, `order`, isDefault, isHidden) VALUES (77, 'Hidden', 5, 0, 1)")
+            off.exec("UPDATE novels SET categoryId = 77 WHERE id = ?", offBook)
+            off.comesIn(offBook)
+            computer.first.engine.sync()
+            off.syncs()
+            assertBothOn(4, computer, phone)
+            for (device in listOf(computer.first, off)) assertEquals(listOf(0.7, 0.4), listOf(device.placeIn(3), device.placeIn(4)))
+            // Nothing is offered or sent another time for it.
+            assertNull(off.long("SELECT 1 FROM kept_places"))
+            assertNull(off.long("SELECT 1 FROM sync_places_outside"))
+            assertEquals(0, off.queue().size)
+        }
+    }
+
+    /** The computer marks chapter 4 unread, and the phone hears of it while the book is out of both libraries: it shows it as finished still. */
+    @Test fun readingAgainOutsideTheLibraryDoesNotBringBackAFinishTakenBackSince() = runBlocking {
+        val (computer, phone) = finishedAndOutside()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        suspend fun favorite(yes: Boolean) { on.exec("UPDATE novels SET favorite = ? WHERE id = ?", if (yes) 1L else 0L, onBook); on.store.transaction { }; on.engine.sync() }
+        on.engine.sync()
+        favorite(true)
+        on.exec("UPDATE chapters SET read = 0, readProgress = 0 WHERE novelId = ? AND url = '/c/4'", onBook)
+        on.store.transaction { }
+        on.engine.sync()
+        favorite(false)
+        off.syncs()
+        delay(5)
+        off.readsAgain(offBook, 4)
+        off.comesIn(offBook)
+        on.engine.sync()
+        off.syncs()
+        val account = service[RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 4))] as SyncRecord.ChapterState
+        assertEquals("the place is sent", 0.4, account.progress!!.fraction, 0.0)
+        for (device in listOf(on, off)) assertEquals("/c/4", device.continues(if (device === on) onBook else offBook))
+        assertEquals("the unread is later than the finish", false, account.read)
+        for (device in listOf(on, off)) assertEquals(0L, device.long("SELECT read FROM chapters WHERE url = '/c/4'"))
+    }
+
+    @Test fun aPlaceFromBeforeTheRemovalIsNotSentForAnOpeningAlone() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        on.finishes(onBook, 1, 2, 3, 4, 5)
+        on.engine.sync()
+        off.engine.sync()
+        off.readsAgain(offBook, 4)
+        off.engine.sync()
+        on.engine.sync()
+        off.exec("UPDATE novels SET favorite = 0 WHERE id = ?", offBook)
+        off.store.transaction { }
+        delay(5)
+        on.finishes(onBook, 4)
+        on.engine.sync()
+        off.engine.sync()
+        off.opens(offBook, 4)
+        assertEquals("As it was left", 0.4, off.placeIn(4), 0.0)
+        off.comesIn(offBook)
+        assertEquals(1.0, accountPlace(4), 0.0)
+        assertEquals(1.0, off.placeIn(4), 0.0)
+    }
+
+    /** The place stays where it was read: nothing says when that was, or somebody asked that nobody hears of it. */
+    @Test fun whatIsReadAgainInIncognitoOutsideTheLibraryIsNotSent() = runBlocking {
+        val (computer, phone) = finishedAndOutside()
+        val (off, offBook) = phone
+        off.readsAgain(offBook, 4)
+        off.exec("INSERT INTO sync_incognito (id) VALUES (1)")
+        off.exec("UPDATE chapters SET readProgress = 0.6 WHERE url = '/c/4'")
+        off.exec("DELETE FROM sync_incognito")
+        off.comesIn(offBook)
+        computer.first.engine.sync()
+        assertEquals(1.0, accountPlace(4), 0.0)
+        assertEquals("/c/6", computer.first.continues(computer.second))
+    }
+
+    @Test fun anOpeningOutsideTheLibraryBeforeTheFinishWasHeardOfIsNoReread() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        off.exec("UPDATE novels SET favorite = 0 WHERE id = ?", offBook)
+        off.engine.sync()
+        on.finishes(onBook, 1, 2, 3, 4, 5)
+        on.opens(onBook, 6)
+        on.engine.sync()
+        off.opens(offBook, 4)
+        off.engine.sync()
+        off.comesIn(offBook)
+        on.engine.sync()
+        off.engine.sync()
+        assertEquals(6, accountChapter())
+        assertEquals("/c/6", off.continues(offBook))
     }
 
     /** 8 was opened on the phone while its clock ran a day ahead; the computer has read 9 since. */

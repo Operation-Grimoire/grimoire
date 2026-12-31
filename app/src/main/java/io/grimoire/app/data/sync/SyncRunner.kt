@@ -958,6 +958,13 @@ class SyncRunner(
         return syncedChapterUrl(opened) != null && guard?.blocked(opened) == null
     }
 
+    /** The chapters the account knows of a book, for a device that has no list of it. */
+    internal suspend fun knownChapters(sourceId: Long, novelUrl: String): List<KnownChapter> {
+        val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return emptyList()
+        if (SyncLimits.url(novelUrl) == null) return emptyList()
+        return database.read { sql -> knownChapters(sql, SyncIds.novelId(wireSource, novelUrl)) }
+    }
+
     /** Like [resumeFor], also reporting when an adopted remote resume takes precedence over local history. */
     suspend fun resumeTargetFor(sourceId: Long, novelUrl: String): SyncedResume? {
         val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return null

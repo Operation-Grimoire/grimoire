@@ -66,6 +66,9 @@ internal class HiddenCategoriesUnlockState(
     var error by mutableStateOf<String?>(null)
         private set
     private var checking by mutableStateOf(false)
+    /** How often this place has refused a PIN. */
+    var refusals by mutableStateOf(0)
+        private set
 
     val canSubmit: Boolean get() = pin.isNotBlank() && !checking
 
@@ -84,6 +87,7 @@ internal class HiddenCategoriesUnlockState(
             if (ok) {
                 onUnlocked()
             } else {
+                refusals++
                 error = incorrectPinMessage
                 pin = ""
             }
@@ -160,8 +164,12 @@ internal fun HiddenCategoriesUnlockForm(state: HiddenCategoriesUnlockState, biom
     }
 
     Column {
-        HiddenPinChangedNote(Modifier.padding(bottom = 8.dp))
+        // After a change from elsewhere the note says why the PIN no longer opens, and the first refusal
+        // is not called incorrect as well. Who is refused again has read it: from then on, that the PIN is wrong.
+        val saysChanged = LocalHiddenPinChanged.current && state.refusals < 2
+        if (saysChanged) HiddenPinChangedNote(Modifier.padding(bottom = 8.dp))
         val error = state.error
+        val message = error?.takeUnless { saysChanged && it == stringResource(R.string.library_incorrect_pin) }
         OutlinedTextField(
             value = state.pin,
             onValueChange = state::onPinChange,
@@ -171,7 +179,7 @@ internal fun HiddenCategoriesUnlockForm(state: HiddenCategoriesUnlockState, biom
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { state.submit() }),
             isError = error != null,
-            supportingText = error?.let { { Text(it) } },
+            supportingText = message?.let { { Text(it) } },
         )
         if (canUseBiometric) {
             Spacer(Modifier.height(8.dp))

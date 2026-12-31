@@ -619,6 +619,7 @@
     <string name="book_locker_waiting">Book Locker 업로드 대기 중</string>
     <string name="book_locker_not_uploaded">Book Locker에 없음</string>
     <string name="book_locker_kept_local">이 기기에만 보관</string>
+    <string name="chapter_on_device_only">이 기기에만</string>
     <string name="book_locker_upload">Book Locker에 업로드</string>
     <string name="book_locker_remove">Book Locker에서 제거</string>
     <string name="book_locker_remove_title">Book Locker에서 제거할까요?</string>
@@ -633,6 +634,7 @@
     <string name="book_locker_error_damaged">파일이 이 책과 일치하지 않습니다</string>
     <string name="book_locker_error_failed">Book Locker에 연결할 수 없습니다</string>
     <string name="load_error_offline">오프라인 상태예요. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="load_error_offline_short">오프라인 상태예요.</string>
     <string name="load_error_timeout">시간이 너무 오래 걸렸어요. 다시 시도하세요.</string>
     <string name="load_error_connection">연결하지 못했어요. 다시 시도하세요.</string>
     <string name="load_error_generic">불러오지 못했어요. 다시 시도하세요.</string>
@@ -683,6 +685,7 @@
     <string name="hidden_pin_removed">다른 기기에서 PIN이 삭제되었어요.</string>
     <string name="onboarding_ready_arriving">서재를 받아오는 중이에요. 해당 소스는 “%1$s”에 있어요.</string>
     <string name="onboarding_ready_arriving_only">서재를 받아오는 중이에요.</string>
+    <string name="novel_account_chapters">내 계정의 챕터</string>
     <string name="novel_source_missing_chapters">챕터 목록을 받으려면 %1$s을(를) 설치하세요.</string>
     <string name="novel_source_missing_chapters_generic">챕터 목록을 받으려면 이 소설의 소스를 설치하세요.</string>
 </resources>

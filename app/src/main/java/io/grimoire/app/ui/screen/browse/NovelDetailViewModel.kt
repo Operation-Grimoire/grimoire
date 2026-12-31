@@ -64,6 +64,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import io.grimoire.app.data.local.entity.UpdateIssueEntity
 import io.grimoire.app.data.local.entity.UpdateIssueSeverity
+import io.grimoire.app.data.sync.KnownChapter
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.download.storageFull
@@ -88,6 +89,8 @@ import io.grimoire.app.extension.repo.ExtensionItem
 import io.grimoire.app.ui.screen.updates.text
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.util.AppLocale
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -427,8 +430,22 @@ class NovelDetailViewModel @Inject constructor(
     private val _novelErrorNeedsSource = MutableStateFlow(false)
     val novelErrorNeedsSource: StateFlow<Boolean> = _novelErrorNeedsSource.asStateFlow()
 
+    private val _refreshFailures = Channel<String>(Channel.CONFLATED)
+    /** Why a refresh the reader asked for brought no chapters. */
+    val refreshFailures = _refreshFailures.receiveAsFlow()
+
     private val _chaptersError = MutableStateFlow<String?>(null)
     val chaptersError: StateFlow<String?> = _chaptersError.asStateFlow()
+
+    /** [chaptersError] is about a list the source sent and that was not taken, not about a failed load. */
+    private val _listRefused = MutableStateFlow(false)
+    val listRefused: StateFlow<Boolean> = _listRefused.asStateFlow()
+
+    /** What the account knows of this book's chapters, shown while there is no list of them here. */
+    internal val accountChapters: StateFlow<List<KnownChapter>> =
+        combine(sourceMissing, syncRunner.synced.onStart { emit(Unit) }) { missing, _ ->
+            if (missing) syncRunner.knownChapters(canonicalSourceId, novelUrl) else emptyList()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /**
      * True when the most recent details/chapters fetch hit a Cloudflare
@@ -714,6 +731,8 @@ class NovelDetailViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             loadNovel(forceRefresh = true)
+            _chaptersError.value?.takeUnless { _listRefused.value || _cloudflareBlocked.value }
+                ?.let { _refreshFailures.trySend(it) }
             refreshLoginState()
         }
     }
@@ -1015,12 +1034,14 @@ class NovelDetailViewModel @Inject constructor(
             if (e.storageFull()) downloadManager.pauseForSpace()
             if (e is CloudflareException) _cloudflareBlocked.value = true
             Log.w(TAG, "Loading novel failed", e)
-            // With the book here and no list of it, only the list is missing: say it where the list is.
-            if (_book.value?.novel?.title.isNullOrBlank() || hasChapterList()) {
+            val hasList = hasChapterList()
+            if (failsAboveBook(!_book.value?.novel?.title.isNullOrBlank(), e is CloudflareException, hasList)) {
                 _novelError.value = localizedContext.loadErrorMessage(e)
             } else {
                 detailsFailed = true
-                _chaptersError.value = localizedContext.chaptersErrorMessage(e)
+                _listRefused.value = false
+                _chaptersError.value =
+                    if (hasList) localizedContext.listLoadErrorMessage(e) else localizedContext.chaptersErrorMessage(e)
             }
         }.getOrNull()
 
@@ -1070,6 +1091,7 @@ class NovelDetailViewModel @Inject constructor(
                         if (userAsked) showRefreshSummary(result.new)
                     }
                     is ChapterRefresh.Refused -> {
+                        _listRefused.value = true
                         _chaptersError.value = localizedContext.getString(updateProblemFor(result.issue).text)
                         // Updates only watches the library, so a novel outside it has nothing to report.
                         if (book.value?.novel?.favorite == true) {
@@ -1095,8 +1117,9 @@ class NovelDetailViewModel @Inject constructor(
             if (e is CloudflareException) _cloudflareBlocked.value = true
             if (e.storageFull()) downloadManager.pauseForSpace()
             Log.w(TAG, "Loading chapters failed", e)
+            _listRefused.value = false
             _chaptersError.value =
-                if (hasChapterList()) localizedContext.loadErrorMessage(e) else localizedContext.chaptersErrorMessage(e)
+                if (hasChapterList()) localizedContext.listLoadErrorMessage(e) else localizedContext.chaptersErrorMessage(e)
         }
 
         _isLoadingChapters.value = false

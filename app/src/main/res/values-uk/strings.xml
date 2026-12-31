@@ -666,6 +666,7 @@
     <string name="book_locker_waiting">Очікує надсилання до Book Locker</string>
     <string name="book_locker_not_uploaded">Немає в Book Locker</string>
     <string name="book_locker_kept_local">Лише на цьому пристрої</string>
+    <string name="chapter_on_device_only">Лише на цьому пристрої</string>
     <string name="book_locker_upload">Надіслати до Book Locker</string>
     <string name="book_locker_remove">Видалити з Book Locker</string>
     <string name="book_locker_remove_title">Видалити з Book Locker?</string>
@@ -680,6 +681,7 @@
     <string name="book_locker_error_damaged">Файл не відповідає цій книзі</string>
     <string name="book_locker_error_failed">Не вдалося з\'єднатися з Book Locker</string>
     <string name="load_error_offline">Немає мережі. Перевірте з’єднання та спробуйте ще раз.</string>
+    <string name="load_error_offline_short">Немає мережі.</string>
     <string name="load_error_timeout">Це тривало надто довго. Спробуйте ще раз.</string>
     <string name="load_error_connection">Не вдалося під’єднатися. Спробуйте ще раз.</string>
     <string name="load_error_generic">Не вдалося завантажити. Спробуйте ще раз.</string>
@@ -730,6 +732,7 @@
     <string name="hidden_pin_removed">PIN-код видалено на іншому пристрої.</string>
     <string name="onboarding_ready_arriving">Ваша бібліотека вже в дорозі. Її джерела — у розділі «%1$s».</string>
     <string name="onboarding_ready_arriving_only">Ваша бібліотека вже в дорозі.</string>
+    <string name="novel_account_chapters">Розділи з вашого облікового запису</string>
     <string name="novel_source_missing_chapters">Встановіть %1$s, щоб отримати список розділів.</string>
     <string name="novel_source_missing_chapters_generic">Встановіть джерело цього роману, щоб отримати список розділів.</string>
 </resources>

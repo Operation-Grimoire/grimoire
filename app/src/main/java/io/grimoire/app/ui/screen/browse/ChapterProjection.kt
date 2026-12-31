@@ -48,10 +48,18 @@ internal fun findJumpIndex(chapters: List<ChapterEntity>, target: Int): Int {
     return chapters.indexOfFirst { mention.containsMatchIn(it.name) }
 }
 
+/**
+ * Whether the page counts chapters. Those of an EPUB or an imported book are in its file: without
+ * them there is nothing to count, and "0 chapters" would read as an empty book. Without its source
+ * ([noListWithoutSource]) a list that is not here cannot be counted either.
+ */
+internal fun showsChapterCount(inAFile: Boolean, hasChapters: Boolean, noListWithoutSource: Boolean): Boolean =
+    (!inAFile || hasChapters) && !noListWithoutSource
+
 /** The rows of the detail page above its chapters, in order. */
 internal enum class DetailItem {
     ERROR, HEADER, ACTIONS, GENRES, DESCRIPTION, BOOK_LOCKER, EPUB_DOWNLOAD,
-    NOVEL_UPDATES, SOURCE_MISSING, CHAPTER_CONTROLS, CHAPTERS_ERROR, LOCKED_BANNER,
+    NOVEL_UPDATES, SOURCE_MISSING, CHAPTERS_NOTE, CHAPTER_CONTROLS, CHAPTERS_ERROR, LOCKED_BANNER,
 }
 
 /**
@@ -70,6 +78,8 @@ internal fun detailItems(
     hasChaptersError: Boolean,
     showLockedBanner: Boolean,
     showSourceMissing: Boolean = false,
+    /** A load that only failed is a note above the chapter controls, where it is seen at once. */
+    quietChaptersError: Boolean = false,
 ): List<DetailItem> = buildList {
     if (hasError) add(DetailItem.ERROR)
     if (!hasNovel) return@buildList
@@ -81,8 +91,9 @@ internal fun detailItems(
     if (showEpubDownload) add(DetailItem.EPUB_DOWNLOAD)
     if (showNovelUpdates) add(DetailItem.NOVEL_UPDATES)
     if (showSourceMissing) add(DetailItem.SOURCE_MISSING)
+    if (hasChaptersError && quietChaptersError) add(DetailItem.CHAPTERS_NOTE)
     if (showChapterControls) add(DetailItem.CHAPTER_CONTROLS)
-    if (hasChaptersError) add(DetailItem.CHAPTERS_ERROR)
+    if (hasChaptersError && !quietChaptersError) add(DetailItem.CHAPTERS_ERROR)
     if (showLockedBanner) add(DetailItem.LOCKED_BANNER)
 }
 

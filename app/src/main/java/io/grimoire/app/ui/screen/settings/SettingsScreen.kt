@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -19,8 +18,6 @@ import io.grimoire.app.ui.screen.settings.common.SettingsSectionHeader
 import io.grimoire.app.ui.screen.settings.connections.ConnectionsSettingsViewModel
 import io.grimoire.app.ui.settings.SettingEntry
 import io.grimoire.app.ui.settings.SettingsNavRow
-import io.grimoire.app.ui.settings.SettingsSearchButton
-import io.grimoire.app.ui.settings.settingsSearchButtonSpace
 import io.grimoire.app.util.AppLocale
 import io.grimoire.ui.icon.*
 
@@ -62,8 +59,7 @@ fun SettingsScreen(
         title = stringResource(R.string.settings_title),
         onNavigateBack = onNavigateBack,
         modifier = modifier,
-        bottomSpace = settingsSearchButtonSpace(),
-        overlay = { SettingsSearchButton(onClick = onSearch, modifier = Modifier.align(Alignment.BottomCenter)) },
+        onSearch = onSearch,
     ) {
         HomeRow(SettingEntry.Account, AppIcons.AccountCircle, accountValue(accountState), onNavigateToAccount)
 

@@ -183,6 +183,70 @@ class BackupNumbersTest : AndroidJvmTest() {
         }
     }
 
+    private fun doubt(vararg rows: ChapterEntity) =
+        rows.forEach { shelf.sql.execute("INSERT OR REPLACE INTO numbered_marks (chapterId, app) VALUES (?, NULL)", listOf(it.id)) }
+    private fun doubted() = shelf.sql.query("SELECT chapterId FROM numbered_marks") { it.long(0)!! }.toSet()
+    private suspend fun inNewBackup(novel: NovelEntity) =
+        shelf.database.backupChapters(novel.id).filter { it.read || it.readProgress > 0 }.map { it.name }
+
+    /** The restore writes whole rows. An old number can hold the same mistake as the mark here, so it is no answer to a doubt. */
+    @Test fun aRestoreByOldNumbersThatChangesNothingEndsNoDoubt() = runBlocking {
+        shelf.fetch(epub(PERSUASION))
+        val novel = shelf.novel()
+        val (read, begun, moved) = shelf.listed(novel).let { Triple(it[5], it[3], it[2]) }
+        val chapters = shelf.database.chapterDao()
+        chapters.setRead(read.id, true)
+        chapters.setReadAnchor(begun.id, .4f, 1, 5)
+        doubt(read, begun, moved)
+        for ((app, list) in listOf(NumberingApp.PHONE to PERSUASION, NumberingApp.COMPUTER to computers, null to PERSUASION)) {
+            for (saved in listOf(backup(list, "Lyme", place = "Uppercross"), backup(list))) for (private in listOf(false, true)) {
+                restore(novel, saved.map { if (private && it.read) it.copy(privateMark = 1) else it }, app)
+                assertEquals("$app, private $private", setOf(read.id, begun.id, moved.id), doubted())
+                assertEquals("Nothing of them is in a new backup", emptyList<String>(), inNewBackup(novel))
+            }
+        }
+        restore(novel, backup(PERSUASION, place = "Kellynch"), NumberingApp.PHONE)
+        assertEquals("The backup says where the reader was", setOf(read.id, begun.id), doubted())
+        // What the reader says themself, also when it is what the row said already.
+        chapters.setRead(read.id, true)
+        chapters.setReadAnchor(begun.id, .4f, 1, 5)
+        assertEquals(emptySet<Long>(), doubted())
+    }
+
+    /** A new backup leaves out what is in doubt: what it says of a chapter under its lasting address is certain. */
+    @Test fun aRestoreByLastingAddressesEndsTheDoubtOfWhatItNames() = runBlocking {
+        for (app in listOf(NumberingApp.PHONE, NumberingApp.COMPUTER, null)) for (place in listOf(false, true)) {
+            for (page in alike.indices) for (other in listOf(false, true)) {
+                val what = "$app, place $place, page $page, other $other"
+                val url = "/certain/$what"
+                shelf.fetch(epub(alike), url)
+                val novel = shelf.novel(url)
+                val rows = shelf.listed(novel)
+                val row = rows[if (other) (page + 3) % alike.size else page]
+                if (place) shelf.database.chapterDao().setReadAnchor(row.id, .4f, 1, 5) else shelf.database.chapterDao().setRead(row.id, true)
+                doubt(row)
+                fun saved(at: Int, says: Boolean) = BackupChapter(rows[at].url, rows[at].name, chapterNumber = at + 1f, read = says && !place,
+                    readProgress = if (says && place) .4f else 0f, firstReadAt = 1_700_000_000_000L.takeIf { says && !place })
+                // That a chapter is unread and has no place is no answer.
+                restore(novel, alike.indices.map { saved(it, says = it == page) }, app)
+                assertEquals(what, setOfNotNull(row.id.takeIf { other }), doubted().intersect(rows.map { it.id }.toSet()))
+                val named = shelf.database.backupChapters(novel.id).filter { it.read || it.readProgress > 0 }.map { it.url }
+                assertEquals(what, listOf(rows[page].url), named)
+            }
+        }
+    }
+
+    /** What was read in Incognito stays there: the mark in doubt would be sent as one that everybody may see. */
+    @Test fun aPrivateMarkUnderALastingAddressEndsNoDoubt() = runBlocking {
+        shelf.fetch(epub(PERSUASION))
+        val novel = shelf.novel()
+        val row = shelf.listed(novel)[5]
+        shelf.database.chapterDao().setRead(row.id, true)
+        doubt(row)
+        restore(novel, listOf(BackupChapter(row.url, row.name, chapterNumber = row.chapterNumber, read = true, privateMark = 1)), NumberingApp.PHONE)
+        assertEquals(setOf(row.id), doubted())
+    }
+
     /** A new backup names the chapters by their lasting addresses, and leaves out what is in doubt. */
     @Test fun aNewBackup() = runBlocking {
         shelf.fetch(epub(PERSUASION))

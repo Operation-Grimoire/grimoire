@@ -1,0 +1,33 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Tapping Back twice quickly no longer leaves an empty screen."
+    },
+    {
+      "category": "fix",
+      "text": "On small phones, \"Search settings\" no longer covers a row in More and Settings."
+    },
+    {
+      "category": "fix",
+      "text": "Privacy keeps \"Hidden categories\" while something is hidden, also after the PIN was removed on another device."
+    },
+    {
+      "category": "fix",
+      "text": "After a PIN change, the old PIN no longer also says \"Incorrect PIN\"."
+    },
+    {
+      "category": "fix",
+      "text": "Offline, a book page says so in one quiet line above its chapters."
+    },
+    {
+      "category": "fix",
+      "text": "A synced book without its source lists the chapters your account knows."
+    },
+    {
+      "category": "fix",
+      "text": "An imported book no longer says \"0 chapters\" before it is downloaded."
+    }
+  ],
+  "desktop": []
+}

@@ -661,6 +661,7 @@
     <string name="book_locker_waiting">Ожидает отправки в Book Locker</string>
     <string name="book_locker_not_uploaded">Нет в Book Locker</string>
     <string name="book_locker_kept_local">Только на этом устройстве</string>
+    <string name="chapter_on_device_only">Только на этом устройстве</string>
     <string name="book_locker_upload">Отправить в Book Locker</string>
     <string name="book_locker_remove">Удалить из Book Locker</string>
     <string name="book_locker_remove_title">Удалить из Book Locker?</string>
@@ -675,6 +676,7 @@
     <string name="book_locker_error_damaged">Файл не соответствует этой книге</string>
     <string name="book_locker_error_failed">Не удалось связаться с Book Locker</string>
     <string name="load_error_offline">Нет подключения к сети. Проверьте соединение и повторите попытку.</string>
+    <string name="load_error_offline_short">Нет подключения к сети.</string>
     <string name="load_error_timeout">Это заняло слишком много времени. Повторите попытку.</string>
     <string name="load_error_connection">Не удалось подключиться. Повторите попытку.</string>
     <string name="load_error_generic">Не удалось загрузить. Повторите попытку.</string>
@@ -725,6 +727,7 @@
     <string name="hidden_pin_removed">PIN-код удалён на другом устройстве.</string>
     <string name="onboarding_ready_arriving">Ваша библиотека загружается. Её источники — в разделе «%1$s».</string>
     <string name="onboarding_ready_arriving_only">Ваша библиотека загружается.</string>
+    <string name="novel_account_chapters">Главы из вашего аккаунта</string>
     <string name="novel_source_missing_chapters">Установите %1$s, чтобы получить список глав.</string>
     <string name="novel_source_missing_chapters_generic">Установите источник этого романа, чтобы получить список глав.</string>
 </resources>

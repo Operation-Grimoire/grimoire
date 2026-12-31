@@ -18,10 +18,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.ui.settings.SettingEntry
+import io.grimoire.app.ui.settings.SettingsListWithSearch
 import io.grimoire.app.ui.settings.settingAnchor
 import io.grimoire.app.ui.settings.titleText
 import io.grimoire.ui.component.PlainTooltipIconButton
@@ -32,7 +32,7 @@ import io.grimoire.ui.icon.ArrowBack
  * A page of settings: a title with a back button above rows that scroll. All rows are laid out at
  * once, not lazily, because settings search scrolls to rows that are off the screen.
  *
- * @param bottomSpace what stays free below the last row
+ * @param onSearch puts the settings search button below the rows
  * @param overlay floats over the rows
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -43,7 +43,7 @@ internal fun SettingsPageScaffold(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
-    bottomSpace: Dp = 24.dp,
+    onSearch: (() -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -63,10 +63,14 @@ internal fun SettingsPageScaffold(
         snackbarHost = snackbarHost,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = bottomSpace),
-                content = content,
-            )
+            if (onSearch == null) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                    content = content,
+                )
+            } else {
+                SettingsListWithSearch(onSearch, content = content)
+            }
             overlay()
         }
     }

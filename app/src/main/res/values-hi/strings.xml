@@ -633,6 +633,7 @@
     <string name="book_locker_waiting">आपके Book Locker पर अपलोड होने की प्रतीक्षा में</string>
     <string name="book_locker_not_uploaded">आपके Book Locker में नहीं है</string>
     <string name="book_locker_kept_local">केवल इस डिवाइस पर</string>
+    <string name="chapter_on_device_only">केवल इस डिवाइस पर</string>
     <string name="book_locker_upload">Book Locker पर अपलोड करें</string>
     <string name="book_locker_remove">Book Locker से हटाएँ</string>
     <string name="book_locker_remove_title">Book Locker से हटाएँ?</string>
@@ -647,6 +648,7 @@
     <string name="book_locker_error_damaged">फ़ाइल इस किताब से मेल नहीं खाती</string>
     <string name="book_locker_error_failed">Book Locker तक नहीं पहुँच सके</string>
     <string name="load_error_offline">आप ऑफ़लाइन हैं। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="load_error_offline_short">आप ऑफ़लाइन हैं।</string>
     <string name="load_error_timeout">इसमें बहुत समय लगा। फिर से कोशिश करें।</string>
     <string name="load_error_connection">कनेक्ट नहीं हो सका। फिर से कोशिश करें।</string>
     <string name="load_error_generic">लोड नहीं हो सका। फिर से कोशिश करें।</string>
@@ -697,6 +699,7 @@
     <string name="hidden_pin_removed">PIN किसी दूसरे डिवाइस पर हटा दिया गया था।</string>
     <string name="onboarding_ready_arriving">आपकी लाइब्रेरी आ रही है। उसके स्रोत “%1$s” में हैं।</string>
     <string name="onboarding_ready_arriving_only">आपकी लाइब्रेरी आ रही है।</string>
+    <string name="novel_account_chapters">आपके खाते के अध्याय</string>
     <string name="novel_source_missing_chapters">अध्याय सूची पाने के लिए %1$s इंस्टॉल करें।</string>
     <string name="novel_source_missing_chapters_generic">अध्याय सूची पाने के लिए इस उपन्यास का स्रोत इंस्टॉल करें।</string>
 </resources>

@@ -53,7 +53,7 @@ fun ChapterRow(
     containerColor: Color = Color.Unspecified,
     enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
-    /** What else is to be said about the chapter, on the second line with its date and place. */
+    /** What else is to be said about the chapter. It joins its date and place in one second line. */
     note: String? = null,
 ) {
     val contentAlpha = if (read && !locked) READ_CONTENT_ALPHA else 1f
@@ -62,7 +62,10 @@ fun ChapterRow(
     }
     val place = effectivePlace(read, readProgress.toDouble())
     val progressText = if (!read && place > 0.0) "${shownPercent(read, readProgress.toDouble())}%" else null
-    val details = listOfNotNull(dateText, progressText, note)
+    // Joined to a note, they read as one line about this chapter; apart, the note looked like its own thing.
+    val details = listOfNotNull(dateText, progressText).let { details ->
+        if (note == null) details else listOf((details + note).joinToString(" · "))
+    }
 
     ListItem(
         colors = if (selected) {

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.KeyboardArrowRight
@@ -44,8 +45,10 @@ internal fun SettingsNavRow(
     value: String? = null,
     valueDescription: String? = null,
     valueIsError: Boolean = false,
+    /** Lower on a page that has to fit a short phone; never below what a finger needs. */
+    minHeight: Dp = ROW_HEIGHT,
 ) {
-    EntryRow(entry, icon, value, valueDescription, valueIsError, modifier.settingAnchor(entry).clickable(onClick = onClick)) {
+    EntryRow(entry, icon, value, valueDescription, valueIsError, modifier.settingAnchor(entry).clickable(onClick = onClick), minHeight) {
         Icon(
             AppIcons.KeyboardArrowRight,
             contentDescription = null,
@@ -123,11 +126,12 @@ private fun EntryRow(
     valueDescription: String?,
     valueIsError: Boolean,
     modifier: Modifier,
+    minHeight: Dp = ROW_HEIGHT,
     end: @Composable () -> Unit = {},
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         if (icon != null) {
             Icon(

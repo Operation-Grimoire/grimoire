@@ -206,6 +206,23 @@ internal class SourceEdition private constructor(
 /** What `numbered_marks` calls this app, where a backup says that its numbers are ours. */
 internal const val PHONE = "phone"
 
+/**
+ * Runs [write], which puts back whole rows of the novel. The trigger takes each of them for the reader's answer. Where
+ * neither mark nor place is another one after it, nobody answered: `numbered_marks` has the row again as before. Unless
+ * [write] adds the address of the chapter to the set it is given: then what it wrote is certain.
+ */
+internal inline fun <T> keepingDoubt(sql: SyncSql, novelId: Long, write: (certain: MutableSet<String>) -> T): T {
+    val before = sql.query(
+        "SELECT c.url, m.app, m.chapterId, c.read, c.readProgress FROM numbered_marks m JOIN chapters c ON c.id = m.chapterId WHERE c.novelId = ?", listOf(novelId),
+    ) { it.text(0)!! to listOf(it.text(1), it.long(2), it.long(3), it.double(4)) }
+    val certain = HashSet<String>()
+    val written = write(certain)
+    for ((url, row) in before) if (url !in certain) sql.execute(
+        "INSERT OR IGNORE INTO numbered_marks (chapterId, app) SELECT id, ? FROM chapters WHERE id = ? AND read = ? AND readProgress = ?", row,
+    )
+    return written
+}
+
 /** When a page in `read_requests` was read, that no reader opened: the reader was past it before the list had it. */
 internal const val PASSED = -1L
 

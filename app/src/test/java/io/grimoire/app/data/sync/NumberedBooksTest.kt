@@ -541,6 +541,120 @@ class NumberedBooksTest {
         }
     }
 
+    /** Clearing History is the reader's decision. A later opening elsewhere is something new, and is listed. */
+    @Test fun aClearedLineOfHistoryStaysCleared() {
+        for (openedHere in listOf(true, false)) for (beforeTheMove in listOf(true, false)) for (then in listOf("sync", "answer", "mark")) {
+            restart()
+            val what = "opened here $openedHere, cleared before the move $beforeTheMove, then $then"
+            val phone = Device(volumes, computer = false)
+            // Before the move this phone understands only the numbers of its own app.
+            val other = Device(volumes, computer = openedHere)
+            settle(phone, other)
+            if (then != "answer") phone.knows(other)
+            (if (openedHere) phone else other).let { it.open(4); it.place(4, .3) }
+            settle(phone, other)
+            assertEquals(what, 4, phone.opened())
+            fun clear() {
+                phone.app.exec("DELETE FROM reading_history")
+                assertEquals(what, 0L, phone.app.long("SELECT COUNT(*) FROM sync_known_read"))
+                phone.sync()
+            }
+            if (beforeTheMove) clear()
+            phone.move(); phone.sync()
+            if (!beforeTheMove) clear()
+            when (then) {
+                "answer" -> phone.syncAndAsk(phone, other)
+                "mark" -> { other.mark(7); other.sync() }
+            }
+            settle(phone, other)
+            assertEquals(what, null, phone.opened())
+            assertEquals(what, 4, phone.continues())
+            assertEquals(what, .3, phone.placeOf(4), 1e-6)
+
+            other.open(8); settle(other, phone)
+            phone.syncAndAsk(phone, other)
+            assertEquals(what, 8, phone.opened())
+        }
+    }
+
+    /** The other device finishes three chapters, and says so by its numbers. The phone reads one of them again outside the library. */
+    private fun readAgainOutside(pages: List<Page>, computer: Boolean, moves: String, known: Boolean = true, later: Boolean = false): Pair<Device, Device> {
+        restart()
+        val phone = Device(pages, computer = false)
+        val other = Device(pages, computer = computer)
+        settle(phone, other)
+        for (page in listOf(2, 3, 4)) { other.mark(page); other.place(page, 1.0) }
+        other.open(6); settle(other, phone)
+        if (moves == "before") phone.move()
+        if (known) phone.syncAndAsk(phone, other)
+        settle(phone, other)
+        phone.app.exec("UPDATE novels SET favorite = 0"); phone.sync()
+        if (moves == "outside") phone.move()
+        phone.open(3); phone.place(3, .4)
+        // The book has left the library there too, once it hears of that.
+        if (later) { other.sync(); other.open(3); other.place(3, .5); other.place(3, 1.0); other.open(6); other.sync() }
+        phone.app.exec("UPDATE novels SET favorite = 1"); phone.sync()
+        if (moves == "after") phone.move()
+        settle(phone, other)
+        return phone to other
+    }
+
+    @Test fun aChapterReadAgainOutsideTheLibraryKeepsItsPlace() {
+        for ((computer, moves) in listOf(true to "before", false to "before", false to "outside", false to "after")) for (later in listOf(false, true)) {
+            val (phone, other) = readAgainOutside(volumes, computer, moves, later = later)
+            for (both in listOf(false, true)) {
+                if (both) { other.move(); settle(other, phone) }
+                for (device in listOf(phone, other)) {
+                    val what = "computer $computer, moves $moves, finished again later $later, both moved $both, ${if (device === phone) "phone" else "other"}"
+                    // An old computer understands a lasting address only once its book moved.
+                    if (!both && !device.moved && phone.moved) continue
+                    assertEquals(what, if (later) 1.0 else .4, device.placeOf(3), 1e-6)
+                    assertEquals(what, if (later) 6 else 3, device.continues())
+                }
+            }
+        }
+    }
+
+    /** The other device marks a chapter unread again, by its number, while the phone has the book outside the library and shows it as finished. */
+    @Test fun aFinishTakenBackUnderANumberStaysTakenBack() {
+        for (computer in listOf(true, false)) for (moves in listOf("before", "outside")) for (again in listOf(true, false)) {
+            restart()
+            val what = "computer $computer, moves $moves, read again $again"
+            val phone = Device(volumes, computer = false)
+            val other = Device(volumes, computer = computer)
+            settle(phone, other)
+            for (page in listOf(2, 3, 4)) { other.mark(page); other.place(page, 1.0) }
+            other.open(6); settle(other, phone)
+            if (moves == "before") phone.move()
+            phone.syncAndAsk(phone, other)
+            settle(phone, other)
+            phone.app.exec("UPDATE novels SET favorite = 0"); phone.sync()
+            if (moves == "outside") phone.move()
+            other.sync(); other.app.exec("UPDATE novels SET favorite = 1"); other.sync()
+            other.place(3, .0); other.mark(3, read = false); other.sync()
+            if (again) { phone.open(3); phone.place(3, .4) }
+            phone.app.exec("UPDATE novels SET favorite = 1"); phone.sync()
+            settle(phone, other)
+            other.move(); settle(other, phone)
+            for (device in listOf(phone, other)) {
+                assertEquals(what, setOf(2, 4), device.read())
+                if (again) assertEquals(what, .4, device.placeOf(3), 1e-6)
+                if (again) assertEquals(what, 3, device.continues())
+            }
+        }
+    }
+
+    /** Which chapter the account's word is about is in doubt: nothing is said of this one. */
+    @Test fun aChapterReadAgainOutsideTheLibraryWaitsWhileInDoubt() {
+        for (moves in listOf("before", "outside")) {
+            val (phone, computer) = readAgainOutside(alike, computer = true, moves, known = false)
+            assertEquals(moves, .4, phone.placeOf(3), 1e-6)
+            assertEquals(moves, 3, phone.continues())
+            assertEquals(moves, listOf(1.0, 1.0, 1.0), (2..4).map(computer::placeOf))
+            assertEquals(moves, 6, computer.continues())
+        }
+    }
+
     /** What nobody said is not sent: that a chapter is unread, or has no place, when only the other was done to it. */
     @Test fun aPlaceSavedAfterTheMoveTakesNoMarkBackAndAMarkNoPlace() {
         for (otherIsComputer in listOf(true, false)) for (otherMoved in listOf(true, false)) {

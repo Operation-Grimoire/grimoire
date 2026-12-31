@@ -619,6 +619,7 @@
     <string name="book_locker_waiting">Book Locker へのアップロード待ち</string>
     <string name="book_locker_not_uploaded">Book Locker にありません</string>
     <string name="book_locker_kept_local">このデバイスのみに保存</string>
+    <string name="chapter_on_device_only">このデバイスのみ</string>
     <string name="book_locker_upload">Book Locker にアップロード</string>
     <string name="book_locker_remove">Book Locker から削除</string>
     <string name="book_locker_remove_title">Book Locker から削除しますか？</string>
@@ -633,6 +634,7 @@
     <string name="book_locker_error_damaged">ファイルがこの本と一致しません</string>
     <string name="book_locker_error_failed">Book Locker に接続できませんでした</string>
     <string name="load_error_offline">オフラインです。接続を確認して、もう一度お試しください。</string>
+    <string name="load_error_offline_short">オフラインです。</string>
     <string name="load_error_timeout">時間がかかりすぎました。もう一度お試しください。</string>
     <string name="load_error_connection">接続できませんでした。もう一度お試しください。</string>
     <string name="load_error_generic">読み込めませんでした。もう一度お試しください。</string>
@@ -683,6 +685,7 @@
     <string name="hidden_pin_removed">PIN は別のデバイスで削除されました。</string>
     <string name="onboarding_ready_arriving">ライブラリを受け取っています。そのソースは「%1$s」にあります。</string>
     <string name="onboarding_ready_arriving_only">ライブラリを受け取っています。</string>
+    <string name="novel_account_chapters">アカウントにある章</string>
     <string name="novel_source_missing_chapters">章の一覧を取得するには %1$s をインストールしてください。</string>
     <string name="novel_source_missing_chapters_generic">章の一覧を取得するには、この小説のソースをインストールしてください。</string>
 </resources>

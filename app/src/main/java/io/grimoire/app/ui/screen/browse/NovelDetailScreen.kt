@@ -194,6 +194,7 @@ private fun NovelDetailContent(
     val novelError by viewModel.novelError.collectAsState()
     val novelErrorNeedsSource by viewModel.novelErrorNeedsSource.collectAsState()
     val chaptersError by viewModel.chaptersError.collectAsState()
+    val listRefused by viewModel.listRefused.collectAsState()
     val cloudflareBlocked by viewModel.cloudflareBlocked.collectAsState()
 
     // Coming back from the WebView after a Cloudflare block retries the
@@ -370,14 +371,19 @@ private fun NovelDetailContent(
         showBookLocker = showBookLocker,
         showEpubDownload = showEpubDownload(action, bookFile, viewModel.isEpubSource, showBookLocker, bookDownload),
         showNovelUpdates = nuState !is NuInfoState.Idle && nuState !is NuInfoState.Disabled,
-        // The chapters of an EPUB are in its file. Without them there is nothing to count.
-        showChapterControls = (!sourceBook || chapters.isNotEmpty()) && !noListWithoutSource,
+        showChapterControls = showsChapterCount(sourceBook || viewModel.isLocal, chapters.isNotEmpty(), noListWithoutSource),
         showSourceMissing = noListWithoutSource,
         hasChaptersError = chaptersError != null,
+        quietChaptersError = !listRefused && !(cloudflareBlocked && novelError == null),
         showLockedBanner = showLoginBanner,
     )
 
+    val savedAccountChapters by viewModel.accountChapters.collectAsState()
+    val accountChapters = if (noListWithoutSource && !locked) savedAccountChapters else emptyList()
+    var allAccountChapters by rememberSaveable { mutableStateOf(false) }
+
     val listState = rememberLazyListState()
+    RefreshFailureSnackbar(viewModel.refreshFailures, listState, snackbarHostState)
     // Show the title in the bar (and make the bar prominent) once the header title scrolls under it.
     val density = LocalDensity.current
     val showBarTitle by remember {
@@ -989,9 +995,14 @@ private fun NovelDetailContent(
                                         stringResource(R.string.action_retry),
                                         onAction = viewModel::retryChapters,
                                         modifier = Modifier.animateItem(),
-                                        calm = chapters.isEmpty(),
                                     )
                                 }
+
+                                DetailItem.CHAPTERS_NOTE -> ChaptersLoadNote(
+                                    chaptersError.orEmpty(),
+                                    onRetry = viewModel::retryChapters,
+                                    modifier = Modifier.animateItem(),
+                                )
 
                                 DetailItem.LOCKED_BANNER -> LockedChaptersBanner(
                                     sourceName = viewModel.sourceName,
@@ -999,6 +1010,15 @@ private fun NovelDetailContent(
                                     modifier = Modifier.animateItem(),
                                 )
                             }
+                        }
+
+                        if (hasNovel) {
+                            accountChapterItems(
+                                chapters = accountChapters,
+                                newestFirst = chapterSort == ChapterSort.NUMBER_DESC || chapterSort == ChapterSort.DATE_DESC,
+                                expanded = allAccountChapters,
+                                onToggle = { allAccountChapters = !allAccountChapters },
+                            ) { showMissingSourceDialog = true }
                         }
 
                         if (showChapterSkeleton && hasNovel) {
@@ -1017,7 +1037,7 @@ private fun NovelDetailContent(
                             val keptHere = onDevice && (chapter.read || chapter.firstReadAt != null ||
                                 chapter.readProgress > 0 || chapter.readAnchorItemIndex != 0 || chapter.readAnchorItemOffset != 0 ||
                                 chapter.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS)
-                            val note = if (keptHere) stringResource(R.string.book_locker_kept_local) else null
+                            val note = if (keptHere) stringResource(R.string.chapter_on_device_only) else null
                             ChapterItem(
                                 chapter = chapter,
                                 note = note,

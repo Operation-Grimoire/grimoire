@@ -647,6 +647,7 @@
     <string name="book_locker_waiting">En attente d\'envoi vers votre Book Locker</string>
     <string name="book_locker_not_uploaded">Pas dans votre Book Locker</string>
     <string name="book_locker_kept_local">Uniquement sur cet appareil</string>
+    <string name="chapter_on_device_only">Uniquement sur cet appareil</string>
     <string name="book_locker_upload">Envoyer vers le Book Locker</string>
     <string name="book_locker_remove">Retirer du Book Locker</string>
     <string name="book_locker_remove_title">Retirer du Book Locker ?</string>
@@ -661,6 +662,7 @@
     <string name="book_locker_error_damaged">Le fichier ne correspond pas à ce livre</string>
     <string name="book_locker_error_failed">Impossible de joindre le Book Locker</string>
     <string name="load_error_offline">Vous êtes hors ligne. Vérifiez votre connexion et réessayez.</string>
+    <string name="load_error_offline_short">Vous êtes hors ligne.</string>
     <string name="load_error_timeout">Cela a pris trop de temps. Réessayez.</string>
     <string name="load_error_connection">Connexion impossible. Réessayez.</string>
     <string name="load_error_generic">Chargement impossible. Réessayez.</string>
@@ -711,6 +713,7 @@
     <string name="hidden_pin_removed">Le code PIN a été supprimé sur un autre appareil.</string>
     <string name="onboarding_ready_arriving">Votre bibliothèque arrive. Ses sources se trouvent sous « %1$s ».</string>
     <string name="onboarding_ready_arriving_only">Votre bibliothèque arrive.</string>
+    <string name="novel_account_chapters">Chapitres de votre compte</string>
     <string name="novel_source_missing_chapters">Installez %1$s pour obtenir la liste des chapitres.</string>
     <string name="novel_source_missing_chapters_generic">Installez la source de ce roman pour obtenir la liste des chapitres.</string>
 </resources>
