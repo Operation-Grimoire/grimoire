@@ -108,6 +108,38 @@ class SourceBookMoverTest : AndroidJvmTest() {
         assertEquals(listOf("Kellynch"), shelf.read(novel))
     }
 
+    /** With the app's own way to store a book, also when that stops, and to delete its download. */
+    @Test fun aMarkInDoubtStaysInDoubtWhenTheBookIsStoredAgain() = runBlocking {
+        val novel = shelf.numbered(epub(PERSUASION))
+        shelf.mover().moveAll()
+        val row = shelf.listed(novel)[2].id
+        mark(row)
+        shelf.sql.execute("INSERT INTO numbered_marks (chapterId, app) VALUES (?, NULL)", listOf(row))
+        suspend fun check(what: String) {
+            assertEquals(what, listOf(row to null), shelf.sql.query("SELECT chapterId, app FROM numbered_marks") { it.long(0) to it.text(1) })
+            assertEquals(what, listOf("Kellynch"), shelf.read(novel))
+        }
+        val other = PERSUASION.toMutableList().apply { add(0, "Preface" to "To the reader."); removeAt(4) }
+        val without = PERSUASION.filter { it.first != "Kellynch" }
+        for ((at, edition) in listOf(PERSUASION, other, PERSUASION, without, other).withIndex()) {
+            for (point in listOf("INSERT ON epub_numbers", "INSERT ON source_chapter_identities", "INSERT ON numbered_marks")) {
+                val before = shelf.dump()
+                abort(point)
+                val stopped = shelf.importer.importEpubBytes(epub(edition), SOURCE, BOOK).isFailure
+                shelf.sql.execute("DROP TRIGGER stop")
+                // The numbers of the same file are not written again.
+                assertTrue("$at $point", stopped || at == 0 && point == "INSERT ON epub_numbers")
+                if (stopped) assertEquals("$at $point", before, shelf.dump())
+            }
+            shelf.fetch(epub(edition))
+            check("edition $at")
+            shelf.importer.deleteSourceDownload(SOURCE, BOOK, shelf.database.novelDao().original(novel.id)!!.sha256, confirmed = true)
+            check("deleted $at")
+            shelf.fetch(epub(edition))
+            check("loaded again $at")
+        }
+    }
+
     /** A file that names one document twice: earlier versions listed it twice, and History can have both. */
     @Test fun aDocumentThatWasListedTwice() = runBlocking {
         for (moves in listOf(true, false)) for ((first, second) in listOf(0 to 3, 3 to 0)) {

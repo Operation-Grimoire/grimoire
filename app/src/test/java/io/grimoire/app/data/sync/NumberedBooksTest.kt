@@ -48,7 +48,7 @@ import java.util.Random
  */
 class NumberedBooksTest {
     /** A document of the file: which of the two apps had it in its list, and what it was called there. */
-    private class Page(val title: String, val phone: Boolean = true, val computer: Boolean = true)
+    private class Page(val title: String, val phone: Boolean = true, val computer: Boolean = true, val text: String? = null)
 
     /** The first of these is the way of Persuasion: the computer left the headings of the volumes out. */
     private val volumes = listOf(
@@ -84,11 +84,17 @@ class NumberedBooksTest {
     private fun advance() { clock.now += 2000; service.nowMillis = clock.now + ahead }
 
     /** [computer] says which app it has. To the code here its own list is the one of the phone, so a computer has both lists the other way round. */
-    private inner class Device(val pages: List<Page>, val computer: Boolean, has: Boolean = true, favorite: Boolean = true) {
-        private val book = bookOf(*pages.mapIndexed { i, page -> story(page.title, "What page $i tells") }.toTypedArray())
-        private fun list(of: (Page) -> Boolean) = pages.withIndex().filter { of(it.value) }.map { NumberedChapter(it.value.title, it.index) }
-        private val own = list(if (computer) Page::computer else Page::phone)
-        private val file = addressesOf(book, own, list(if (computer) Page::phone else Page::computer))
+    private inner class Device(pages: List<Page>, val computer: Boolean, has: Boolean = true, favorite: Boolean = true) {
+        private inner class Edition(pages: List<Page>) {
+            private fun list(of: (Page) -> Boolean, pages: List<Page>) = pages.withIndex().filter { of(it.value) }.map { NumberedChapter(it.value.title, it.index) }
+            val book = bookOf(*pages.mapIndexed { i, page -> story(page.title, page.text ?: "What page $i tells") }.toTypedArray())
+            val own = list(if (computer) Page::computer else Page::phone, pages)
+            val file = addressesOf(book, own, list(if (computer) Page::phone else Page::computer, pages))
+        }
+        private var edition = Edition(pages)
+        private val book get() = edition.book
+        private val file get() = edition.file
+        private val own = edition.own
         val app = LibraryInstall(remote, Random(++seed), Random(++seed), clock = clock)
         val sql get() = app.database.sql
         val novel = NovelEntity(sourceId = 7, url = "/book?id=1", title = "Book", favorite = favorite).let { it.copy(id = app.save(it)) }
@@ -96,6 +102,8 @@ class NumberedBooksTest {
 
         val moved get() = app.long("SELECT count(*) FROM epub_numbers") == 1L
         fun move() { advance(); app.download(novel, book, file, move = true) }
+        /** The reader gets another edition of the book. Pages are counted by it from then on. */
+        fun take(pages: List<Page>) { advance(); edition = Edition(pages); app.download(novel, book, file) }
         private var session = app.engine
         fun sync() { advance(); runBlocking { assertEquals(0, session.sync().rejected) } }
         /** As the app does it: after a sync the account says which app the others of [all] have, and another sync follows. */
@@ -151,7 +159,7 @@ class NumberedBooksTest {
                 .filter { it.first !in passed }.map { pageOf(it.second) ?: -1 }.toSortedSet()
         }
         fun passed(): Set<Int> = passedPages(sql, novel.id).map { pageOf(app.text("SELECT url FROM chapters WHERE id = ?", it)!!)!! }.toSortedSet()
-        fun doubted(): Set<Int> = sql.query("SELECT c.url FROM numbered_marks m JOIN chapters c ON c.id = m.chapterId") { pageOf(it.text(0)!!)!! }.toSortedSet()
+        fun doubted(): Set<Int> = sql.query("SELECT c.url FROM numbered_marks m JOIN chapters c ON c.id = m.chapterId") { pageOf(it.text(0)!!) ?: -1 }.toSortedSet()
 
         /** The page the account resumes at, as this device reads it. */
         fun resume(): Int? {
@@ -607,6 +615,61 @@ class NumberedBooksTest {
             assertTrue(records().single { it.chapterUrl == phone.url(3) }.read)
             computer.mark(5); settle(computer, phone)
             assertEquals(known, 5 in phone.read())
+        }
+    }
+
+    /**
+     * A mark in doubt is not sent, however often the book is stored again: from the same file, after its download was deleted,
+     * and from other editions, also from one that does not have the chapter. Signing out and in does not send it either.
+     */
+    @Test fun aDoubtLastsWhenTheBookIsStoredAgain() {
+        val texts = alike.mapIndexed { at, page -> Page(page.title, page.phone, page.computer, "What page $at tells") }
+        val preface = listOf(Page("Northanger Abbey", text = "A new preface")) + texts
+        val without = texts.filterIndexed { at, _ -> at != 3 }
+        val mixed = listOf(preface[0], texts[0], texts[3], texts[6], texts[4])
+        val again = mapOf<String, List<Pair<Int, Device.() -> Unit>>>(
+            "not again" to emptyList(),
+            "the same file" to listOf(3 to { move() }, 3 to { move() }),
+            "the same file as an edition" to listOf(3 to { take(texts) }),
+            "deleted and loaded again" to listOf(3 to {
+                app.exec("DELETE FROM chapter_content"); app.exec("UPDATE chapters SET downloadStatus = 0"); move()
+            }),
+            "another edition" to listOf(4 to { take(preface) }),
+            "another edition and back" to listOf(4 to { take(preface) }, 4 to { move() }, 3 to { take(texts) }),
+            "an edition without the chapter" to listOf(-1 to { take(without) }),
+            "one without it and back" to listOf(-1 to { take(without) }, -1 to { move() }, 3 to { take(texts) }),
+            "one without it and another" to listOf(-1 to { take(without) }, 2 to { take(mixed) }, 4 to { take(preface) }),
+        )
+        for ((what, steps) in again) for (between in listOf(true, false)) for (known in listOf(true, false)) {
+            restart()
+            val case = "$what, synced between $between, known $known"
+            val phone = Device(texts, computer = false)
+            val computer = Device(texts, computer = true)
+            settle(phone, computer)
+            if (known) phone.knows(computer)
+            computer.mark(4); settle(computer, phone)
+            phone.mark(6); settle(phone)
+            phone.move()
+            if (between) settle(phone)
+            val addresses = hashSetOf(phone.url(3))
+            var page = 3
+            for ((at, step) in steps) {
+                phone.step()
+                page = at
+                assertEquals(case, setOf(at), phone.doubted())
+                assertTrue(case, at in phone.read())
+                if (at >= 0) addresses += phone.url(at)
+                if (between) settle(phone)
+            }
+            settle(phone)
+            phone.signOut(); phone.signIn(); settle(phone)
+            assertEquals(case, setOf(page), phone.doubted())
+            assertEquals(case, emptyList<Any>(), records().filter { it.chapterUrl in addresses })
+            if (page < 0) continue
+            // The reader has the last word.
+            phone.mark(page); settle(phone)
+            assertEquals(case, emptySet<Int>(), phone.doubted())
+            assertTrue(case, records().single { it.chapterUrl == phone.url(page) }.read)
         }
     }
 

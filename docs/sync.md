@@ -986,7 +986,7 @@ before the move, or what was opened here since. History gets the right chapter w
 
 A mark that is on this device already and may have come from another chapter of the other app is in doubt:
 `numbered_marks` has it, it stays on the device, and is neither sent nor in a backup until the reader marks or reads the
-chapter. The same table holds that a backup of this app brought a mark while the book has not moved. A page that the old list
+chapter, also when the book is stored again or comes in another edition. The same table holds that a backup of this app brought a mark while the book has not moved. A page that the old list
 did not have counts as read when the reader was past it. It is marked like a page read in Incognito, with the time -1, for this
 device alone, and in no backup. Once nothing else of the book is read, it is not read any more either (a trigger on
 `chapters`), so that it never makes a book count as begun.

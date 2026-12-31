@@ -82,7 +82,7 @@ Title "Chapter 1: The Start" in all of them. `/` separates paragraphs.
 - **The synced number is not rewritten.** Writing it would look like a newer reading place and could beat a real one. It is right again as soon as the reader moves.
 - A chapter whose document shows nothing any more stays as it was.
 - All of a book changes in one transaction. When that fails, the old text stays. The app tries again at a later start, three times in all, and a start that was cut off in the middle counts too.
-- The app does not read a document that unpacks to more than 16 MB or a book that unpacks to more than 1 GB, and leaves out an image of more than 64 MB. Images are read from the file one by one, when their chapter is stored (`EpubZip.kt`).
+- The app refuses a book when a document unpacks to more than 16 MB, an image in the text to more than 64 MB, or all of it to more than 1 GB. Only a cover of more than 64 MB is left out. Images are read from the file one by one, when their chapter is stored (`EpubParser.kt`).
 
 **Whole books from a source** (Library Genesis, Z-Library). Their chapters are addressed by number, `<novel address>/<number from 0>`, on every device and in the account. Another list would put a read mark on another chapter, here and on every other device.
 

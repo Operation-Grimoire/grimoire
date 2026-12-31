@@ -77,10 +77,12 @@ internal class SourceEdition private constructor(
             val place = file.addresses.withIndex().associate { it.value to it.index }
             val titles = parsed.chapters.map { arrayListOf(it.title) }
             file.numbers.of(NumberingApp.PHONE).orEmpty().forEach { old -> old.address?.let(place::get)?.let { titles[it] += old.titles } }
-            // Brought by a backup of this app, where only a backup did.
-            val brought = sql.query("SELECT chapterId FROM numbered_marks WHERE app = '$PHONE' AND chapterId IN (SELECT id FROM chapters WHERE novelId = ?)", listOf(novel.id)) {
-                it.long(0)!!
-            }.toHashSet()
+            val marks = sql.query("SELECT chapterId, app FROM numbered_marks WHERE chapterId IN (SELECT id FROM chapters WHERE novelId = ?)", listOf(novel.id)) {
+                it.long(0)!! to it.text(1)
+            }.toMap()
+            // Brought by a backup of this app, where only a backup did. The others are in doubt since the book got its addresses.
+            val brought = marks.filterValues { it == PHONE }.keys
+            val inDoubt = marks.keys - brought
             sql.execute("DELETE FROM numbered_marks WHERE chapterId IN (SELECT id FROM chapters WHERE novelId = ?)", listOf(novel.id))
 
             val numbered = Numbered(novel.url, rows.filter { it.url !in place }, known, brought, parsed, file, titles, same)
@@ -118,8 +120,10 @@ internal class SourceEdition private constructor(
             val doubted = chapters.entries.mapNotNullTo(HashSet()) { (at, rows) ->
                 // The row that says what the one left says.
                 val row = rows.maxWith(compareBy<ChapterEntity> { it.read }.thenBy { it.readProgress })
-                moved.rows.getValue(file.addresses[at]).id.takeIf { row.id in reading && numbered.isDoubted(row, moved.each[row.id], writers) }
+                moved.rows.getValue(file.addresses[at]).id.takeIf { row.id in inDoubt || row.id in reading && numbered.isDoubted(row, moved.each[row.id], writers) }
             }
+            // Also beside the list: another edition can bring the chapter back.
+            aside.mapNotNullTo(doubted) { row -> row.id.takeIf(inDoubt::contains) }
             return SourceEdition(
                 novel, titles, known,
                 parsed.chapters.mapIndexed { at, chapter ->
