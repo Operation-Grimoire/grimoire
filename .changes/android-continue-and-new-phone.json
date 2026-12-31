@@ -4,7 +4,7 @@
     {"category": "feature", "text": "A new phone fetches chapter lists of synced books by itself, slowly, on your library update network. Books that cannot load say why."},
     {"category": "feature", "text": "Hidden categories lock when the screen turns off and can be opened from Settings, Privacy. Switching apps still gives you 30 seconds."},
     {"category": "fix", "text": "The app says when your PIN was changed or removed elsewhere, the reader asks to unlock only once, and it shows when Incognito is on."},
-    {"category": "fix", "text": "Upload to Book Locker starts at once. Save books from sources automatically is the switch's new name; imported books are always saved."}
+    {"category": "fix", "text": "Upload to Book Locker starts at once. The switch is now called Save books from sources automatically; Book Locker also covers books you import."}
   ],
   "desktop": []
 }

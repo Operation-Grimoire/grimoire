@@ -21,6 +21,7 @@ import io.grimoire.app.data.preferences.OnboardingPreferences
 import io.grimoire.ui.theme.ThemeMode
 import io.grimoire.app.data.preferences.UiPreferences
 import io.grimoire.app.data.preferences.stateIn
+import io.grimoire.app.data.preferences.ExtensionSyncPreferences
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncStatus
@@ -70,6 +71,7 @@ class OnboardingViewModel @Inject constructor(
     private val tourController: TourController,
     private val accountSync: AccountSync,
     private val syncNetwork: SyncNetwork,
+    extensionSyncPreferences: ExtensionSyncPreferences,
     novelDao: NovelDao,
 ) : ViewModel() {
 
@@ -126,6 +128,10 @@ class OnboardingViewModel @Inject constructor(
         firstSyncDone = signedIn && (firstSyncDone || account.sync is SyncStatus.Synced)
         signedIn && (books.any { it.sourceId != LOCAL_SOURCE_ID } || (!firstSyncDone && account.sync is SyncStatus.Syncing))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Whether the Extensions screen can offer what other devices have: only with extension sync on. */
+    val extensionsOffered: StateFlow<Boolean> = extensionSyncPreferences.choices.map { it.enabled }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _restoreState = MutableStateFlow<OnboardingRestoreState>(OnboardingRestoreState.Idle)
     val restoreState: StateFlow<OnboardingRestoreState> = _restoreState.asStateFlow()

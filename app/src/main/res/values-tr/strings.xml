@@ -694,6 +694,7 @@
     <string name="hidden_pin_changed">PIN, burada son kullandığınızdan beri değişti.</string>
     <string name="hidden_pin_removed">PIN başka bir cihazda kaldırıldı.</string>
     <string name="onboarding_ready_arriving">Kitaplığınız geliyor. Kaynakları “%1$s” bölümünde.</string>
+    <string name="onboarding_ready_arriving_only">Kitaplığınız geliyor.</string>
     <string name="novel_source_missing_chapters">Bölüm listesi için %1$s kaynağını yükleyin.</string>
     <string name="novel_source_missing_chapters_generic">Bölüm listesi için bu romanın kaynağını yükleyin.</string>
 </resources>

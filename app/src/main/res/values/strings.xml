@@ -696,6 +696,7 @@
     <string name="hidden_pin_changed">The PIN has changed since you last used it here.</string>
     <string name="hidden_pin_removed">The PIN was removed on another device.</string>
     <string name="onboarding_ready_arriving">Your library is arriving. Its sources are under “%1$s”.</string>
+    <string name="onboarding_ready_arriving_only">Your library is arriving.</string>
     <string name="novel_source_missing_chapters">Install %1$s to get the chapter list.</string>
     <string name="novel_source_missing_chapters_generic">Install this novel’s source to get the chapter list.</string>
 </resources>

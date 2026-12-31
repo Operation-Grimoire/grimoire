@@ -681,6 +681,7 @@
     <string name="hidden_pin_changed">自你上次在此使用后，PIN 码已更改。</string>
     <string name="hidden_pin_removed">PIN 码已在另一台设备上移除。</string>
     <string name="onboarding_ready_arriving">你的书库正在送达。所需的来源在“%1$s”中。</string>
+    <string name="onboarding_ready_arriving_only">你的书库正在送达。</string>
     <string name="novel_source_missing_chapters">安装 %1$s 以获取章节列表。</string>
     <string name="novel_source_missing_chapters_generic">安装这本小说的来源以获取章节列表。</string>
 </resources>

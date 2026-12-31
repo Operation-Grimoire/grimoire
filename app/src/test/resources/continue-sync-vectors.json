@@ -1,0 +1,609 @@
+{
+  "format": 1,
+  "about": "Two-device timelines for Grimoire's shared Continue rule. docs/sync.md describes the rule.",
+  "book": { "url": "/n/vectors", "chapters": 12 },
+  "rereadAfterMillis": 1000,
+  "vectors": [
+    {
+      "name": "round-4",
+      "about": "The phone finishes chapters 8 and 9 offline and opens chapter 10. Later by the clock, the desktop reopens chapter 8, the account's place. Chapter 10 was made before the reopening and is further on, with chapter 8 finished: it wins on both devices.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } },
+        { "at": 99, "device": "phone", "do": "read", "chapters": [8, 9] },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 108, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 109, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 120, "device": "phone", "do": "sync", "sendsResume": true },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 131, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 }, "history": { "desktop": [8, 10] } }
+      ]
+    },
+    {
+      "name": "round-4-reversed",
+      "about": "Round 4 with the clocks the other way round: the desktop reopens chapter 8 first, and the phone opens chapter 10 later. Chapter 10 is the newer claim: both follow it.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 100, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 101, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 108, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 120, "device": "phone", "do": "sync", "sendsResume": true },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 } }
+      ]
+    },
+    {
+      "name": "reread-of-a-finished-chapter",
+      "about": "The account's place is chapter 3, made before the desktop finished it. Reopening chapter 3 later, and reading part of it, is a reread: a claim that is sent, so the phone continues in chapter 3 too.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 5, "device": "desktop", "do": "read", "chapters": [3] },
+        { "at": 6, "device": "desktop", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 21, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.4 },
+        { "at": 22, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 30, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 } }
+      ]
+    },
+    {
+      "name": "signed-out-reading-newer-than-the-account",
+      "about": "The desktop signs out and opens chapter 9. The phone opens chapter 6 before that. At sign-in, chapter 9 is newer and in another chapter: it is sent with its own time, before the desktop adopts anything.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 5 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "signOut" },
+        { "at": 15, "device": "phone", "do": "open", "chapter": 6 },
+        { "at": 16, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 9 },
+        { "at": 30, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "signed-out-reading-older-than-the-account",
+      "about": "The desktop signs out and opens chapter 9. The phone opens chapter 6 after that. At sign-in the account's place stands and the desktop follows it.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 5 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "signOut" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 9 },
+        { "at": 25, "device": "phone", "do": "open", "chapter": 6 },
+        { "at": 26, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "desktop", "do": "signIn", "sendsResume": false },
+        { "do": "expect", "account": 6, "continue": { "phone": 6, "desktop": 6 } }
+      ]
+    },
+    {
+      "name": "missing-chapter-is-not-adopted",
+      "about": "The phone opens chapter 13, which the desktop does not list. The desktop keeps its own place.",
+      "chapters": { "phone": 13 },
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 13 },
+        { "at": 11, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 13, "continue": { "phone": 13, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "shared-chapter-is-not-adopted",
+      "about": "On the desktop, the link of chapter 10 is shared with another chapter: which of them the phone's chapter 10 is, is in doubt. The desktop keeps its own place.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 3, "device": "desktop", "do": "share", "chapter": 10 },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 11, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "waiting-claim-counts-as-unsent",
+      "about": "The desktop's opening of chapter 9 waits to be sent when the phone's older chapter 10 arrives. The rule for two openings decides: the newer one, chapter 9, stays and goes out.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 9 },
+        { "at": 51, "device": "desktop", "do": "collect" },
+        { "at": 60, "device": "desktop", "do": "fetch" },
+        { "do": "expect", "continue": { "desktop": 9 } },
+        { "at": 70, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 71, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "rejected-claim-counts-as-unsent",
+      "about": "The service refused the desktop's claim of chapter 9. It is still the desktop's say: Continue stays in chapter 9 there, though the account's place is chapter 10.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 9 },
+        { "at": 51, "device": "desktop", "do": "collect" },
+        { "at": 52, "device": "desktop", "do": "reject" },
+        { "at": 60, "device": "desktop", "do": "fetch" },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "held-claim-counts-as-unsent",
+      "about": "The desktop's claim of chapter 9 is held for a chapter link. It is still unsent: the rule for two openings decides, and the older chapter 10 does not move Continue there.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 30, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "open", "chapter": 9, "unnoted": true },
+        { "at": 41, "device": "desktop", "do": "hold", "chapter": 9 },
+        { "at": 60, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "incognito-counts-neither-way",
+      "about": "In Incognito the desktop opens chapter 11. Nothing is sent, and it does not keep the desktop from following the account's chapter 9.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 11, "incognito": true },
+        { "at": 60, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "one-time-repair-of-a-stuck-library",
+      "about": "An earlier version left the desktop on chapter 5, an opening it never sent, though the account's place is chapter 9. The first complete pull of this version repairs it once.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 45, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 5, "unnoted": true },
+        { "at": 51, "device": "desktop", "do": "forgetRepair" },
+        { "at": 60, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "one-time-repair-skips-an-unsent-claim",
+      "about": "As above, but the desktop's opening of chapter 5 still waits to be sent. The repair leaves it alone, and it goes out.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 45, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 5 },
+        { "at": 51, "device": "desktop", "do": "collect" },
+        { "at": 52, "device": "desktop", "do": "forgetRepair" },
+        { "at": 60, "device": "desktop", "do": "fetch" },
+        { "do": "expect", "continue": { "desktop": 5 } },
+        { "at": 61, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 62, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 5, "continue": { "phone": 5, "desktop": 5 } }
+      ]
+    },
+    {
+      "name": "reopening-wins-over-an-earlier-move-back",
+      "about": "The account is on chapter 8. Another device opens chapter 3, and later by the clock this device reopens chapter 8 without knowing of it. The two are weighed as openings without knowledge of each other: chapter 8 is newer and wins, and the reopening is sent now with its own time.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 108, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 109, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 120, "device": "phone", "do": "sync", "sendsResume": true },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 131, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "round-4-settled-reopening-survives-restart",
+      "about": "After Round 4 the desktop's reopening of chapter 8 is settled for good: a restart brings nothing back.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 99, "device": "phone", "do": "read", "chapters": [8, 9] },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 108, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 120, "device": "phone", "do": "sync" },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 140, "device": "desktop", "do": "restart" },
+        { "at": 141, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 } }
+      ]
+    },
+    {
+      "name": "round-4-settled-reopening-survives-sign-out-and-sign-in",
+      "about": "After Round 4 the desktop signs out and in again without reading. History still shows chapter 8 later than the account's chapter 10, but it was read while signed in: it is not a new claim.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 99, "device": "phone", "do": "read", "chapters": [8, 9] },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 108, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 120, "device": "phone", "do": "sync" },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 140, "device": "desktop", "do": "signOut" },
+        { "at": 150, "device": "desktop", "do": "signIn", "sendsResume": false },
+        { "at": 151, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 } }
+      ]
+    },
+    {
+      "name": "round-4-settled-reopening-survives-remove-and-undo",
+      "about": "After Round 4 the desktop removes the book and puts it back with Undo. The account has a place: Undo sends nothing as a Resume claim.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 99, "device": "phone", "do": "read", "chapters": [8, 9] },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 108, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 120, "device": "phone", "do": "sync" },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 140, "device": "desktop", "do": "remove" },
+        { "at": 141, "device": "desktop", "do": "undo" },
+        { "at": 142, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 143, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 } }
+      ]
+    },
+    {
+      "name": "unsent-opening-before-sign-out-counts-at-sign-in",
+      "about": "The account is on chapter 3. The desktop opens chapter 8 offline, and signs out before it is sent. At sign-in that opening has its say as one made while signed out: it is newer and in another chapter, so it is sent.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 51, "device": "desktop", "do": "collect" },
+        { "at": 60, "device": "desktop", "do": "signOut" },
+        { "at": 70, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 71, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "remove-and-undo-keeps-a-waiting-reopening",
+      "about": "The desktop reopens chapter 8, the account's place, then removes the book and puts it back with Undo. The reopening still waits: when the phone's older chapter 3 arrives, the reopening is newer and wins.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 108, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 109, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 110, "device": "desktop", "do": "remove" },
+        { "at": 111, "device": "desktop", "do": "undo" },
+        { "at": 112, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 120, "device": "phone", "do": "sync", "sendsResume": true },
+        { "at": 130, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 131, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "signed-out-opening-of-a-chapter-finished-elsewhere",
+      "about": "Signed out, the desktop opens chapter 3. The phone had finished chapter 3 and read on to chapter 10. Learning of that only at sign-in, the desktop does not take its opening for a reread: chapter 10 stands on both, as if the desktop had merely been offline.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "signOut" },
+        { "at": 20, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 21, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 22, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 40, "device": "desktop", "do": "signIn", "sendsResume": false },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 } }
+      ]
+    },
+    {
+      "name": "remove-and-undo-sends-nothing",
+      "about": "The desktop removes the book and puts it back with Undo, opening nothing in between. Undo sends nothing: the account has a place, and the desktop follows it.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "remove" },
+        { "at": 30, "device": "desktop", "do": "undo" },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "opening-while-removed-counts-at-undo",
+      "about": "The desktop removes the book and opens chapter 11 while it is out of the library; sync carries nothing of it then. Undo puts the book back: chapter 11 is newer than the account's chapter 8 and in another chapter, so it is sent with its own time, as if read signed out. Both devices follow chapter 11.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "remove" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 25, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 30, "device": "desktop", "do": "undo" },
+        { "do": "expect", "continue": { "desktop": 11 } },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } },
+        { "at": 40, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } }
+      ]
+    },
+    {
+      "name": "opening-while-removed-older-than-the-account",
+      "about": "The desktop removes the book and opens chapter 11 while it is out of the library. The phone then opens chapter 9. At Undo the account's chapter 9 is newer: nothing is sent, and the desktop follows it.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "remove" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 25, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 26, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "desktop", "do": "undo" },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "unsent-opening-before-removal-does-not-hide-an-opening-while-removed",
+      "about": "The desktop opens chapter 5 and, before it syncs, removes the book. It opens chapter 11 while the book is out of the library, then puts it back with Undo. The opening of chapter 5, collected only then, was made before the book left: it goes, but it does not replace the newer opening of chapter 11. Once the claim of chapter 5 has gone, chapter 11 is weighed against the account's place and sent. Both devices follow chapter 11.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 5, "chosenBefore": 300 },
+        { "at": 15, "device": "desktop", "do": "remove" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 30, "device": "desktop", "do": "undo" },
+        { "do": "expect", "continue": { "desktop": 11 } },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "do": "expect", "account": 11, "continue": { "desktop": 11 } },
+        { "at": 33, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 34, "device": "phone", "do": "sync" },
+        { "at": 35, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } }
+      ]
+    },
+    {
+      "name": "opening-while-removed-survives-a-second-removal",
+      "about": "Before the desktop syncs again, it removes the book, opens chapter 11, puts the book back, then removes it and puts it back once more. Chapter 11 was opened while the book was out, and the second removal does not hide it: it is sent, and both devices follow it.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "remove" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 25, "device": "desktop", "do": "undo" },
+        { "at": 26, "device": "desktop", "do": "remove" },
+        { "at": 27, "device": "desktop", "do": "undo" },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "at": 33, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } }
+      ]
+    },
+    {
+      "name": "opening-after-a-removal-by-sync-counts-when-put-back",
+      "about": "The phone removes the book, and the desktop learns of it by sync. The desktop then opens chapter 11 while the book is out of its library, and adds it back. Chapter 11 is newer than the account's chapter 8: it is sent, and both devices follow it.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "remove" },
+        { "at": 11, "device": "phone", "do": "sync" },
+        { "at": 12, "device": "desktop", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 30, "device": "desktop", "do": "add" },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "at": 33, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } }
+      ]
+    },
+    {
+      "name": "read-first-added-by-another-device",
+      "about": "The desktop never had the book in its library, and opens chapter 11. The book is in the phone's library, on chapter 8. When the desktop syncs, the book comes into its library from the account: chapter 11, opened outside the library, is newer and is sent. Both devices follow it.",
+      "outside": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 30, "device": "desktop", "do": "sync" },
+        { "at": 31, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 11 },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "at": 33, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } }
+      ]
+    },
+    {
+      "name": "read-first-add-later-newer-than-the-account",
+      "about": "The desktop never had the book in its library. The phone read it to chapter 8, then removed it; the account keeps that place. The desktop opens the book and reads chapter 11, then adds it to the library. That opening was made outside the library: it counts as one made signed out. It is newer and in another chapter, so it is sent, and Continue does not jump back to chapter 8. Both devices follow chapter 11.",
+      "outside": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 5, "device": "phone", "do": "remove" },
+        { "at": 6, "device": "phone", "do": "sync" },
+        { "at": 7, "device": "desktop", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 10 },
+        { "at": 21, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 30, "device": "desktop", "do": "add" },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "do": "expect", "account": 11, "continue": { "desktop": 11 } },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 11, "continue": { "phone": 11, "desktop": 11 } }
+      ]
+    },
+    {
+      "name": "read-first-add-later-older-than-the-account",
+      "about": "As above, but the desktop read chapter 11 before the phone opened chapter 9 and removed the book. When the desktop adds the book, the account's chapter 9 is newer: nothing is sent, and the desktop follows it. Continue does not keep the older opening.",
+      "outside": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 11 },
+        { "at": 20, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "at": 22, "device": "phone", "do": "remove" },
+        { "at": 23, "device": "phone", "do": "sync" },
+        { "at": 25, "device": "desktop", "do": "sync" },
+        { "at": 30, "device": "desktop", "do": "add" },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 32, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "read-first-add-later-of-a-chapter-finished-elsewhere",
+      "about": "Outside its library, the desktop opens chapter 3. The phone had finished chapter 3 and read on to chapter 10, then removed the book. The desktop learns of that only when it adds the book: its opening was no reread, as when merely offline. Chapter 10 stands on both.",
+      "outside": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 21, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 22, "device": "phone", "do": "sync" },
+        { "at": 23, "device": "phone", "do": "remove" },
+        { "at": 24, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 35, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "add" },
+        { "at": 41, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "at": 42, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 10 } }
+      ]
+    },
+    {
+      "name": "refused-claim-survives-remove-and-undo",
+      "about": "The service refused the desktop's claim of chapter 9. The book is removed and put back with Undo, and the desktop syncs without opening anything. The claim is still its say: Continue stays in chapter 9 there. Signed out and in again, that opening is newer than the account's chapter 10, so it is sent.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 10 },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 9 },
+        { "at": 51, "device": "desktop", "do": "collect" },
+        { "at": 52, "device": "desktop", "do": "reject" },
+        { "at": 60, "device": "desktop", "do": "remove" },
+        { "at": 61, "device": "desktop", "do": "undo" },
+        { "at": 70, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 10, "continue": { "phone": 10, "desktop": 9 } },
+        { "at": 80, "device": "desktop", "do": "signOut" },
+        { "at": 90, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 91, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "refused-opening-before-sign-out-counts-at-sign-in",
+      "about": "The account is on chapter 3. The service refused the desktop's claim of chapter 8, and the desktop signs out. At sign-in that opening has its say as one made while signed out: it is newer and in another chapter, so it is sent.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 51, "device": "desktop", "do": "collect" },
+        { "at": 52, "device": "desktop", "do": "reject" },
+        { "at": 60, "device": "desktop", "do": "signOut" },
+        { "at": 70, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 71, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "account-chapter-followed-once-listed",
+      "about": "The phone opens chapter 13, which the desktop does not list yet. The desktop keeps its place until a refresh lists chapter 13; its next sync follows the account there.",
+      "chapters": { "phone": 13 },
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 13 },
+        { "at": 11, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 13, "continue": { "phone": 13, "desktop": 8 } },
+        { "at": 30, "device": "desktop", "do": "list", "chapters": 13 },
+        { "at": 31, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 13, "continue": { "phone": 13, "desktop": 13 } }
+      ]
+    },
+    {
+      "name": "held-claim-replaced-by-a-later-opening",
+      "about": "The desktop's claim of chapter 9 is held for a chapter link and never released. The desktop then opens chapter 10, which is sent. While the book is out of the desktop's library the phone moves on to chapter 12; Undo puts it back. The held claim was replaced by the later opening, so it does not count as unsent: the desktop follows the account.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 9, "unnoted": true },
+        { "at": 11, "device": "desktop", "do": "hold", "chapter": 9 },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 10 },
+        { "at": 21, "device": "desktop", "do": "sync", "sendsResume": true },
+        { "at": 25, "device": "desktop", "do": "remove" },
+        { "at": 30, "device": "phone", "do": "open", "chapter": 12 },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 35, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "undo" },
+        { "at": 41, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "account": 12, "continue": { "phone": 12, "desktop": 12 } }
+      ]
+    },
+    {
+      "name": "reopening-the-account-chapter-replaces-a-held-claim",
+      "about": "The account is on chapter 8. The desktop opens chapter 9, and that claim is held to verify the chapter's link. The desktop then reopens chapter 8, which sends nothing, and syncs. When the link checks out later, the held claim of chapter 9 was replaced by the later opening: it is not sent.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 9, "unnoted": true },
+        { "at": 11, "device": "desktop", "do": "hold", "chapter": 9, "releasable": true, "since": 10 },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 8 },
+        { "at": 30, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "held": { "desktop": 1 } },
+        { "at": 35, "device": "desktop", "do": "verified" },
+        { "at": 40, "device": "desktop", "do": "sync", "sendsResume": false },
+        { "do": "expect", "held": { "desktop": 0 } },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    }
+  ]
+}

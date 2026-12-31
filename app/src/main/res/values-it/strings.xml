@@ -708,6 +708,7 @@
     <string name="hidden_pin_changed">Il PIN è cambiato dall’ultima volta che l’hai usato qui.</string>
     <string name="hidden_pin_removed">Il PIN è stato rimosso su un altro dispositivo.</string>
     <string name="onboarding_ready_arriving">La tua libreria è in arrivo. Le sue fonti sono in «%1$s».</string>
+    <string name="onboarding_ready_arriving_only">La tua libreria è in arrivo.</string>
     <string name="novel_source_missing_chapters">Installa %1$s per avere l’elenco dei capitoli.</string>
     <string name="novel_source_missing_chapters_generic">Installa la fonte di questo romanzo per avere l’elenco dei capitoli.</string>
 </resources>

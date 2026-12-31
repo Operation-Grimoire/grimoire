@@ -101,7 +101,8 @@ internal const val PAUSE_MILLIS = 3_000L
  * needs no automatic updates, tells of no new chapters and records no update problems. Hidden
  * books wait while their categories are locked, and all wait while the library is being updated
  * or the battery saver is on. What was fetched stays, so a run after a restart goes on with the rest.
- * A source that failed is left alone for [REST_MILLIS], over restarts too.
+ * A source that failed is left alone for [REST_MILLIS], over restarts too. An empty list counts as a
+ * failure, as a broken page can look like one; after [EMPTY_TRIES] of them the book is left alone.
  */
 @Singleton
 class FirstChapterLists @Inject constructor(
@@ -200,7 +201,7 @@ class FirstChapterLists @Inject constructor(
         val sources = extensionManager.extensions.value.filter { it.source != null && it.source !is EpubSource }
             .map { it.id }.toSet()
         val failed = ids(preferences.firstListsFailed.changes().first())
-        val empty = ids(preferences.firstListsEmpty.changes().first())
+        val empty = emptyAnswers().groupingBy { it }.eachCount().filterValues { it >= EMPTY_TRIES }.keys
         val resting = resting()
         return books.filter { it.sourceId in sources && it.sourceId !in resting && it.id !in empty }
             .filter { novelDao.catalogBook(it.id)?.locked(hidden.isUnlocked.value) == false }
@@ -221,9 +222,9 @@ class FirstChapterLists @Inject constructor(
         mayGoOn = ::mayRun,
         due = ::due,
         fetch = { book ->
-            // Nothing there: asking again would not change that.
             if (updater.fetchFirstList(book.id) == 0) {
-                preferences.firstListsEmpty.set((ids(preferences.firstListsEmpty.changes().first()) + book.id).joinToString(","))
+                noting.withLock { preferences.firstListsEmpty.set((emptyAnswers() + book.id).joinToString(",")) }
+                error("The source listed no chapters")
             }
         },
         failed = { book, failure ->
@@ -239,6 +240,10 @@ class FirstChapterLists @Inject constructor(
         preferences.firstListsResting.set(rests.entries.joinToString(",") { "${it.key}:${it.value}" })
     }
 
+    /** A book once for each time its source listed nothing. */
+    private suspend fun emptyAnswers(): List<Long> =
+        preferences.firstListsEmpty.changes().first().split(',').mapNotNull { it.toLongOrNull() }
+
     private fun ids(text: String): Set<Long> = text.split(',').mapNotNull { it.toLongOrNull() }.toSet()
 
     private companion object {
@@ -246,6 +251,7 @@ class FirstChapterLists @Inject constructor(
         const val WORK_NAME = "grimoire-first-chapter-lists"
         const val LATER_NAME = "grimoire-first-chapter-lists-later"
         const val REST_MILLIS = 6 * 60 * 60 * 1000L
+        const val EMPTY_TRIES = 3
     }
 }
 

@@ -51,6 +51,7 @@ internal fun OnboardingReadyStep(
 ) {
     val context = LocalContext.current
     val libraryArriving by viewModel.libraryArriving.collectAsState()
+    val extensionsOffered by viewModel.extensionsOffered.collectAsState()
     val bookPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -71,10 +72,10 @@ internal fun OnboardingReadyStep(
         OnboardingStepHeader(
             icon = AppIcons.CheckCircle,
             title = stringResource(R.string.onboarding_ready_title),
-            subtitle = if (libraryArriving) {
-                stringResource(R.string.onboarding_ready_arriving, stringResource(R.string.extsync_card_title))
-            } else {
-                stringResource(R.string.onboarding_ready_subtitle)
+            subtitle = when {
+                !libraryArriving -> stringResource(R.string.onboarding_ready_subtitle)
+                extensionsOffered -> stringResource(R.string.onboarding_ready_arriving, stringResource(R.string.extsync_card_title))
+                else -> stringResource(R.string.onboarding_ready_arriving_only)
             },
         )
 

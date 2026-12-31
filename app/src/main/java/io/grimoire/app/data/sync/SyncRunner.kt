@@ -901,7 +901,8 @@ class SyncRunner(
     /**
      * Whether the account's place stands over what History says was opened here. Not before a full pull has
      * ended, when the account's place may be old; not before what was read here while signed out has had its
-     * say; not for a book outside the library, whose openings are not sent; and not over a chapter that could
+     * say; not for a book outside the library, whose openings are not sent, or one that just came in and whose
+     * opening from outside is not weighed yet; and not over a chapter that could
      * not be sent, such as one of a shared link.
      */
     private fun followsAccount(sql: SyncSql, sourceId: Long, novelUrl: String, guard: ExchangeBook?): Boolean {
@@ -912,7 +913,8 @@ class SyncRunner(
         if (sql.query(
                 "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_changes'",
             ) { it }.isNotEmpty() && sql.query(
-                "SELECT 1 FROM sync_changes WHERE kind = '${LibraryMirror.RESUME}' AND localId = ? AND field = '${LibraryMirror.BACKFILL}' LIMIT 1",
+                "SELECT 1 FROM sync_changes WHERE localId = ? AND (kind = '${LibraryMirror.RESUME}' AND field = '${LibraryMirror.BACKFILL}' " +
+                    "OR kind = '${LibraryMirror.NOVEL}' AND field IN ('${LibraryMirror.MEMBERSHIP}', '${LibraryMirror.ENTERED}')) LIMIT 1",
                 listOf(novel),
             ) { it }.isNotEmpty()
         ) {

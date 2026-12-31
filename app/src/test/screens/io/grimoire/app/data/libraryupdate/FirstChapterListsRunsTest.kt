@@ -7,14 +7,19 @@ import androidx.room.Room
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.grimoire.api.model.novel.Chapter
 import io.grimoire.api.source.Source
+import io.grimoire.api.source.web.ChapterListSource
+import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.HiddenCategoriesPreferences
 import io.grimoire.app.data.preferences.LibraryUpdatePreferences
 import io.grimoire.app.data.preferences.Preference
 import io.grimoire.app.data.preferences.PreferenceStore
+import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionInfo
 import io.grimoire.app.extension.ExtensionManager
@@ -70,7 +75,8 @@ class FirstChapterListsRunsTest : AndroidJvmTest() {
         val lists: () -> FirstChapterLists,
     )
 
-    private fun world(books: Int, block: suspend World.() -> Unit) = runBlocking {
+    /** [listed] is what the source answers with; a source that gives none shows a check page. */
+    private fun world(books: Int, listed: List<Chapter>? = null, block: suspend World.() -> Unit) = runBlocking {
         runCatching { WorkManager.initialize(context, Configuration.Builder().build()) }
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         val preferences = LibraryUpdatePreferences(Memory())
@@ -78,9 +84,11 @@ class FirstChapterListsRunsTest : AndroidJvmTest() {
             HiddenCategoriesPreferences(Memory()), { error("no sync") }, Dispatchers.Default, java.util.Random(1),
         ) {}
         var asked = 0
-        val source = Proxy.newProxyInstance(Source::class.java.classLoader, arrayOf(Source::class.java)) { _, method, _ ->
+        val kinds = arrayOf(Source::class.java, ChapterListSource::class.java)
+        val source = Proxy.newProxyInstance(Source::class.java.classLoader, kinds) { _, method, args ->
             when (method.name) {
-                "getNovelDetails" -> { asked++; throw java.io.IOException("check page") }
+                "getNovelDetails" -> { asked++; if (listed == null) throw java.io.IOException("check page") else args[0] }
+                "getChapterList" -> listed
                 "getName", "toString" -> "Blocked"
                 "hashCode" -> 1
                 "equals" -> false
@@ -91,7 +99,7 @@ class FirstChapterListsRunsTest : AndroidJvmTest() {
         val manager = bare<ExtensionManager>(
             "extensions" to MutableStateFlow(listOf(extension)), "initialScan" to CompletableDeferred(Unit),
         )
-        val refresher = bare<ChapterListRefresher>("database" to db, "requests" to ChapterRequests())
+        val refresher = ChapterListRefresher(db, ChapterImageStore(context), ActiveReaderTracker(), { error("nothing is read aloud") })
         val updater = bare<LibraryUpdater>(
             "novelDao" to db.novelDao(), "extensionManager" to manager, "authManager" to auth, "chapterLists" to refresher,
         )
@@ -143,6 +151,31 @@ class FirstChapterListsRunsTest : AndroidJvmTest() {
         assertEquals(0, queued(NOW, false).size)
         restarted.run()
         assertEquals(1, asked())
+    }
+
+    @Test fun aFetchedListIsKeptAndNotAskedAgain() = world(1, listOf(Chapter(url = "/1/c", name = "C"))) {
+        lists().run()
+        assertEquals(1, db.chapterDao().getChaptersOnce(1).size)
+        lists().run()
+        assertEquals(1, asked())
+    }
+
+    @Test fun anEmptyListRestsTheSourceAndIsAskedAFewTimesOnly() = world(1, emptyList()) {
+        lists().run()
+        lists().run()
+        assertEquals(1, asked())
+        repeat(5) {
+            preferences.firstListsResting.set("")
+            lists().run()
+        }
+        assertEquals(3, asked())
+    }
+
+    @Test fun aHiddenBookIsNotFetchedWhileItsCategoryIsLocked() = world(1) {
+        db.categoryDao().upsert(CategoryEntity(id = 7, name = "Hidden", isHidden = true))
+        db.novelDao().upsert(db.novelDao().getById(1)!!.copy(categoryId = 7))
+        lists().run()
+        assertEquals(0, asked())
     }
 
     @Test fun aChoiceMadeWhileRunsAreHeldIsTheOneThatCounts() = world(3) {

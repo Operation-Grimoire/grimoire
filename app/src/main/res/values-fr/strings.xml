@@ -710,6 +710,7 @@
     <string name="hidden_pin_changed">Le code PIN a changé depuis que vous l’avez utilisé ici.</string>
     <string name="hidden_pin_removed">Le code PIN a été supprimé sur un autre appareil.</string>
     <string name="onboarding_ready_arriving">Votre bibliothèque arrive. Ses sources se trouvent sous « %1$s ».</string>
+    <string name="onboarding_ready_arriving_only">Votre bibliothèque arrive.</string>
     <string name="novel_source_missing_chapters">Installez %1$s pour obtenir la liste des chapitres.</string>
     <string name="novel_source_missing_chapters_generic">Installez la source de ce roman pour obtenir la liste des chapitres.</string>
 </resources>

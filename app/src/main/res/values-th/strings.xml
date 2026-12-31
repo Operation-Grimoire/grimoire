@@ -681,6 +681,7 @@
     <string name="hidden_pin_changed">PIN ถูกเปลี่ยนหลังจากที่คุณใช้ที่นี่ครั้งล่าสุด</string>
     <string name="hidden_pin_removed">PIN ถูกนำออกบนอุปกรณ์อื่น</string>
     <string name="onboarding_ready_arriving">คลังของคุณกำลังมา แหล่งข้อมูลอยู่ใน “%1$s”</string>
+    <string name="onboarding_ready_arriving_only">คลังของคุณกำลังมา</string>
     <string name="novel_source_missing_chapters">ติดตั้ง %1$s เพื่อรับรายการตอน</string>
     <string name="novel_source_missing_chapters_generic">ติดตั้งแหล่งข้อมูลของนิยายเรื่องนี้เพื่อรับรายการตอน</string>
 </resources>

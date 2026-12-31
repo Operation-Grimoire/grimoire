@@ -295,11 +295,12 @@ class LibraryMirror(
         sql.execute(SIGNED_OUT_TABLE)
         // What was opened here and not sent yet is weighed at the next sign-in, however long ago that was.
         val unsent = sql.query("SELECT novelId FROM $OPENINGS WHERE reopenedAt IS NOT NULL OR settled = 0") { it.text(0)!! } +
-            sql.query("SELECT record FROM sync_outbox WHERE kind = '${RecordKind.RESUME.name}' AND rejection IS NULL") { it.text(0)!! } +
+            sql.query("SELECT record FROM sync_outbox WHERE kind = '${RecordKind.RESUME.name}'") { it.text(0)!! } +
             sql.query(
                 "SELECT n.sourceId, n.url FROM sync_changes c JOIN novels n ON n.id = c.localId " +
                     "WHERE c.kind = '$RESUME' AND c.field = '$OPENED'",
-            ) { SyncIds.novelId(it.long(0)!!, it.text(1)!!) }
+            ) { row -> wireSource(row.long(0)!!, row.text(1)!!)?.let { SyncIds.novelId(it, row.text(1)!!) } }.filterNotNull() +
+            openedOutsideLibrary(sql)
         sql.execute("DELETE FROM $OPENINGS")
         for (id in unsent.distinct()) {
             sql.execute("INSERT INTO $OPENINGS (novelId, settled, knownRead) VALUES (?, 0, 0)", listOf(id))
@@ -314,6 +315,17 @@ class LibraryMirror(
             )
         }
     }
+
+    /** Books outside the library with an opening that has not had its say: it has one when the book comes in. */
+    private fun openedOutsideLibrary(sql: SyncSql): List<String> = sql.query(
+        "SELECT n.sourceId, n.url, MAX(h.openedAt) FROM novels n JOIN reading_history h ON h.novelId = n.id " +
+            "WHERE n.favorite = 0 AND ${synced("n.")} AND h.$HISTORY_LISTED " +
+            "AND h.openedAt > COALESCE((SELECT since FROM $SIGNED_OUT), 0) GROUP BY n.id",
+    ) { row ->
+        wireSource(row.long(0)!!, row.text(1)!!)?.let { SyncIds.novelId(it, row.text(1)!!) to row.long(2)!! }
+    }.filterNotNull().filter { (id, openedAt) ->
+        sql.query("SELECT 1 FROM $OPENINGS WHERE novelId = ? AND settled >= ?", listOf(id, openedAt)) { it }.isEmpty()
+    }.map { it.first }
 
     /**
      * Stops noting changes and forgets the notes. Keep category IDs with the library
@@ -1399,7 +1411,6 @@ class LibraryMirror(
             }
             val entering = MEMBERSHIP in fields || ENTERED in fields
             val returning = entering && isReturningNovel(localId, id)
-            val fromSync = ENTERED in fields && MEMBERSHIP !in fields
             // The user set it here: it changed, or a first-time novel comes in with a value of its own.
             // A returning previously mirrored novel takes stored sync fields unless explicitly changed here.
             fun mine(field: String, unset: Boolean) = field in asked || (entering && !returning && !unset)
@@ -1453,12 +1464,11 @@ class LibraryMirror(
                 queue(edit, at)
             }
             if (!entering) return null
-            if (!(returning && fromSync)) {
-                if (settled()) {
-                    resume(id, localId, null, at)
-                } else if (sql.query("SELECT 1 FROM reading_history WHERE novelId = ? LIMIT 1", listOf(localId)) { it }.isNotEmpty()) {
-                    later(RESUME, localId)
-                }
+            // Also when another device brings the book back: it may have been read here meanwhile.
+            if (settled()) {
+                resume(id, localId, null, at)
+            } else if (sql.query("SELECT 1 FROM reading_history WHERE novelId = ? LIMIT 1", listOf(localId)) { it }.isNotEmpty()) {
+                later(RESUME, localId)
             }
             records.resume(id)?.let { show(it) }
             return Entered(id, localId, returning = returning)
@@ -2440,19 +2450,25 @@ class LibraryMirror(
          * While a claim of this device's still waits, or was refused, every opening replaces it.
          *
          * Without a [url] the novel enters sync. A place the account does not have yet is what was opened here last.
-         * Where the account has one, only what was opened while signed out counts, sent with its own time when it
-         * is newer and of another chapter. So a book that is removed and brought back sends nothing.
+         * Where the account has one, only an opening that has not had its say counts, made since the last sign-out
+         * (while signed out, or while the book was outside the library), sent with its own time when it is newer
+         * and of another chapter, or of any chapter while an older claim of this device's still waits. So a book that
+         * is removed and brought back with nothing opened sends nothing.
          */
         private suspend fun resume(
             novelId: String, localId: Long, url: String?, at: Long, openedId: Long = 0L, openedElsewhere: Boolean = false,
         ) {
             val stored = records.resume(novelId)
             val account = stored?.takeIf { accepts(it, localId) }
-            val (held, refused) = queued(RecordRef(RecordKind.RESUME, novelId), weighing = true)
+            // Without a new opening a claim that waits or was refused stays: it is still this device's say.
+            // What was opened since, with the book outside the library, is a new opening.
+            val fresh = url != null || openedSinceItsSay(novelId, localId)
+            val (held, refused) = queued(RecordRef(RecordKind.RESUME, novelId), weighing = fresh)
             val unsent = (held + refused).any { it is SyncEdit.PutResume }
             // A withheld Resume is still a claim on the account. Only a fresh opening may replace it.
-            if (url == null && (unsent || account == null && stored != null)) return
+            if (url == null && (unsent && !fresh || account == null && stored != null)) return
             var openedAt = at
+            var datedAhead = false
             val chapter = if (url != null) {
                 sql.query("SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? AND c.url = ? LIMIT 1", listOf(localId, url), ::chapterRow)
                     .firstOrNull()
@@ -2460,11 +2476,12 @@ class LibraryMirror(
                 sql.query(
                     "SELECT $CHAPTER_COLUMNS, h.openedAt FROM reading_history h JOIN chapters c " +
                         "ON c.novelId = h.novelId AND c.url = h.chapterUrl " +
-                        "WHERE h.novelId = ? AND h.$HISTORY_LISTED ORDER BY h.openedAt DESC, h.id DESC LIMIT 1",
-                    listOf(localId),
+                        "WHERE h.novelId = ? AND h.$HISTORY_LISTED ORDER BY h.openedAt <= ? DESC, h.openedAt DESC, h.id DESC LIMIT 1",
+                    listOf(localId, latestOpening()),
                 ) { row -> chapterRow(row) to row.long(8)!! }.firstOrNull()?.let { (row, opened) ->
                     // A time ahead of the clock is never sent.
                     openedAt = minOf(opened, clock.wallMillis())
+                    datedAhead = opened > latestOpening()
                     row
                 }
             }?.takeIf { syncedChapterUrl(it.url) != null } ?: return
@@ -2476,10 +2493,16 @@ class LibraryMirror(
                 val settled = settled(novelId)
                 // Zero: it waited to be sent when the device signed out.
                 val counts = accountAt == null ||
-                    (settled == 0L || openedWhileSignedOut(openedAt)) && openedAt > (settled ?: 0L)
+                    (settled == 0L || openedSinceSignOut(openedAt)) && openedAt > (settled ?: 0L)
                 // A reopening that waits stays, unless something was opened after it.
                 if (settled == null || openedAt > settled) settle(novelId, openedAt)
-                if (!counts || accountAt != null && (own || openedAt <= accountAt)) return
+                // Nobody knows when an opening dated ahead of the clock was made: it does not stand over the account's place.
+                if (!counts || accountAt != null && (datedAhead || openedAt <= accountAt)) return
+                if (own && !unsent) {
+                    // A reopening of the account's chapter: a place made before it that arrives later is weighed against it.
+                    settle(novelId, openedAt, chapter.url, knownRead = chapter.read && !finishedElsewhereUnseen(id))
+                    return
+                }
             } else if (own && !unsent && !openedElsewhere && !isNewReread(chapter, openedAt, checkNotNull(accountAt))) {
                 settle(novelId, openedAt, chapter.url, knownRead = chapter.read)
                 return
@@ -2519,6 +2542,18 @@ class LibraryMirror(
             }.first() == 2L
         }
 
+        /** An opening dated after this was made while the clock ran ahead: nobody knows when. */
+        private fun latestOpening(): Long = clock.wallMillis() + Hlc.MAX_AHEAD_MILLIS
+
+        /** Whether the novel was opened after the last opening that had its say. */
+        private fun openedSinceItsSay(novelId: String, localId: Long): Boolean {
+            val had = settled(novelId)?.takeIf { it > 0L } ?: return false
+            return sql.query(
+                "SELECT 1 FROM reading_history WHERE novelId = ? AND $HISTORY_LISTED AND openedAt > ? AND openedAt <= ?",
+                listOf(localId, had, latestOpening()),
+            ) { it }.isNotEmpty()
+        }
+
         private fun settled(novelId: String): Long? = if (!hasOpenings) null else
             sql.query("SELECT settled FROM $OPENINGS WHERE novelId = ?", listOf(novelId)) { it.long(0)!! }.firstOrNull()
 
@@ -2534,9 +2569,9 @@ class LibraryMirror(
             return record.seq > seen
         }
 
-        private fun openedWhileSignedOut(openedAt: Long): Boolean = hasOpenings && sql.query(
-            "SELECT 1 FROM $SIGNED_OUT WHERE since < ? AND until >= ?", listOf(openedAt, openedAt),
-        ) { it }.isNotEmpty()
+        /** A device that never signed out has no such time: all it opened counts. */
+        private fun openedSinceSignOut(openedAt: Long): Boolean = hasOpenings &&
+            openedAt > (sql.query("SELECT since FROM $SIGNED_OUT") { it.long(0)!! }.firstOrNull() ?: 0L)
 
         /**
          * Whether opening the finished [chapter] at [openedAt] reads it again, while the account's place, made at
@@ -2575,7 +2610,11 @@ class LibraryMirror(
                 val novelRow = libraryRow(edit.novelId) ?: continue
                 val weighed = weigh(edit, entry.hlc, novelRow, deviceId)
                 when (weighed.decision) {
-                    ResumeDecision.NEWEST_WINS -> Unit
+                    // Older than what another device sent: the service would drop it, so it is not sent.
+                    ResumeDecision.NEWEST_WINS -> weighed.arriving?.takeIf { it.hlc > entry.hlc }?.let { newer ->
+                        sync.dequeue(group.map { it.position })
+                        show(newer)
+                    }
                     ResumeDecision.TAKE_ARRIVING -> {
                         sync.dequeue(group.map { it.position })
                         takeArriving(novelRow, weighed)
@@ -3291,7 +3330,7 @@ class LibraryMirror(
     internal companion object {
         const val PREFIX = "sync_capture_"
 
-        private const val NOVEL = "novel"
+        const val NOVEL = "novel"
         private const val CATEGORY = "category"
         const val CHAPTER = "chapter"
 
@@ -3303,13 +3342,13 @@ class LibraryMirror(
         private const val RECONCILE = "reconcile"
 
         // What a note says of a novel's row.
-        private const val MEMBERSHIP = "membership"
+        const val MEMBERSHIP = "membership"
         private const val IN_CATEGORY = "category"
         private const val RATING = "rating"
         private const val OVERRIDES = "overrides"
 
         /** The novel is in the library and sync has not weighed its row yet. */
-        private const val ENTERED = "entered"
+        const val ENTERED = "entered"
 
         /** A novel in the library is gone from this row: the note names it. */
         private const val LEFT = "left"

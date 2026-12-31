@@ -164,9 +164,14 @@ On Android:
 - The account's place is followed only after a complete pull, for a book in the library,
   and only when the account's chapter is found here without doubt. A chapter that cannot
   be sent, such as one of a shared link, keeps the local place.
-- Signing in weighs only openings made while signed out: the newest is sent with its own
-  time when the account's place is older and of another chapter. Removing a book and Undo
-  send nothing when the account has a place.
+- Signing in, and a book coming into the library, weigh the openings that have not had
+  their say: those made while signed out or while the book was outside the library. The
+  newest is sent with its own time when the account's place is older and of another
+  chapter. Removing a book and Undo, with nothing opened in between, send nothing when the
+  account has a place. So does a book that another device brings back.
+  A claim that waits and is older than a place another device sent is dropped unsent: the
+  service would not take it. An opening dated more than two minutes ahead of the clock, as
+  by a wrong clock corrected since, does not stand over the account's place.
   An opening or reopening that had not been sent at sign-out counts too. Where the account
   has no place, an opening goes with its own time. What was opened since signing out is no
   reread of a chapter another device had finished without this one hearing of it.
