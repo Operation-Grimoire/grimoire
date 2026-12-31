@@ -1,5 +1,9 @@
 package io.grimoire.app
 
+import androidx.core.content.ContextCompat
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.BroadcastReceiver
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -57,6 +61,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
     @Inject lateinit var workerFactory: HiltWorkerFactory
     @Inject lateinit var backupScheduler: BackupScheduler
     @Inject lateinit var libraryUpdateScheduler: LibraryUpdateScheduler
+    @Inject internal lateinit var firstChapterLists: Lazy<io.grimoire.app.data.libraryupdate.FirstChapterLists>
     @Inject lateinit var scheduleMigrator: ScheduleMigrator
     @Inject lateinit var sourceIdMigrator: SourceIdMigrator
     @Inject lateinit var extensionManager: Lazy<ExtensionManager>
@@ -173,6 +178,10 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
                 }
             }
         }
+        // Also while the app is in the background, when no screen of it pauses.
+        ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = hiddenRelock.screenOff()
+        }, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 if (!launchWorkStarted) {
@@ -245,6 +254,7 @@ class GrimoireApp : Application(), ImageLoaderFactory, Configuration.Provider {
             runCatching { sourceIdMigrator.migrateIfNeeded() }
             backupScheduler.applyPreferredSchedule()
             libraryUpdateScheduler.applyPreferredSchedule()
+            firstChapterLists.get().start(this)
             // Clear browse rows left stale by previous sessions on cold start.
             runCatching { transientNovelPruner.prune() }
         }

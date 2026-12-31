@@ -11,6 +11,8 @@ import io.grimoire.reading.place.PlaceOffer
 import io.grimoire.reading.place.PlaceRule
 import io.grimoire.reading.place.ResumeConflict
 import io.grimoire.reading.place.ResumeDecision
+import io.grimoire.reading.place.ContinueChapter
+import io.grimoire.reading.place.ContinueRule
 import io.grimoire.reading.place.ResumeRule
 import io.grimoire.reading.place.StampedPlace
 import io.grimoire.reading.sync.ALL_UNCHANGED_MASK
@@ -224,6 +226,8 @@ class LibraryMirror(
             listOf(MIRRORED_RESUMES),
         ) { it }.isNotEmpty()
         sql.execute(MIRRORED_RESUMES_TABLE)
+        sql.execute(OPENINGS_TABLE)
+        sql.execute(SIGNED_OUT_TABLE)
         // Rows with neither a history row nor an appliedLastReadAt were left behind by older
         // versions (such as 5b5e2e6d) after a missing-extension novel was later opened locally.
         // Delete them rather than treating them as adopted overrides.
@@ -249,6 +253,9 @@ class LibraryMirror(
             if (!before.containsAll(SENDS_WHAT_WAS_READ)) noteWhatWasRead(sql)
             return
         }
+        // What was opened while signed out ends here; on a device that never was signed in, all of it.
+        sql.execute("INSERT OR IGNORE INTO $SIGNED_OUT (id, since, until) VALUES (1, 0, NULL)")
+        sql.execute("UPDATE $SIGNED_OUT SET until = $NOW")
         sql.execute("DELETE FROM sync_category_rows WHERE localId NOT IN (SELECT id FROM categories WHERE isDefault = 0)")
         sql.execute("$NOTE SELECT '$CATEGORY', id, '$CHANGED', $NOW, NULL, NULL FROM categories WHERE isDefault = 0 ORDER BY id")
         sql.execute(
@@ -280,10 +287,40 @@ class LibraryMirror(
     }
 
     /**
+     * From now on openings are made while signed out. Not moved while what was opened before the last
+     * sign-in still waits to be weighed: that sign-in has not finished.
+     */
+    private fun markSignOut(sql: SyncSql) {
+        sql.execute(OPENINGS_TABLE)
+        sql.execute(SIGNED_OUT_TABLE)
+        // What was opened here and not sent yet is weighed at the next sign-in, however long ago that was.
+        val unsent = sql.query("SELECT novelId FROM $OPENINGS WHERE reopenedAt IS NOT NULL OR settled = 0") { it.text(0)!! } +
+            sql.query("SELECT record FROM sync_outbox WHERE kind = '${RecordKind.RESUME.name}' AND rejection IS NULL") { it.text(0)!! } +
+            sql.query(
+                "SELECT n.sourceId, n.url FROM sync_changes c JOIN novels n ON n.id = c.localId " +
+                    "WHERE c.kind = '$RESUME' AND c.field = '$OPENED'",
+            ) { SyncIds.novelId(it.long(0)!!, it.text(1)!!) }
+        sql.execute("DELETE FROM $OPENINGS")
+        for (id in unsent.distinct()) {
+            sql.execute("INSERT INTO $OPENINGS (novelId, settled, knownRead) VALUES (?, 0, 0)", listOf(id))
+        }
+        if (triggers(sql).isEmpty()) return
+        val pulled = sql.query("SELECT fullResync FROM sync_state LIMIT 1") { it.long(0) }.firstOrNull() == 0L
+        val waits = sql.query("SELECT 1 FROM sync_changes WHERE kind = '$RESUME' AND field = '$BACKFILL' LIMIT 1") { it }.isNotEmpty()
+        if (pulled && !waits) {
+            sql.execute(
+                "INSERT OR REPLACE INTO $SIGNED_OUT (id, since, until, seen) " +
+                    "VALUES (1, $NOW, NULL, (SELECT COALESCE(MAX(seq), 0) FROM sync_chapter_states))",
+            )
+        }
+    }
+
+    /**
      * Stops noting changes and forgets the notes. Keep category IDs with the library
      * so signing back into the same account does not create duplicate categories.
      */
     fun uninstall(sql: SyncSql) {
+        markSignOut(sql)
         if (sql.hasChapterProtection()) sql.execute("DELETE FROM chapter_holds WHERE account IS NOT NULL")
         triggers(sql).keys.forEach { sql.execute("DROP TRIGGER $it") }
         sql.execute("DELETE FROM sync_changes")
@@ -629,6 +666,18 @@ class LibraryMirror(
         sql.execute("DELETE FROM sync_changes WHERE id > ? AND field NOT IN ('$ENTERED', '$BACKFILL', '$ASKED')", listOf(before))
     }
 
+    private class Reopening(val novelId: String, val url: String, val at: Long, val knownRead: Boolean)
+
+    private class ResumeWeighed(
+        val decision: ResumeDecision,
+        val chapters: List<ChapterRow>,
+        val waitingIndex: Int?,
+        val arriving: SyncRecord.Resume?,
+        val arrivingIndex: Int?,
+        val edit: SyncEdit.PutResume,
+        val waitingFirstReadAt: Long?,
+    )
+
     /** One row that changed: what changed in it, and when it last did. */
     private class Note(val kind: String, val localId: Long, val left: Pair<Long, String>?) {
         val ids = ArrayList<Long>()
@@ -645,6 +694,9 @@ class LibraryMirror(
         var opened: String? = null
         /** Latest `sync_changes.id` for an [OPENED] note on this novel. */
         var openedId = 0L
+
+        /** Whether another chapter than [opened] was opened since the last collection. */
+        var openedElsewhere = false
 
         /** The addresses the chapter had before, of a [CHAPTER] note that names them. */
         val moved = LinkedHashSet<String>()
@@ -685,6 +737,7 @@ class LibraryMirror(
             if (field == BACKFILL) note.waiting += rowId
             note.fields += field
             if (field == OPENED) {
+                if (note.opened != null && row.text(5) != null && note.opened != row.text(5)) note.openedElsewhere = true
                 note.opened = row.text(5) ?: note.opened
                 note.openedId = maxOf(note.openedId, rowId)
             }
@@ -1166,7 +1219,7 @@ class LibraryMirror(
                 note.kind == NOVEL -> return novelChanged(note.localId, note.fields, note.at)
                 note.kind == CATEGORY -> categoryChanged(note.localId, note.at)
                 note.kind == CHAPTER -> chapterChanged(note.localId, note.fields, note.at, deferReadToPendingAction = deferReadToPendingAction)
-                note.kind == RESUME -> resumed(note.localId, note.opened, note.at, note.openedId)
+                note.kind == RESUME -> resumed(note.localId, note.opened, note.at, note.openedId, note.openedElsewhere)
             }
             return null
         }
@@ -2341,7 +2394,9 @@ class LibraryMirror(
         ) { it.text(0)!! }.firstOrNull() ?: url
 
         /** The reader opened the chapter at [opened] of the novel in row [localId]. */
-        private suspend fun resumed(localId: Long, opened: String?, at: Long, openedId: Long = 0L) {
+        private suspend fun resumed(
+            localId: Long, opened: String?, at: Long, openedId: Long = 0L, openedElsewhere: Boolean = false,
+        ) {
             val url = opened?.let { currentUrl(localId, it) }
             if (url != null) {
                 val book = exchange.book(localId)
@@ -2373,47 +2428,123 @@ class LibraryMirror(
                 }
             }
             val row = novelRow("n.id = ?", localId) ?: return
-            if (row.synced && row.inLibrary) resume(row.novelId, localId, url, at, openedId)
+            if (row.synced && row.inLibrary) resume(row.novelId, localId, url, at, openedId, openedElsewhere)
         }
 
         /**
-         * Queues the chapter at [url] as where to resume the novel. Without a [url] it is the
-         * last one in this device's history, and only if sync knows of none: it may be old.
+         * Queues the chapter at [url], opened at [at], as where to resume the novel, when that is a new claim on the
+         * account. Opening a chapter other than the account's place is one. Opening the account's own chapter is not:
+         * Continue already follows the account, also to a newer place that is stamped earlier than this opening. It
+         * waits instead: a place made before it that arrives later is weighed against it (see [weighReopenings]).
+         * Except a reread, which only a claim can show: the chapter was finished after the account's place was made.
+         * While a claim of this device's still waits, or was refused, every opening replaces it.
+         *
+         * Without a [url] the novel enters sync. A place the account does not have yet is what was opened here last.
+         * Where the account has one, only what was opened while signed out counts, sent with its own time when it
+         * is newer and of another chapter. So a book that is removed and brought back sends nothing.
          */
-        private suspend fun resume(novelId: String, localId: Long, url: String?, at: Long, openedId: Long = 0L) {
+        private suspend fun resume(
+            novelId: String, localId: Long, url: String?, at: Long, openedId: Long = 0L, openedElsewhere: Boolean = false,
+        ) {
             val stored = records.resume(novelId)
-            var known = stored?.takeIf { accepts(it, localId) }?.let { it.chapterId to Label(it.chapterTitle, it.chapterNumber) }
-            for (edit in waiting(RecordRef(RecordKind.RESUME, novelId), weighing = true)) {
-                if (edit is SyncEdit.PutResume) known = edit.chapterId to Label(edit.chapterTitle, edit.chapterNumber)
-            }
+            val account = stored?.takeIf { accepts(it, localId) }
+            val (held, refused) = queued(RecordRef(RecordKind.RESUME, novelId), weighing = true)
+            val unsent = (held + refused).any { it is SyncEdit.PutResume }
             // A withheld Resume is still a claim on the account. Only a fresh opening may replace it.
-            if (url == null && (known != null || stored != null)) return
+            if (url == null && (unsent || account == null && stored != null)) return
+            var openedAt = at
             val chapter = if (url != null) {
                 sql.query("SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? AND c.url = ? LIMIT 1", listOf(localId, url), ::chapterRow)
+                    .firstOrNull()
             } else {
                 sql.query(
-                    "SELECT $CHAPTER_COLUMNS FROM reading_history h JOIN chapters c ON c.novelId = h.novelId AND c.url = h.chapterUrl " +
+                    "SELECT $CHAPTER_COLUMNS, h.openedAt FROM reading_history h JOIN chapters c " +
+                        "ON c.novelId = h.novelId AND c.url = h.chapterUrl " +
                         "WHERE h.novelId = ? AND h.$HISTORY_LISTED ORDER BY h.openedAt DESC, h.id DESC LIMIT 1",
-                    listOf(localId), ::chapterRow,
-                )
-            }.firstOrNull()?.takeIf { syncedChapterUrl(it.url) != null } ?: return
+                    listOf(localId),
+                ) { row -> chapterRow(row) to row.long(8)!! }.firstOrNull()?.let { (row, opened) ->
+                    // A time ahead of the clock is never sent.
+                    openedAt = minOf(opened, clock.wallMillis())
+                    row
+                }
+            }?.takeIf { syncedChapterUrl(it.url) != null } ?: return
             if (blocked(chapter) != null) return
             val id = SyncIds.chapterId(novelId, chapter.url)
-            if (known != id to chapter.label) {
-                val markedReadAfterOpen = chapter.read && records.chapterState(id)?.takeIf { accepts(it, localId) }?.read != true && openedId > 0L &&
-                    sql.query(
-                        "SELECT 1 FROM sync_changes WHERE kind = '$CHAPTER' AND localId = ? AND field = '$READ' AND id > ? LIMIT 1",
-                        listOf(chapter.localId, openedId),
-                    ) { it }.isNotEmpty()
-                val knownRead = chapter.read && !markedReadAfterOpen
-                queue(
-                    SyncEdit.PutResume(
-                        novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number,
-                        knownRead = knownRead,
-                    ),
-                    at,
-                )
+            val accountAt = account?.let { sync.state().localOpeningTime(it.hlc.wallMillis) }
+            val own = account != null && account.chapterId == id && !isOfAnother(chapter, account.chapterTitle, account.hlc)
+            if (url == null) {
+                val settled = settled(novelId)
+                // Zero: it waited to be sent when the device signed out.
+                val counts = accountAt == null ||
+                    (settled == 0L || openedWhileSignedOut(openedAt)) && openedAt > (settled ?: 0L)
+                // A reopening that waits stays, unless something was opened after it.
+                if (settled == null || openedAt > settled) settle(novelId, openedAt)
+                if (!counts || accountAt != null && (own || openedAt <= accountAt)) return
+            } else if (own && !unsent && !openedElsewhere && !isNewReread(chapter, openedAt, checkNotNull(accountAt))) {
+                settle(novelId, openedAt, chapter.url, knownRead = chapter.read)
+                return
+            } else {
+                settle(novelId, openedAt)
             }
+            val markedReadAfterOpen = chapter.read && records.chapterState(id)?.takeIf { accepts(it, localId) }?.read != true && openedId > 0L &&
+                sql.query(
+                    "SELECT 1 FROM sync_changes WHERE kind = '$CHAPTER' AND localId = ? AND field = '$READ' AND id > ? LIMIT 1",
+                    listOf(chapter.localId, openedId),
+                ) { it }.isNotEmpty()
+            val edit = SyncEdit.PutResume(
+                novelId, id, chapterTitle = chapter.label.title, chapterNumber = chapter.label.number,
+                knownRead = chapter.read && !markedReadAfterOpen &&
+                    !(url == null && accountAt != null && finishedElsewhereUnseen(id)),
+            )
+            if (url == null) {
+                // Its own time, not one raised above what arrived since: it was opened then.
+                sync.queueAt(edit, stampOf(openedAt) ?: return, openedAt)
+            } else {
+                queue(edit, openedAt)
+            }
+        }
+
+        /** Openings of the novel up to [at] have had their say. With a [url] that one waits, as a reopening. */
+        private fun settle(novelId: String, at: Long, url: String? = null, knownRead: Boolean = false) {
+            if (hasOpenings) sql.execute(
+                "INSERT OR REPLACE INTO $OPENINGS (novelId, settled, chapterUrl, reopenedAt, knownRead) VALUES (?, ?, ?, ?, ?)",
+                listOf(novelId, at, url, at.takeIf { url != null }, if (knownRead) 1L else 0L),
+            )
+        }
+
+        /** Both tables are made when changes are first noted. */
+        private val hasOpenings by lazy {
+            sql.query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('$OPENINGS', '$SIGNED_OUT')") {
+                it.long(0)
+            }.first() == 2L
+        }
+
+        private fun settled(novelId: String): Long? = if (!hasOpenings) null else
+            sql.query("SELECT settled FROM $OPENINGS WHERE novelId = ?", listOf(novelId)) { it.long(0)!! }.firstOrNull()
+
+        /**
+         * Whether another device finished the chapter and this one had not heard of it when it signed out: what was
+         * opened since was then no reread.
+         */
+        private suspend fun finishedElsewhereUnseen(chapterId: String): Boolean {
+            val record = records.chapterState(chapterId)?.takeIf { it.read && it.hlc.deviceId != sync.state()?.deviceId }
+                ?: return false
+            val seen = if (!hasOpenings) 0L else
+                sql.query("SELECT seen FROM $SIGNED_OUT") { it.long(0)!! }.firstOrNull() ?: 0L
+            return record.seq > seen
+        }
+
+        private fun openedWhileSignedOut(openedAt: Long): Boolean = hasOpenings && sql.query(
+            "SELECT 1 FROM $SIGNED_OUT WHERE since < ? AND until >= ?", listOf(openedAt, openedAt),
+        ) { it }.isNotEmpty()
+
+        /**
+         * Whether opening the finished [chapter] at [openedAt] reads it again, while the account's place, made at
+         * [accountAt], does not say so yet. By [ContinueRule]'s own limit, so that claim and button agree.
+         */
+        private fun isNewReread(chapter: ChapterRow, openedAt: Long, accountAt: Long): Boolean {
+            val finished = ContinueChapter(read = chapter.read, progress = 0.5, firstReadAt = chapter.firstReadAt)
+            return ContinueRule.isBeingReread(finished, openedAt) && !ContinueRule.isBeingReread(finished, accountAt)
         }
 
         /**
@@ -2424,6 +2555,7 @@ class LibraryMirror(
         suspend fun reconcileResumes() {
             val state = sync.state() ?: return
             val deviceId = state.deviceId
+            weighReopenings(deviceId)
             var after = 0L
             val waitingResumes = ArrayList<QueuedEdit>()
             while (true) {
@@ -2441,86 +2573,136 @@ class LibraryMirror(
                 val entry = group.last()
                 val edit = entry.edit as SyncEdit.PutResume
                 val novelRow = libraryRow(edit.novelId) ?: continue
-                val chapters = sql.query(
-                    "SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? ORDER BY c.chapterNumber ASC, c.id ASC",
-                    listOf(novelRow), ::chapterRow,
-                )
-                // What another edition's chapter at the same address was read says nothing here.
-                fun ofAnother(chapterId: String, title: String?, hlc: Hlc) = chapters.any {
-                    isOfAnother(it, title, hlc) && syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == chapterId
-                }
-                val arriving = records.resume(edit.novelId)?.takeIf { accepts(it, novelRow) }
-                    ?.takeUnless { it.hlc.deviceId == deviceId || ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
-                val waitingIndex = chapters.indexOfFirst {
-                    syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == edit.chapterId
-                }.takeIf { it >= 0 }
-                val arrivingIndex = arriving?.let { remote ->
-                    chapters.indexOfFirst {
-                        syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == remote.chapterId
-                    }.takeIf { it >= 0 }
-                }
-
-                val syncedWaitingChapter = records.chapterState(edit.chapterId)?.takeIf { accepts(it, novelRow) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
-                val waitingUrl = waitingIndex?.let { chapters[it].url } ?: syncedWaitingChapter?.chapterUrl
-                val latestWaitingRead = if (waitingUrl != null) {
-                    chapterEdits(edit.novelId, edit.chapterId, waitingUrl, row = waitingIndex?.let(chapters::get)).waiting
-                        .lastOrNull { it.read != null }?.read?.read
-                } else {
-                    waiting(RecordRef(RecordKind.CHAPTER_STATE, edit.chapterId))
-                        .filterIsInstance<SyncEdit.PutChapterState>()
-                        .lastOrNull { it.read != null }?.read?.read
-                }
-                val localUnreadWaiting = latestWaitingRead == false
-                val waitingArrivedRead = syncedWaitingChapter != null && syncedWaitingChapter.read &&
-                    syncedWaitingChapter.hlc.deviceId != deviceId && !localUnreadWaiting
-
-                val arrivingRecord = arriving?.let { records.chapterState(it.chapterId) }?.takeIf { accepts(it, novelRow) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
-                val arrivingUrl = arrivingIndex?.let { chapters[it].url } ?: arrivingRecord?.chapterUrl
-                val arrivingFinishWaitingHere = arriving != null &&
-                    arrivingRecord?.read != true &&
-                    (if (arrivingUrl != null) {
-                        chapterEdits(edit.novelId, arriving.chapterId, arrivingUrl, row = arrivingIndex?.let(chapters::get)).waiting
-                    } else {
-                        waiting(RecordRef(RecordKind.CHAPTER_STATE, arriving.chapterId))
-                            .filterIsInstance<SyncEdit.PutChapterState>()
-                    }).lastOrNull { it.read != null }?.read?.read == true
-
-                val decision = ResumeRule.resolve(
-                    ResumeConflict(
-                        waitingChapterId = edit.chapterId,
-                        waitingStamp = entry.hlc,
-                        waitingOrder = waitingIndex,
-                        waitingKnownRead = edit.knownRead,
-                        waitingArrivedRead = waitingArrivedRead,
-                        arrivingChapterId = arriving?.chapterId,
-                        arrivingStamp = arriving?.hlc,
-                        arrivingOrder = arrivingIndex,
-                        arrivingFinishWaitingHere = arrivingFinishWaitingHere,
-                    ),
-                )
-                when (decision) {
+                val weighed = weigh(edit, entry.hlc, novelRow, deviceId)
+                when (weighed.decision) {
                     ResumeDecision.NEWEST_WINS -> Unit
                     ResumeDecision.TAKE_ARRIVING -> {
                         sync.dequeue(group.map { it.position })
-                        if (arriving != null) {
-                            val arrivingChapter = arrivingIndex?.let(chapters::get)
-                                ?: chapterForResume(edit.novelId, novelRow, arriving.chapterId)
-                            if (arrivingChapter != null) {
-                                adoptResumeOverLocalHistory(novelRow, arrivingChapter.url, arriving.hlc.wallMillis)
-                            }
-                        } else {
-                            // Chapter was finished elsewhere with no remote resume further on:
-                            // record a suppressed marker so local Continue does not treat it as a reread.
-                            val waitingChapter = waitingIndex?.let(chapters::get)
-                            if (waitingChapter != null) {
-                                adoptResumeOverLocalHistory(novelRow, waitingChapter.url, syncedWaitingChapter?.firstReadAt ?: 0L)
-                            }
-                        }
+                        takeArriving(novelRow, weighed)
                     }
                     ResumeDecision.KEEP_WAITING_FRESH -> {
                         sync.dequeue(group.map { it.position })
                         sync.queue(edit, clock, anchor())
                     }
+                }
+            }
+        }
+
+        /**
+         * A reopening of the account's own chapter sent nothing. A place that arrives since, made before it
+         * and of another chapter, is decided as two openings made without knowledge of each other: the
+         * reopening is sent now with its own time, or the place is taken and the reopening is done with.
+         */
+        private suspend fun weighReopenings(deviceId: String) {
+            if (!hasOpenings) return
+            val reopenings = sql.query("SELECT novelId, chapterUrl, reopenedAt, knownRead FROM $OPENINGS WHERE reopenedAt IS NOT NULL") {
+                Reopening(it.text(0)!!, it.text(1)!!, it.long(2)!!, it.long(3) != 0L)
+            }
+            for (opening in reopenings) {
+                val novelRow = libraryRow(opening.novelId) ?: continue
+                val account = records.resume(opening.novelId)?.takeIf { accepts(it, novelRow) && it.hlc.deviceId != deviceId }
+                    ?: continue
+                val id = SyncIds.chapterId(opening.novelId, opening.url)
+                if (account.chapterId == id) continue
+                val stamp = stampOf(opening.at) ?: continue
+                val chapter = sql.query(
+                    "SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? AND c.url = ? LIMIT 1",
+                    listOf(novelRow, opening.url), ::chapterRow,
+                ).firstOrNull()
+                // A newer place wins as usual, and so does any when the chapter is gone or has a claim waiting.
+                val superseded = account.hlc >= stamp || chapter == null || blocked(chapter) != null ||
+                    waiting(RecordRef(RecordKind.RESUME, opening.novelId)).any { it is SyncEdit.PutResume }
+                if (!superseded) {
+                    val edit = SyncEdit.PutResume(
+                        opening.novelId, id, chapterTitle = checkNotNull(chapter).label.title,
+                        chapterNumber = chapter.label.number, knownRead = opening.knownRead,
+                    )
+                    val weighed = weigh(edit, stamp, novelRow, deviceId)
+                    if (weighed.decision == ResumeDecision.TAKE_ARRIVING) {
+                        takeArriving(novelRow, weighed)
+                    } else {
+                        sync.queueAt(edit, stamp, opening.at)
+                    }
+                }
+                settle(opening.novelId, opening.at)
+            }
+        }
+
+        private suspend fun weigh(edit: SyncEdit.PutResume, waitingStamp: Hlc, novelRow: Long, deviceId: String): ResumeWeighed {
+            val chapters = sql.query(
+                "SELECT $CHAPTER_COLUMNS FROM chapters c WHERE c.novelId = ? ORDER BY c.chapterNumber ASC, c.id ASC",
+                listOf(novelRow), ::chapterRow,
+            )
+            // What another edition's chapter at the same address was read says nothing here.
+            fun ofAnother(chapterId: String, title: String?, hlc: Hlc) = chapters.any {
+                isOfAnother(it, title, hlc) && syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == chapterId
+            }
+            val arriving = records.resume(edit.novelId)?.takeIf { accepts(it, novelRow) }
+                ?.takeUnless { it.hlc.deviceId == deviceId || ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
+            val waitingIndex = chapters.indexOfFirst {
+                syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == edit.chapterId
+            }.takeIf { it >= 0 }
+            val arrivingIndex = arriving?.let { remote ->
+                chapters.indexOfFirst {
+                    syncedChapterUrl(it.url) != null && SyncIds.chapterId(edit.novelId, it.url) == remote.chapterId
+                }.takeIf { it >= 0 }
+            }
+
+            val syncedWaitingChapter = records.chapterState(edit.chapterId)?.takeIf { accepts(it, novelRow) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
+            val waitingUrl = waitingIndex?.let { chapters[it].url } ?: syncedWaitingChapter?.chapterUrl
+            val latestWaitingRead = if (waitingUrl != null) {
+                chapterEdits(edit.novelId, edit.chapterId, waitingUrl, row = waitingIndex?.let(chapters::get)).waiting
+                    .lastOrNull { it.read != null }?.read?.read
+            } else {
+                waiting(RecordRef(RecordKind.CHAPTER_STATE, edit.chapterId))
+                    .filterIsInstance<SyncEdit.PutChapterState>()
+                    .lastOrNull { it.read != null }?.read?.read
+            }
+            val localUnreadWaiting = latestWaitingRead == false
+            val waitingArrivedRead = syncedWaitingChapter != null && syncedWaitingChapter.read &&
+                syncedWaitingChapter.hlc.deviceId != deviceId && !localUnreadWaiting
+
+            val arrivingRecord = arriving?.let { records.chapterState(it.chapterId) }?.takeIf { accepts(it, novelRow) }?.takeUnless { ofAnother(it.chapterId, it.chapterTitle, it.hlc) }
+            val arrivingUrl = arrivingIndex?.let { chapters[it].url } ?: arrivingRecord?.chapterUrl
+            val arrivingFinishWaitingHere = arriving != null &&
+                arrivingRecord?.read != true &&
+                (if (arrivingUrl != null) {
+                    chapterEdits(edit.novelId, arriving.chapterId, arrivingUrl, row = arrivingIndex?.let(chapters::get)).waiting
+                } else {
+                    waiting(RecordRef(RecordKind.CHAPTER_STATE, arriving.chapterId))
+                        .filterIsInstance<SyncEdit.PutChapterState>()
+                }).lastOrNull { it.read != null }?.read?.read == true
+
+            val decision = ResumeRule.resolve(
+                ResumeConflict(
+                    waitingChapterId = edit.chapterId,
+                    waitingStamp = waitingStamp,
+                    waitingOrder = waitingIndex,
+                    waitingKnownRead = edit.knownRead,
+                    waitingArrivedRead = waitingArrivedRead,
+                    arrivingChapterId = arriving?.chapterId,
+                    arrivingStamp = arriving?.hlc,
+                    arrivingOrder = arrivingIndex,
+                    arrivingFinishWaitingHere = arrivingFinishWaitingHere,
+                ),
+            )
+            return ResumeWeighed(decision, chapters, waitingIndex, arriving, arrivingIndex, edit, syncedWaitingChapter?.firstReadAt)
+        }
+
+        /** The arriving place stands, over what was opened here. History stays as it is. */
+        private suspend fun takeArriving(novelRow: Long, weighed: ResumeWeighed) = with(weighed) {
+            if (arriving != null) {
+                val arrivingChapter = arrivingIndex?.let(chapters::get)
+                    ?: chapterForResume(edit.novelId, novelRow, arriving.chapterId)
+                if (arrivingChapter != null) {
+                    adoptResumeOverLocalHistory(novelRow, arrivingChapter.url, arriving.hlc.wallMillis)
+                }
+            } else {
+                // Chapter was finished elsewhere with no remote resume further on:
+                // record a suppressed marker so local Continue does not treat it as a reread.
+                val waitingChapter = waitingIndex?.let(chapters::get)
+                if (waitingChapter != null) {
+                    adoptResumeOverLocalHistory(novelRow, waitingChapter.url, waitingFirstReadAt ?: 0L)
                 }
             }
         }
@@ -3191,6 +3373,20 @@ class LibraryMirror(
                 "previousOpenedAt INTEGER, " +
                 "appliedLastReadAt INTEGER, " +
                 "previousLastReadAt INTEGER)"
+
+        /**
+         * For each novel, by its sync id: up to when its openings have had their say, and the reopening of the
+         * account's chapter that waits. Not synced, and gone at sign-out.
+         */
+        private const val OPENINGS = "sync_openings"
+        private const val OPENINGS_TABLE =
+            "CREATE TABLE IF NOT EXISTS $OPENINGS (novelId TEXT PRIMARY KEY NOT NULL, settled INTEGER NOT NULL, " +
+                "chapterUrl TEXT, reopenedAt INTEGER, knownRead INTEGER NOT NULL) WITHOUT ROWID"
+
+        /** One row: the last time this device was signed out. It outlasts the sign-in after it. */
+        private const val SIGNED_OUT = "sync_signed_out"
+        private const val SIGNED_OUT_TABLE =
+            "CREATE TABLE IF NOT EXISTS $SIGNED_OUT (id INTEGER PRIMARY KEY NOT NULL, since INTEGER NOT NULL, until INTEGER, seen INTEGER NOT NULL DEFAULT 0)"
 
         /** What [Pass.chapterRow] reads, of `chapters c`. */
         private const val CHAPTER_COLUMNS = "c.id, c.url, c.read, c.firstReadAt, c.name, c.chapterNumber, c.readProgress, c.novelId"

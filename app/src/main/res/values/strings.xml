@@ -692,4 +692,10 @@
     <string name="novel_start_chapter">Start chapter %1$s</string>
     <string name="novel_continue_named">Continue %1$s</string>
     <string name="novel_start_named">Start %1$s</string>
+    <string name="novel_chapters_offline">The chapter list needs a connection.</string>
+    <string name="hidden_pin_changed">The PIN has changed since you last used it here.</string>
+    <string name="hidden_pin_removed">The PIN was removed on another device.</string>
+    <string name="onboarding_ready_arriving">Your library is arriving. Its sources are under “%1$s”.</string>
+    <string name="novel_source_missing_chapters">Install %1$s to get the chapter list.</string>
+    <string name="novel_source_missing_chapters_generic">Install this novel’s source to get the chapter list.</string>
 </resources>

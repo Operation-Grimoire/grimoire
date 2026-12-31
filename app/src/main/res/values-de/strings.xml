@@ -691,4 +691,10 @@
     <string name="novel_start_chapter">Kapitel %1$s starten</string>
     <string name="novel_continue_named">%1$s weiterlesen</string>
     <string name="novel_start_named">%1$s starten</string>
+    <string name="novel_chapters_offline">Für die Kapitelliste ist eine Verbindung nötig.</string>
+    <string name="hidden_pin_changed">Die PIN wurde geändert, seit du sie hier zuletzt benutzt hast.</string>
+    <string name="hidden_pin_removed">Die PIN wurde auf einem anderen Gerät entfernt.</string>
+    <string name="onboarding_ready_arriving">Deine Bibliothek ist unterwegs. Ihre Quellen findest du unter „%1$s“.</string>
+    <string name="novel_source_missing_chapters">Installiere %1$s, um die Kapitelliste zu erhalten.</string>
+    <string name="novel_source_missing_chapters_generic">Installiere die Quelle dieses Romans, um die Kapitelliste zu erhalten.</string>
 </resources>

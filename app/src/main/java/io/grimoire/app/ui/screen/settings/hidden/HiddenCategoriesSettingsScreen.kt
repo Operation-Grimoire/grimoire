@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlockDialog
+import io.grimoire.app.ui.screen.library.HiddenPinChangedNote
 import io.grimoire.app.ui.screen.library.PIN_LENGTHS
 import io.grimoire.app.ui.screen.library.pinDigits
 import io.grimoire.app.ui.screen.library.canAuthenticateBiometric
@@ -70,6 +71,7 @@ fun HiddenCategoriesSettingsScreen(
                     headlineContent = { Text(stringResource(R.string.hidden_setup_benefit)) },
                     supportingContent = { Text(stringResource(R.string.hidden_setup_pin_summary)) },
                 )
+                HiddenPinChangedNote(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
                 Button(
                     onClick = { showSetPin = true },
                     modifier = Modifier.padding(horizontal = 16.dp).settingAnchor(SettingEntry.SetUpPin),
@@ -208,7 +210,12 @@ internal fun HiddenBookDialog(
             AlertDialog(
                 onDismissRequest = onDismiss,
                 title = { Text(stringResource(R.string.hidden_title)) },
-                text = { Text(stringResource(R.string.hidden_book_needs_pin)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        HiddenPinChangedNote()
+                        Text(stringResource(R.string.hidden_book_needs_pin))
+                    }
+                },
                 confirmButton = {
                     TextButton(onClick = { settingUp = true }) { Text(SettingEntry.SetUpPin.titleText) }
                 },

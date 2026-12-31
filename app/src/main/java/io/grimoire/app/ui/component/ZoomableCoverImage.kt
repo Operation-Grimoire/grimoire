@@ -8,8 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
 
 /**
  * A cover image that opens [ZoomableImageDialog] when tapped. Bundles the
@@ -24,18 +22,17 @@ fun ZoomableCoverImage(
     model: Any?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop,
     saveBaseName: String = "image",
     extraActions: List<MenuAction> = emptyList(),
 ) {
     var zoomed by remember(model) { mutableStateOf(false) }
     val hasImage = (model as? String)?.isNotBlank() ?: (model != null)
 
-    AsyncImage(
-        model = model,
-        contentDescription = contentDescription,
-        contentScale = contentScale,
+    // Without a cover, or when it does not load, the same placeholder as in the library.
+    NovelCover(
+        model = model.takeIf { hasImage },
         modifier = modifier.clickable(enabled = hasImage) { zoomed = true },
+        contentDescription = contentDescription,
     )
 
     if (zoomed && hasImage) {

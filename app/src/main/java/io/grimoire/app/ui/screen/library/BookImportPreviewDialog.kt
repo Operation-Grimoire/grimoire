@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import io.grimoire.ui.component.rememberSynopsisAnnotatedString
 import io.grimoire.app.R
 import io.grimoire.app.data.book.StagedBook
 import java.nio.ByteBuffer
@@ -119,7 +120,8 @@ private fun BookDetails(staged: StagedBook) {
         }
         if (description != null) {
             Text(
-                description,
+                // An EPUB's description is often HTML.
+                rememberSynopsisAnnotatedString(description),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier
                     .heightIn(max = 160.dp)

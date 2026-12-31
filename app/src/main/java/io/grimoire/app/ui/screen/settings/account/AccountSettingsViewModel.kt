@@ -69,7 +69,7 @@ internal fun bookLockerStorageLine(
     return usage
 }
 
-/** "Save books automatically" is shown when the service takes such files, and always while it is on. */
+/** "Save books from sources automatically" is shown when the service takes such files, and always while it is on. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun showSaveSourceBooks(
     state: Flow<AccountSyncState>, locker: BookLockerSync, autoUpload: Flow<Boolean>,

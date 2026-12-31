@@ -1,5 +1,7 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.reading.sync.SourceFileConsent
+import io.grimoire.reading.sync.SyncEngine
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -35,7 +37,11 @@ import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -94,8 +100,10 @@ class LibraryMirrorTest {
                     if (edit.hasLabel()) edit.chapterNumber else old?.chapterNumber,
                 )
             }
-            is SyncEdit.PutResume ->
+            is SyncEdit.PutResume -> {
+                (service[edit.target] as? SyncRecord.Resume)?.takeIf { it.hlc > hlc }?.let { return it }
                 SyncRecord.Resume(edit.novelId, edit.chapterId, edit.anchor, ++seq, hlc, edit.chapterTitle, edit.chapterNumber)
+            }
             is SyncEdit.PutRepo -> SyncRecord.Repo(
                 edit.repoId, edit.added != false, edit.name, edit.android, edit.desktop, ++seq, hlc,
             )
@@ -211,7 +219,7 @@ class LibraryMirrorTest {
         a.install()
         assertEquals(
             LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}" + "index index_sync_changes_row",
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "index index_sync_changes_row",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -225,7 +233,7 @@ class LibraryMirrorTest {
         // Whether incognito is on, and what notes what is made in it, outlasts a sign-out.
         assertEquals(
             schema.keys + LibraryMirror.PRIVATE_TRIGGERS.keys.map { "trigger $it" } + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}",
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out",
             a.database.schema().keys,
         )
         assertEquals(emptyList<String>(), a.notes())
@@ -1664,6 +1672,402 @@ class LibraryMirrorTest {
         assertEquals("/c/3", a.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", novelA))
         assertEquals(SyncReport(completedPull = true), a.engine.sync())
         a.assertQuiet()
+    }
+
+    /** What the Continue button of [novel] opens on this device. */
+    private suspend fun Device.continues(novel: Long): String? {
+        val scope = CoroutineScope(Job())
+        val runner = SyncRunner(database, scope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { remote })
+        val target = runner.resumeTargetFor(SOURCE, "/n/1").also { scope.cancel() }
+        val chapters = database.sql.query(
+            "SELECT id, url, chapterNumber, read, readProgress, firstReadAt FROM chapters WHERE novelId = ?", listOf(novel),
+        ) {
+            ChapterEntity(
+                id = it.long(0)!!, novelId = novel, url = it.text(1)!!, name = "", chapterNumber = it.double(2)!!.toFloat(),
+                read = it.long(3) != 0L, readProgress = it.double(4)!!.toFloat(), firstReadAt = it.long(5),
+            )
+        }
+        val last = database.sql.query(
+            "SELECT chapterUrl, openedAt FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", listOf(novel),
+        ) { it.text(0)!! to it.long(1)!! }.firstOrNull()
+        val resume = resolveResume(
+            SOURCE, "/n/1", chapters, last?.first, last?.second, target?.resume,
+            preferSyncedResume = target?.preferOverHistory == true,
+            fallbackSyncedChapterUrl = target?.fallbackChapterUrl, fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
+        )
+        return selectContinueChapter(chapters, resume)?.url
+    }
+
+    /** A computer and a phone that hold the same book of ten chapters, and have synced. */
+    private suspend fun bookOnTwoDevices(): Pair<Pair<Device, Long>, Pair<Device, Long>> {
+        val computer = Device(deviceId = "dev_computer")
+        val phone = Device(deviceId = "dev_phone")
+        val here = computer.save(novel(1))
+        for (c in 1..10) computer.save(chapter(here, c).copy(chapterNumber = c.toFloat()))
+        computer.engine.sync()
+        phone.engine.sync()
+        val there = phone.long("SELECT id FROM novels WHERE url = '/n/1'")!!
+        for (c in 1..10) phone.save(chapter(there, c).copy(chapterNumber = c.toFloat()))
+        phone.engine.sync()
+        return (computer to here) to (phone to there)
+    }
+
+    /** Opens [c] now, later than every opening before, and collects it for sending without sending. */
+    private suspend fun Device.opens(novel: Long, c: Int) {
+        delay(5)
+        open(novel, "/c/$c", System.currentTimeMillis())
+        store.transaction { }
+    }
+
+    private fun accountChapter() = accountResume().chapterId.let { id -> (1..10).first { chapterId(1, it) == id } }
+
+    private suspend fun Device.finishes(novel: Long, vararg chapters: Int) {
+        for (c in chapters) {
+            exec(
+                "UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = ? WHERE novelId = ? AND url = '/c/$c'",
+                System.currentTimeMillis(), novel,
+            )
+        }
+        store.transaction { }
+    }
+
+    /** Round four: one device reopens 8 before it hears that the other finished 8 and 9 and opened 10. */
+    private suspend fun reopenedBehind(off: Pair<Device, Long>, on: Pair<Device, Long>) {
+        on.first.opens(on.second, 8)
+        on.first.engine.sync()
+        off.first.engine.sync()
+        off.first.finishes(off.second, 8, 9)
+        off.first.opens(off.second, 10)
+        on.first.opens(on.second, 8)
+        // The account's place as far as this device knows: nothing is sent yet.
+        on.first.engine.sync()
+        off.first.engine.sync()
+        on.first.engine.sync()
+    }
+
+    @Test fun continueFollowsTheAccountAfterReopeningItsPlaceUntilAnotherChapterIsOpened() = runBlocking {
+        // Either device can be the one that stays online: both are this app.
+        for (whoStaysOnline in 0..1) {
+            service.clear()
+            val (computer, phone) = bookOnTwoDevices()
+            val (online, offline) = if (whoStaysOnline == 0) computer to phone else phone to computer
+            val (on, onBook) = online
+            val (off, offBook) = offline
+            reopenedBehind(offline, online)
+            assertEquals(10, accountChapter())
+            assertEquals("/c/10", off.continues(offBook))
+            assertEquals("/c/10", on.continues(onBook))
+            // History still says what was opened here.
+            assertEquals("/c/8", on.text("SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC LIMIT 1", onBook))
+
+            on.opens(onBook, 7)
+            assertEquals("/c/7", on.continues(onBook))
+            on.engine.sync()
+            off.engine.sync()
+            assertEquals("/c/7", on.continues(onBook))
+            assertEquals("/c/7", off.continues(offBook))
+        }
+    }
+
+    @Test fun aReopeningIsSentWhenAPlaceMadeBeforeItArrivesAndLoses() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = phone
+        val (other, otherBook) = computer
+        on.opens(onBook, 8)
+        on.engine.sync()
+        other.engine.sync()
+        other.opens(otherBook, 3)
+        other.engine.sync()
+        // Not synced here yet: 8 is still the account's place to this device.
+        on.opens(onBook, 8)
+        on.engine.sync()
+        other.engine.sync()
+        assertEquals(8, accountChapter())
+        assertEquals("/c/8", on.continues(onBook))
+        assertEquals("/c/8", other.continues(otherBook))
+    }
+
+    @Test fun aPlaceMadeAfterAReopeningWinsAsUsual() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = phone
+        val (other, otherBook) = computer
+        on.opens(onBook, 8)
+        on.engine.sync()
+        other.engine.sync()
+        on.opens(onBook, 8)
+        other.opens(otherBook, 3)
+        other.engine.sync()
+        on.engine.sync()
+        assertEquals(3, accountChapter())
+        assertEquals("/c/3", on.continues(onBook))
+    }
+
+    @Test fun aReopeningThatLostStaysDoneThroughRemoveAndSigningInAgain() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        reopenedBehind(phone, computer)
+        assertEquals(10, accountChapter())
+
+        on.exec("UPDATE novels SET favorite = 0 WHERE id = ?", onBook)
+        on.store.transaction { }
+        on.exec("UPDATE novels SET favorite = 1 WHERE id = ?", onBook)
+        on.engine.sync()
+        on.engine.sync()
+        assertEquals(10, accountChapter())
+        assertEquals("/c/10", on.continues(onBook))
+
+        on.signOut()
+        on.signIn()
+        off.engine.sync()
+        assertEquals(10, accountChapter())
+        assertEquals("/c/10", on.continues(onBook))
+        assertEquals("/c/10", off.continues(offBook))
+    }
+
+    @Test fun signingOutAndInSendsOnlyWhatWasOpenedWhileSignedOut() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (other, otherBook) = phone
+        on.opens(onBook, 3)
+        on.engine.sync()
+        other.engine.sync()
+        other.opens(otherBook, 8)
+        other.engine.sync()
+        on.engine.sync()
+        // History here says 3, the account 8. Nothing is read while signed out.
+        on.signOut()
+        on.signIn()
+        assertEquals(8, accountChapter())
+
+        on.signOut()
+        delay(5)
+        on.open(onBook, "/c/5", System.currentTimeMillis())
+        delay(5)
+        on.signIn()
+        other.engine.sync()
+        assertEquals(5, accountChapter())
+        assertEquals("/c/5", on.continues(onBook))
+        assertEquals("/c/5", other.continues(otherBook))
+    }
+
+    private suspend fun Device.signOut() {
+        val scope = CoroutineScope(Job())
+        SyncRunner(database, scope, SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), { remote }).leave()
+        scope.cancel()
+    }
+
+    /** As the app does: a new engine for the new session. */
+    private suspend fun Device.signIn(deviceId: String = "dev_again${++seed}") {
+        install()
+        store.transaction { saveState(SyncState("owner", deviceId)) }
+        sessions.remove(this)
+        val session = SyncEngine(
+            "owner", SyncDevice(SyncDevice.Platform.ANDROID, "1.0"), store, remote, time, Random(++seed),
+            sourceFileConsent = { edits -> SourceFileConsent(edits.mapTo(HashSet()) { it.novelId }) },
+        )
+        sessions[this] = session
+        session.sync()
+        session.sync()
+    }
+
+    private val sessions = java.util.IdentityHashMap<Device, SyncEngine>()
+
+    private suspend fun Device.syncs() = (sessions[this] ?: engine).sync()
+
+    @Test fun anOpeningNotSentBeforeSigningOutIsStillSentAfterwards() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        on.opens(onBook, 3)
+        on.engine.sync()
+        off.engine.sync()
+        off.opens(offBook, 8)
+
+        off.signOut()
+        off.signIn()
+        on.engine.sync()
+
+        assertEquals(8, accountChapter())
+        assertEquals("/c/8", off.continues(offBook))
+        assertEquals("/c/8", on.continues(onBook))
+    }
+
+    @Test fun aWaitingReopeningOutlivesRemoveWithUndoAndSigningInAgain() = runBlocking {
+        for (signsOut in listOf(false, true)) {
+            service.clear()
+            val (computer, phone) = bookOnTwoDevices()
+            val (on, onBook) = computer
+            val (off, offBook) = phone
+            off.opens(offBook, 8)
+            off.engine.sync()
+            on.engine.sync()
+            on.opens(onBook, 3)
+            on.engine.sync()
+            off.opens(offBook, 8)
+
+            if (signsOut) {
+                off.signOut()
+                off.signIn()
+            } else {
+                off.exec("UPDATE novels SET favorite = 0 WHERE id = ?", offBook)
+                off.store.transaction { }
+                off.exec("UPDATE novels SET favorite = 1 WHERE id = ?", offBook)
+                off.store.transaction { }
+            }
+            off.syncs()
+            off.syncs()
+            on.engine.sync()
+
+            assertEquals("signs out: $signsOut", 8, accountChapter())
+            assertEquals("signs out: $signsOut", "/c/8", on.continues(onBook))
+        }
+    }
+
+    @Test fun whatWasOpenedWhileSignedOutDoesNotUndoAFinishElsewhereItHadNotHeardOf() = runBlocking {
+        for (heard in listOf(false, true)) {
+            service.clear()
+            val (computer, phone) = bookOnTwoDevices()
+            val (on, onBook) = computer
+            val (off, offBook) = phone
+            off.opens(offBook, 3)
+            off.engine.sync()
+            on.engine.sync()
+            suspend fun computerReadsOn() {
+                on.finishes(onBook, 1, 2, 3)
+                on.opens(onBook, 10)
+                on.engine.sync()
+            }
+            if (heard) {
+                computerReadsOn()
+                off.engine.sync()
+                off.signOut()
+            } else {
+                off.signOut()
+                computerReadsOn()
+            }
+            delay(5)
+            off.open(offBook, "/c/3", System.currentTimeMillis())
+            delay(5)
+
+            off.signIn("dev_phone")
+            on.engine.sync()
+
+            // Heard of before: a reread. Otherwise it was simply behind.
+            assertEquals("heard: $heard", if (heard) 3 else 10, accountChapter())
+        }
+    }
+
+    @Test fun theLaterOpeningWinsWhenTheAccountHadNoPlaceWhicheverSignsInFirst() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        on.signOut()
+        off.signOut()
+        delay(5)
+        on.open(onBook, "/c/2", System.currentTimeMillis())
+        delay(5)
+        off.open(offBook, "/c/4", System.currentTimeMillis())
+        delay(20)
+
+        on.signIn()
+        off.signIn()
+        on.syncs()
+
+        assertEquals(4, accountChapter())
+        assertEquals("/c/4", on.continues(onBook))
+    }
+
+    @Test fun reopeningAChapterThatStillWaitsToBeSentCountsFromTheReopening() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        off.opens(offBook, 8)
+        on.opens(onBook, 10)
+        off.opens(offBook, 8)
+        on.engine.sync()
+        off.engine.sync()
+        on.engine.sync()
+        assertEquals("/c/8", off.continues(offBook))
+        assertEquals("/c/8", on.continues(onBook))
+    }
+
+    @Test fun anotherChapterOpenedBeforeGoingBackToTheAccountsPlaceMakesItANewPlace() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        on.opens(onBook, 8)
+        on.engine.sync()
+        off.engine.sync()
+        off.opens(offBook, 10)
+        delay(5)
+        on.open(onBook, "/c/9", System.currentTimeMillis())
+        delay(5)
+        on.open(onBook, "/c/8", System.currentTimeMillis())
+        on.engine.sync()
+        off.engine.sync()
+        on.engine.sync()
+        assertEquals("/c/8", on.continues(onBook))
+        assertEquals("/c/8", off.continues(offBook))
+    }
+
+    private fun accountResume() = service.getValue(RecordRef(RecordKind.RESUME, novelId(1))) as SyncRecord.Resume
+
+    @Test fun readingWhileSignedOutGoesToTheAccountOnlyWhenItIsNewer() = runBlocking {
+        for (signedOutIsNewer in listOf(true, false)) {
+            service.clear()
+            val computer = Device(deviceId = "dev_computer")
+            val here = computer.save(novel(1))
+            for (c in 1..10) computer.save(chapter(here, c).copy(chapterNumber = c.toFloat()))
+            computer.engine.sync()
+            val phone = Device(install = false, state = false)
+            val there = phone.save(novel(1))
+            for (c in 1..10) phone.save(chapter(there, c).copy(chapterNumber = c.toFloat()))
+
+            if (!signedOutIsNewer) phone.open(there, "/c/3", System.currentTimeMillis())
+            delay(5)
+            computer.opens(here, 8)
+            computer.engine.sync()
+            delay(5)
+            if (signedOutIsNewer) phone.open(there, "/c/3", System.currentTimeMillis())
+
+            phone.install()
+            phone.store.transaction { saveState(SyncState("owner", "dev_phone")) }
+            phone.engine.sync()
+            phone.engine.sync()
+            computer.engine.sync()
+
+            val expected = if (signedOutIsNewer) 3 else 8
+            assertEquals(chapterId(1, expected), accountResume().chapterId)
+            assertEquals("/c/$expected", phone.continues(there))
+            assertEquals("/c/$expected", computer.continues(here))
+        }
+    }
+
+    @Test fun openingTheAccountsFinishedChapterIsSentAsAReread() = runBlocking {
+        val (computer, phone) = bookOnTwoDevices()
+        val (on, onBook) = computer
+        val (off, offBook) = phone
+        on.opens(onBook, 8)
+        on.engine.sync()
+        off.engine.sync()
+        val first = accountResume().hlc
+
+        // Not finished: the account's own chapter is no news.
+        off.opens(offBook, 8)
+        off.engine.sync()
+        assertEquals(first, accountResume().hlc)
+
+        delay(1_600)
+        off.exec(
+            "UPDATE chapters SET read = 1, readProgress = 0.5, firstReadAt = ? WHERE novelId = ? AND url = '/c/8'",
+            System.currentTimeMillis() - 1_500, offBook,
+        )
+        off.engine.sync()
+        off.opens(offBook, 8)
+        off.engine.sync()
+        assertTrue(accountResume().hlc > first)
+        assertEquals("/c/8", off.continues(offBook))
     }
 
     @Test fun deferredProgressAppliesWhenActiveReaderClosesWithoutLocalWriteAndRespectsLocalWrite() = runBlocking {

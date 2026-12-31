@@ -1,5 +1,6 @@
 package io.grimoire.ui.reader
 
+import io.grimoire.ui.icon.VisibilityOff
 import io.grimoire.ui.component.BarLabel
 import io.grimoire.ui.component.LabeledActionButton
 import androidx.compose.animation.AnimatedVisibility
@@ -71,6 +72,8 @@ fun ReaderTopBar(
     modifier: Modifier = Modifier,
     chapterPercent: Int? = null,
     novelPercent: Int? = null,
+    /** The app's word for reading that is not saved, while that is on. */
+    incognito: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     AnimatedVisibility(
@@ -95,6 +98,20 @@ fun ReaderTopBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 actions = actions,
             )
+            if (incognito != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.background)
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .semantics(mergeDescendants = true) {},
+                ) {
+                    Icon(AppIcons.VisibilityOff, contentDescription = null, tint = colors.foreground, modifier = Modifier.size(16.dp))
+                    Text(incognito, style = MaterialTheme.typography.labelMedium, color = colors.foreground)
+                }
+            }
             // Thin progress strip directly under the top bar; hides with it.
             if (chapterPercent != null || novelPercent != null) {
                 Row(

@@ -58,7 +58,8 @@ class BookLockerViewModel @Inject constructor(
         val displayed = view.value ?: return
         viewModelScope.launch {
             books.uploadAgain(novelUrl, sourceId, displayed)
-            if (displayed.source && runner.status.value is SyncStatus.Failed) runner.syncNow()
+            // Asked for by hand: no wait after a failure or a full account holds it back.
+            runner.syncNow()
         }
     }
 }

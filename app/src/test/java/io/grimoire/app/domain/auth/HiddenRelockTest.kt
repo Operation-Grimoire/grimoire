@@ -17,7 +17,7 @@ class HiddenRelockTest {
     private var locks = 0
     private var mayInstall = false
     private var asleep = 0L
-    /** What Android tells the app when the screen turns off, or on the way home or to the recent apps. */
+    /** What Android tells the app on the way home or to the recent apps. */
     private var turnedAway: (() -> Unit)? = null
 
     private fun TestScope.relock() = HiddenRelock(
@@ -230,6 +230,37 @@ class HiddenRelockTest {
         relock.returned()
         relock.started()
         relock.ended()
+        relock.left()
+        after(30)
+        assertEquals(2, locks)
+    }
+
+    @Test fun theScreenTurningOffLocksAtOnce() = runTest {
+        val relock = relock()
+        relock.screenOff()
+        assertEquals(1, locks)
+        // Android says later that the app was left, and it comes back within the half minute.
+        relock.left()
+        after(5)
+        relock.returned()
+        after(600)
+        assertEquals(1, locks)
+    }
+
+    @Test fun theScreenTurningOffDuringATripLocksAndEndsIt() = runTest {
+        val relock = relock()
+        relock.started()
+        relock.left()
+        after(10)
+        relock.screenOff()
+        assertEquals(1, locks)
+        assertNull(turnedAway)
+        after(600)
+        assertEquals(1, locks)
+        relock.ended()
+        relock.returned()
+        assertEquals(1, locks)
+        // Unlocked again, the usual half minute counts and no more than that.
         relock.left()
         after(30)
         assertEquals(2, locks)

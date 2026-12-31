@@ -706,4 +706,10 @@
     <string name="novel_start_chapter">Começar capítulo %1$s</string>
     <string name="novel_continue_named">Continuar %1$s</string>
     <string name="novel_start_named">Começar %1$s</string>
+    <string name="novel_chapters_offline">A lista de capítulos precisa de conexão.</string>
+    <string name="hidden_pin_changed">O PIN mudou desde a última vez que você o usou aqui.</string>
+    <string name="hidden_pin_removed">O PIN foi removido em outro dispositivo.</string>
+    <string name="onboarding_ready_arriving">Sua biblioteca está chegando. As fontes dela estão em “%1$s”.</string>
+    <string name="novel_source_missing_chapters">Instale %1$s para obter a lista de capítulos.</string>
+    <string name="novel_source_missing_chapters_generic">Instale a fonte deste romance para obter a lista de capítulos.</string>
 </resources>

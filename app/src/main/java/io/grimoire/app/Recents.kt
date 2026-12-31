@@ -1,5 +1,7 @@
 package io.grimoire.app
 
+import android.os.PowerManager
+import android.os.Build
 import android.app.Activity
 import android.app.Application
 import android.graphics.drawable.ColorDrawable
@@ -73,13 +75,67 @@ internal class Recents @Inject constructor(
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 }
 
+/**
+ * Whether hidden categories are open, or were until the screen went off: the screen-off lock can
+ * come before the pause, with the old page still drawn. Without a PIN they are never open.
+ */
+@Composable
+private fun MainActivity.rememberHiddenShown(): () -> Boolean {
+    val power = getSystemService(PowerManager::class.java)
+    var shown by remember { mutableStateOf(hiddenAuth.isUnlocked.value) }
+    LaunchedEffect(Unit) {
+        hiddenAuth.isUnlocked.collect { open -> if (open || power.isInteractive) shown = open }
+    }
+    DisposableEffect(Unit) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) shown = hiddenAuth.isUnlocked.value
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    return { shown || hiddenAuth.isUnlocked.value }
+}
+
+/** Before Android 13: the same cover for the time the screen is off, until the locked page is composed. */
+@Composable
+internal fun MainActivity.CoverWhileScreenOff() {
+    val background by rememberUpdatedState(MaterialTheme.colorScheme.background.toArgb())
+    var uncover by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val hiddenShown = rememberHiddenShown()
+    DisposableEffect(Unit) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && uncover == null && hiddenShown() &&
+                !getSystemService(PowerManager::class.java).isInteractive
+            ) {
+                uncover = coverWindows(background)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            uncover?.invoke()
+        }
+    }
+    val state by lifecycle.currentStateAsState()
+    val covered = uncover ?: return
+    if (state != Lifecycle.State.RESUMED) return
+    LaunchedEffect(covered) {
+        // One frame to recompose, and the next is drawn without the cover.
+        withFrameNanos { }
+        withFrameNanos { }
+        covered()
+        uncover = null
+    }
+}
+
 // Android can snapshot the whole task when another app owns the top activity.
 // Cover our windows, including dialogs, without detaching the page or changing focus.
-@RequiresApi(33)
 private fun MainActivity.coverWindows(color: Int): () -> Unit {
     val decor = window.decorView
     val token = (decor.layoutParams as? WindowManager.LayoutParams)?.token
-    val restore = WindowInspector.getGlobalWindowViews().filter { root ->
+    // Dialogs can only be found from Android 10 on.
+    val roots = if (Build.VERSION.SDK_INT >= 29) WindowInspector.getGlobalWindowViews() else listOf(decor)
+    val restore = roots.filter { root ->
         val owner = (root.layoutParams as? WindowManager.LayoutParams)?.token
         root === decor || owner != null && (owner == token || owner == decor.windowToken)
     }.map { root ->
@@ -101,9 +157,11 @@ private fun MainActivity.coverWindows(color: Int): () -> Unit {
 internal fun MainActivity.RestoreRecentsPicture(pictures: RecentsPictures<Activity>) {
     val background by rememberUpdatedState(MaterialTheme.colorScheme.background.toArgb())
     var uncover by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val hiddenShown = rememberHiddenShown()
     DisposableEffect(pictures) {
         fun coverIfNeeded() {
-            if (uncover == null && pictures.session.value.unlocked && pictures.frame.value == null) {
+            val screenOff = !getSystemService(PowerManager::class.java).isInteractive
+            if (uncover == null && (screenOff && hiddenShown() || pictures.session.value.unlocked && pictures.frame.value == null)) {
                 uncover = coverWindows(background)
             }
         }

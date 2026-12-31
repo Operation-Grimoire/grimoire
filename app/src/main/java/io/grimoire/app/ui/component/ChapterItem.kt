@@ -59,6 +59,7 @@ fun ChapterItem(
     onRedownload: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Unspecified,
+    note: String? = null,
 ) {
     ChapterRow(
         name = chapter.name,
@@ -87,6 +88,7 @@ fun ChapterItem(
         },
         onLongClick = onToggleSelection,
         modifier = modifier,
+        note = note,
     )
 }
 

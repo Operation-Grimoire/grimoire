@@ -27,6 +27,12 @@ class HiddenCategoriesPreferences @Inject constructor(store: PreferenceStore) {
      */
     val pinUnsent = store.getBoolean("hidden_pin_unsent", false)
 
+    /**
+     * Another device or the website changed or removed the PIN, and it has not been entered or set
+     * here since. Never synced.
+     */
+    val pinChanged = store.getBoolean("hidden_pin_changed", false)
+
     /** Stays on this device. */
     val biometricEnabled = store.getBoolean("hidden_biometric_enabled", false)
 }

@@ -542,6 +542,8 @@ class NovelDetailViewModel @Inject constructor(
     val nuSearching: StateFlow<Boolean> = _nuSearching.asStateFlow()
 
     private var cachedNovelId: Long = -1L
+    /** The source did not give the book's details, so a retry asks for them again. */
+    private var detailsFailed = false
     private var loadJob: Job? = null
     private var nuJob: Job? = null
     private var nuSearchJob: Job? = null
@@ -883,6 +885,7 @@ class NovelDetailViewModel @Inject constructor(
     private var pendingDetails: Novel? = null
 
     fun retryChapters() {
+        if (detailsFailed) return retryNovel()
         if (isLocal || !canUseSavedBook) return
         val src = source ?: return
         val novel = pendingDetails ?: _novel.value.takeIf { it.initialized } ?: return
@@ -939,6 +942,13 @@ class NovelDetailViewModel @Inject constructor(
             }
         }
 
+        // A book that is here already, say one sync brought, shows at once and whatever the source says.
+        novelDao.catalogBook(canonicalSourceId, novelUrl)?.takeIf { it.novel.title.isNotBlank() }?.let { book ->
+            cachedNovelId = book.novel.id
+            _liveNovelId.value = cachedNovelId
+            show(book, details = true)
+            _isLoadingNovel.value = false
+        }
         fetchFromNetwork(src, userAsked = forceRefresh)
     }
 
@@ -976,6 +986,8 @@ class NovelDetailViewModel @Inject constructor(
         _novelError.value = null
         _novelErrorNeedsSource.value = false
         _cloudflareBlocked.value = false
+        _chaptersError.value = null
+        detailsFailed = false
 
         val full = runCatching {
             val novel = src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
@@ -1003,7 +1015,13 @@ class NovelDetailViewModel @Inject constructor(
             if (e.storageFull()) downloadManager.pauseForSpace()
             if (e is CloudflareException) _cloudflareBlocked.value = true
             Log.w(TAG, "Loading novel failed", e)
-            _novelError.value = localizedContext.loadErrorMessage(e)
+            // With the book here and no list of it, only the list is missing: say it where the list is.
+            if (_book.value?.novel?.title.isNullOrBlank() || hasChapterList()) {
+                _novelError.value = localizedContext.loadErrorMessage(e)
+            } else {
+                detailsFailed = true
+                _chaptersError.value = localizedContext.chaptersErrorMessage(e)
+            }
         }.getOrNull()
 
         _isLoadingNovel.value = false
@@ -1011,6 +1029,8 @@ class NovelDetailViewModel @Inject constructor(
         // user downloads the book (see downloadBook()).
         if (full != null && src !is EpubSource) fetchChapters(request, src, full, userAsked)
     }
+
+    private suspend fun hasChapterList() = cachedNovelId > 0L && chapterDao.getChaptersOnce(cachedNovelId).isNotEmpty()
 
     private suspend fun fetchChapters(src: Source, novel: Novel, userAsked: Boolean) =
         chapterLists.requests.fetch(canonicalSourceId, novelUrl) { request ->
@@ -1075,7 +1095,8 @@ class NovelDetailViewModel @Inject constructor(
             if (e is CloudflareException) _cloudflareBlocked.value = true
             if (e.storageFull()) downloadManager.pauseForSpace()
             Log.w(TAG, "Loading chapters failed", e)
-            _chaptersError.value = localizedContext.loadErrorMessage(e)
+            _chaptersError.value =
+                if (hasChapterList()) localizedContext.loadErrorMessage(e) else localizedContext.chaptersErrorMessage(e)
         }
 
         _isLoadingChapters.value = false

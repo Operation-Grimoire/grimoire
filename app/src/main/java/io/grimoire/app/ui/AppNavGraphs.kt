@@ -1,5 +1,6 @@
 package io.grimoire.app.ui
 
+import io.grimoire.app.data.book.LOCAL_PKG
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -449,7 +450,10 @@ internal fun NavGraphBuilder.settingsGraph(navController: NavHostController) {
             DataSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
         settingsPage(route = ROUTE_SETTINGS_PRIVACY) {
-            PrivacySettingsScreen(onNavigateBack = { navController.popBackStack() })
+            PrivacySettingsScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToHiddenCategories = { navController.navigate(ROUTE_SETTINGS_HIDDEN) },
+            )
         }
         settingsPage(route = ROUTE_SETTINGS_LIBRARY_UPDATE) {
             LibraryUpdateSettingsScreen(onNavigateBack = { navController.popBackStack() })
@@ -662,6 +666,20 @@ internal fun NavGraphBuilder.novelDetailDestinations(navController: NavHostContr
     }
 }
 
+/**
+ * Leaves the reader of a hidden book that was not unlocked. An imported book has no public page, so
+ * its book page under the reader would only ask for the PIN again: that one is left too.
+ */
+internal fun NavHostController.leaveLockedReader(pkg: String?, novelUrl: String?) {
+    popBackStack()
+    val under = currentBackStackEntry ?: return
+    if (pkg == LOCAL_PKG && under.destination.route == ROUTE_NOVEL_DETAIL &&
+        under.arguments?.getString("pkg") == pkg && under.arguments?.getString("url") == novelUrl
+    ) {
+        popBackStack()
+    }
+}
+
 internal fun NavGraphBuilder.readerDestinations(navController: NavHostController) {
     composable(
         route = ROUTE_READER,
@@ -674,9 +692,14 @@ internal fun NavGraphBuilder.readerDestinations(navController: NavHostController
             // Opened to go on where the novel was left, and not for this chapter as such.
             navArgument("continued") { type = NavType.BoolType; defaultValue = false },
         ),
-    ) {
+    ) { entry ->
         ReaderScreen(
             onNavigateBack = { navController.popBackStack() },
+            onCancelLocked = {
+                navController.leaveLockedReader(
+                    entry.arguments?.getString("pkg"), entry.arguments?.getString("novelUrl"),
+                )
+            },
             onOpenBook = { pkg, url, sourceId ->
                 navController.navigate("novel?pkg=${Uri.encode(pkg)}&url=${Uri.encode(url)}&sourceId=$sourceId") {
                     popUpTo(ROUTE_READER) { inclusive = true }

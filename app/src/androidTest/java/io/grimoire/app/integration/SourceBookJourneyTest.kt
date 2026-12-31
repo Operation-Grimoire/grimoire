@@ -48,6 +48,7 @@ import io.grimoire.ui.theme.ThemeMode
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -176,13 +177,13 @@ class SourceBookJourneyTest {
                     }
                 }
             }
-            waitFor("Choose per book")
+            waitFor("Books you import are always saved.")
             pictures("01-setting-off")
-            tap("Save books automatically")
-            waitFor("New downloads only")
+            tap("Save books from sources automatically")
+            compose.waitUntil(25_000) { runBlocking { pref.changes().first() } }
             pictures("02-setting-on")
-            tap("Save books automatically")
-            waitFor("Choose per book")
+            tap("Save books from sources automatically")
+            compose.waitUntil(25_000) { runBlocking { !pref.changes().first() } }
             compose.onNodeWithText("What syncs").performScrollTo().performClick()
             val books = "EPUB and TXT books in your Book Locker"
             waitFor(books)

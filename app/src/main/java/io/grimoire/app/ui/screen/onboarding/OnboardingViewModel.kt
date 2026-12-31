@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.onboarding
 
+import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.dao.NovelDao
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -68,6 +70,7 @@ class OnboardingViewModel @Inject constructor(
     private val tourController: TourController,
     private val accountSync: AccountSync,
     private val syncNetwork: SyncNetwork,
+    novelDao: NovelDao,
 ) : ViewModel() {
 
     /**
@@ -110,6 +113,19 @@ class OnboardingViewModel @Inject constructor(
         analyticsPreferences.crashReportsEnabled.stateIn(viewModelScope)
     val usageAnalyticsEnabled: StateFlow<Boolean> =
         analyticsPreferences.usageAnalyticsEnabled.stateIn(viewModelScope)
+
+    private var firstSyncDone = false
+
+    /**
+     * An account's library is on its way, or has come: the last page says so rather than to add first
+     * books. On its way only while the first sync runs; a new account and a sync that is off or fails
+     * bring nothing.
+     */
+    val libraryArriving: StateFlow<Boolean> = combine(accountSync.state, novelDao.getFavoriteKeys()) { account, books ->
+        val signedIn = account.account is AccountState.SignedIn
+        firstSyncDone = signedIn && (firstSyncDone || account.sync is SyncStatus.Synced)
+        signedIn && (books.any { it.sourceId != LOCAL_SOURCE_ID } || (!firstSyncDone && account.sync is SyncStatus.Syncing))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _restoreState = MutableStateFlow<OnboardingRestoreState>(OnboardingRestoreState.Idle)
     val restoreState: StateFlow<OnboardingRestoreState> = _restoreState.asStateFlow()

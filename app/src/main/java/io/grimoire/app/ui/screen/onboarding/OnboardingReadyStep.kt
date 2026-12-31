@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.onboarding
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
 import io.grimoire.app.ui.component.launchPicker
@@ -48,6 +50,7 @@ internal fun OnboardingReadyStep(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val libraryArriving by viewModel.libraryArriving.collectAsState()
     val bookPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -68,7 +71,11 @@ internal fun OnboardingReadyStep(
         OnboardingStepHeader(
             icon = AppIcons.CheckCircle,
             title = stringResource(R.string.onboarding_ready_title),
-            subtitle = stringResource(R.string.onboarding_ready_subtitle),
+            subtitle = if (libraryArriving) {
+                stringResource(R.string.onboarding_ready_arriving, stringResource(R.string.extsync_card_title))
+            } else {
+                stringResource(R.string.onboarding_ready_subtitle)
+            },
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

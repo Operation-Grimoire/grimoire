@@ -88,6 +88,7 @@ TESTS = (
     "recentsWaitsForAPublicFrameAfterRelock",
     "coverStartsEvenWhenThePageIsComposedAfterPause",
     "aRelockCoversAnOpenHiddenChapterUntilUnlock",
+    "theScreenTurningOffLocksAtOnceAndKeepsThePlace",
     "aHiddenShelfCannotBeRestoredFromItsOldNoticeAfterLocking",
     "shelfVisibilityActionsNameTheShelfAndChangeAfterATap",
     "manageCategoriesKeepsLockedShelvesPrivateAndShowsHidingWithoutAPin",

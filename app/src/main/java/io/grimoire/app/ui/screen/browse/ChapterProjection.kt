@@ -51,7 +51,7 @@ internal fun findJumpIndex(chapters: List<ChapterEntity>, target: Int): Int {
 /** The rows of the detail page above its chapters, in order. */
 internal enum class DetailItem {
     ERROR, HEADER, ACTIONS, GENRES, DESCRIPTION, BOOK_LOCKER, EPUB_DOWNLOAD,
-    NOVEL_UPDATES, CHAPTER_CONTROLS, CHAPTERS_ERROR, LOCKED_BANNER,
+    NOVEL_UPDATES, SOURCE_MISSING, CHAPTER_CONTROLS, CHAPTERS_ERROR, LOCKED_BANNER,
 }
 
 /**
@@ -69,6 +69,7 @@ internal fun detailItems(
     showChapterControls: Boolean,
     hasChaptersError: Boolean,
     showLockedBanner: Boolean,
+    showSourceMissing: Boolean = false,
 ): List<DetailItem> = buildList {
     if (hasError) add(DetailItem.ERROR)
     if (!hasNovel) return@buildList
@@ -79,6 +80,7 @@ internal fun detailItems(
     if (showBookLocker) add(DetailItem.BOOK_LOCKER)
     if (showEpubDownload) add(DetailItem.EPUB_DOWNLOAD)
     if (showNovelUpdates) add(DetailItem.NOVEL_UPDATES)
+    if (showSourceMissing) add(DetailItem.SOURCE_MISSING)
     if (showChapterControls) add(DetailItem.CHAPTER_CONTROLS)
     if (hasChaptersError) add(DetailItem.CHAPTERS_ERROR)
     if (showLockedBanner) add(DetailItem.LOCKED_BANNER)

@@ -725,4 +725,10 @@
     <string name="novel_start_chapter">Почати розділ %1$s</string>
     <string name="novel_continue_named">Продовжити: %1$s</string>
     <string name="novel_start_named">Почати: %1$s</string>
+    <string name="novel_chapters_offline">Для списку розділів потрібне з’єднання.</string>
+    <string name="hidden_pin_changed">PIN-код змінився відтоді, як ви використовували його тут.</string>
+    <string name="hidden_pin_removed">PIN-код видалено на іншому пристрої.</string>
+    <string name="onboarding_ready_arriving">Ваша бібліотека вже в дорозі. Її джерела — у розділі «%1$s».</string>
+    <string name="novel_source_missing_chapters">Встановіть %1$s, щоб отримати список розділів.</string>
+    <string name="novel_source_missing_chapters_generic">Встановіть джерело цього роману, щоб отримати список розділів.</string>
 </resources>

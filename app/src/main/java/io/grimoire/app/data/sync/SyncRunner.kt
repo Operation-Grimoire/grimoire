@@ -1,6 +1,7 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.syncedChapterUrl
+import io.grimoire.app.data.local.dao.HISTORY_LISTED
 import io.grimoire.app.data.reading.DeferredChapterRelease
 import io.grimoire.reading.sync.BookStorageExceededException
 import io.grimoire.reading.sync.SyncPause
@@ -897,6 +898,33 @@ class SyncRunner(
     suspend fun resumeFor(sourceId: Long, novelUrl: String): SyncRecord.Resume? =
         resumeTargetFor(sourceId, novelUrl)?.resume
 
+    /**
+     * Whether the account's place stands over what History says was opened here. Not before a full pull has
+     * ended, when the account's place may be old; not before what was read here while signed out has had its
+     * say; not for a book outside the library, whose openings are not sent; and not over a chapter that could
+     * not be sent, such as one of a shared link.
+     */
+    private fun followsAccount(sql: SyncSql, sourceId: Long, novelUrl: String, guard: ExchangeBook?): Boolean {
+        if (sql.query("SELECT fullResync FROM sync_state LIMIT 1") { it.long(0) }.firstOrNull() != 0L) return false
+        val novel = sql.query(
+            "SELECT id FROM novels WHERE sourceId = ? AND url = ? AND favorite = 1", listOf(sourceId, novelUrl),
+        ) { it.long(0)!! }.firstOrNull() ?: return false
+        if (sql.query(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sync_changes'",
+            ) { it }.isNotEmpty() && sql.query(
+                "SELECT 1 FROM sync_changes WHERE kind = '${LibraryMirror.RESUME}' AND localId = ? AND field = '${LibraryMirror.BACKFILL}' LIMIT 1",
+                listOf(novel),
+            ) { it }.isNotEmpty()
+        ) {
+            return false
+        }
+        val opened = sql.query(
+            "SELECT chapterUrl FROM reading_history WHERE novelId = ? AND $HISTORY_LISTED ORDER BY openedAt DESC, id DESC LIMIT 1",
+            listOf(novel),
+        ) { it.text(0)!! }.firstOrNull() ?: return false // Nothing here to stand over.
+        return syncedChapterUrl(opened) != null && guard?.blocked(opened) == null
+    }
+
     /** Like [resumeFor], also reporting when an adopted remote resume takes precedence over local history. */
     suspend fun resumeTargetFor(sourceId: Long, novelUrl: String): SyncedResume? {
         val wireSource = LibraryMirror.wireSource(sourceId, novelUrl) ?: return null
@@ -910,7 +938,7 @@ class SyncRunner(
             val here = sql.query("SELECT deviceId FROM sync_state LIMIT 1") { it.text(0) }.firstOrNull()
                 ?: return@transaction null
             if ("sync_outbox" in tables && sql.query(
-                    "SELECT 1 FROM sync_outbox WHERE kind = ? AND record = ? AND rejection IS NULL LIMIT 1",
+                    "SELECT 1 FROM sync_outbox WHERE kind = ? AND record = ? LIMIT 1",
                     listOf(RecordKind.RESUME.name, novelId),
                 ) { it }.isNotEmpty()
             ) {
@@ -968,7 +996,8 @@ class SyncRunner(
                     ),
                     preferOverHistory = true,
                 )
-                stored != null -> SyncedResume(stored, preferOverHistory = false)
+                // With nothing of this device's own waiting, Continue follows the account, whatever the clocks say.
+                stored != null -> SyncedResume(stored, preferOverHistory = followsAccount(sql, sourceId, novelUrl, guard))
                 else -> null
             }
         }

@@ -1,7 +1,6 @@
 <resources>
-    <string name="source_book_auto">Save books automatically</string>
-    <string name="source_book_choose">Choose per book</string>
-    <string name="source_book_new_only">New downloads only</string>
+    <string name="source_book_auto">Save books from sources automatically</string>
+    <string name="source_book_imports_saved">Books you import are always saved.</string>
     <string name="source_book_delete_warning">This is the only copy of the book. Your reading place and marks will stay.</string>
     <string name="source_book_delete_unknown">Couldn\'t check your Book Locker. This may be the only copy of the book. Your reading place and marks will stay.</string>
     <string name="source_book_delete_other_edition">Your Book Locker has another edition of this book. Your reading place and marks will stay.</string>

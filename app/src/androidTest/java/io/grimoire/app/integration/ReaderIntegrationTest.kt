@@ -1155,6 +1155,35 @@ class ReaderIntegrationTest {
         }
     }
 
+    @Test fun theScreenTurningOffLocksAtOnceAndKeepsThePlace() = journey("screen-off") {
+        val hidden = bindings.hiddenCategories()
+        io {
+            hidden.setPin("8074")
+            db.categoryDao().upsert(CategoryEntity(id = 7, name = "Private", isHidden = true))
+            db.novelDao().updateCategory(1, 7)
+        }
+        hidden.unlock()
+        try {
+            openFirst()
+            repeat(2) { swipe() }
+            shell("input keyevent KEYCODE_SLEEP")
+            compose.waitUntil(10_000) { !hidden.isUnlocked.value }
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell("wm dismiss-keyguard")
+            waitText(context.getString(R.string.unlock_hidden_categories))
+            compose.onNodeWithText("Integration paragraph", substring = true).assertDoesNotExist()
+            // One prompt, and the place reached before the screen went off.
+            compose.onAllNodesWithText(context.getString(R.string.library_pin)).assertCountEquals(1)
+            compose.waitUntil(15_000) { (checkpoint()?.position as? AnchorPosition.Block)?.ordinal?.let { it > 0 } == true }
+            hidden.unlock()
+            waitText("Integration paragraph", substring = true)
+        } finally {
+            shell("input keyevent KEYCODE_WAKEUP")
+            shell("wm dismiss-keyguard")
+            io { hidden.clearPin() }
+        }
+    }
+
     @Test fun aHiddenShelfCannotBeRestoredFromItsOldNoticeAfterLocking() = journey("relock") {
         val hidden = bindings.hiddenCategories()
         val shelf = CategoryEntity(id = 7, name = "Private", order = 1, isHidden = true)

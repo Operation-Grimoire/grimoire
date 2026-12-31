@@ -78,11 +78,17 @@ class HiddenCategoriesAuthManager internal constructor(
     }
     val biometricEnabled: Flow<Boolean> = preferences.biometricEnabled.changes()
 
+    /** The PIN was changed or removed elsewhere since it was last entered or set here. */
+    val pinChanged: Flow<Boolean> = preferences.pinChanged.changes()
+
     /** Sets a new PIN (4 to 8 ASCII digits) and sends it to the account's other devices. */
     suspend fun setPin(pin: String) {
         val hash = withContext(work) { HiddenPin.create(pin, random) }
         try {
-            mutex.withLock { changeLocked(HiddenLock.enabled(hash)) { savePin(hash) } }
+            mutex.withLock {
+                changeLocked(HiddenLock.enabled(hash)) { savePin(hash) }
+                preferences.pinChanged.set(false)
+            }
         } finally {
             // Also when the save here failed: what was queued goes all the same.
             sync.requestSync()
@@ -90,7 +96,11 @@ class HiddenCategoriesAuthManager internal constructor(
     }
 
     /** Whether [pin] is the PIN. A PIN from before synced PINs is re-hashed when it is. */
-    suspend fun verifyPin(pin: String): Boolean {
+    suspend fun verifyPin(pin: String): Boolean = matchesPin(pin).also { matches ->
+        if (matches && preferences.pinChanged.changes().first()) preferences.pinChanged.set(false)
+    }
+
+    private suspend fun matchesPin(pin: String): Boolean {
         val legacy = when (val local = mutex.withLock { local() }) {
             is Local.Pbkdf2 -> return withContext(work) { HiddenPin.verify(pin, local.hash) }
             is Local.Legacy -> local
@@ -132,6 +142,7 @@ class HiddenCategoriesAuthManager internal constructor(
                     clearLegacy()
                     preferences.biometricEnabled.set(false)
                 }
+                preferences.pinChanged.set(false)
             }
         } finally {
             sync.requestSync()
@@ -261,6 +272,8 @@ class HiddenCategoriesAuthManager internal constructor(
                     // the process die between, the next reconcile takes it again rather than
                     // sending the old PIN here over the account's newer lock.
                     if (!local.matches(record)) {
+                        // Before the PIN is taken: a process that dies between still says so.
+                        if (local != Local.None) preferences.pinChanged.set(true)
                         adopt(record)
                         lock()
                     }

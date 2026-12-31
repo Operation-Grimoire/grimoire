@@ -1,5 +1,8 @@
 package io.grimoire.app.ui.screen.browse
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,8 +69,7 @@ internal fun MissingSourceDialog(
     onOpenExtensions: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val installing = installState is InstallState.Queued || installState is InstallState.Downloading ||
-        installState is InstallState.Verifying || installState is InstallState.Installing
+    val installing = installState.isRunning()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.novel_source_missing_title)) },
@@ -99,6 +101,43 @@ internal fun MissingSourceDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         },
     )
+}
+
+private fun InstallState?.isRunning() = this is InstallState.Queued || this is InstallState.Downloading ||
+    this is InstallState.Verifying || this is InstallState.Installing
+
+/** Stands where the chapters would be: why there are none, and the way to them. */
+@Composable
+internal fun MissingSourceChapters(
+    sourceName: String?,
+    canInstall: Boolean,
+    installState: InstallState?,
+    onInstall: () -> Unit,
+    onOpenExtensions: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val installing = installState.isRunning()
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+    ) {
+        Text(
+            sourceName?.let { stringResource(R.string.novel_source_missing_chapters, it) }
+                ?: stringResource(R.string.novel_source_missing_chapters_generic),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        if (installing) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (installState is InstallState.Error) {
+            Text(installState.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        FilledTonalButton(enabled = !installing, onClick = if (canInstall) onInstall else onOpenExtensions) {
+            Text(stringResource(if (canInstall) R.string.action_install else R.string.action_open_extensions))
+        }
+    }
 }
 
 /**

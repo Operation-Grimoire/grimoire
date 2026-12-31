@@ -1,14 +1,18 @@
 package io.grimoire.app.ui.screen.library
 
+import androidx.lifecycle.withResumed
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -112,6 +117,29 @@ internal fun rememberHiddenCategoriesUnlockState(
     }
 }
 
+/**
+ * Whether another device or the website changed or removed the PIN since it was last used here.
+ * Provided at the app root, so that every place that asks for the PIN says so.
+ */
+val LocalHiddenPinChanged = staticCompositionLocalOf { false }
+
+/** Whether that left this device without a PIN: it was removed. */
+val LocalHiddenPinRemoved = staticCompositionLocalOf { false }
+
+/** Says only that the PIN changed or is gone, never anything about the PIN itself. */
+@Composable
+internal fun HiddenPinChangedNote(modifier: Modifier = Modifier) {
+    if (LocalHiddenPinChanged.current) {
+        Text(
+            stringResource(
+                if (LocalHiddenPinRemoved.current) R.string.hidden_pin_removed else R.string.hidden_pin_changed,
+            ),
+            modifier = modifier,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
 /** PIN field, with fingerprint or face offered first when the user turned that on. */
 @Composable
 internal fun HiddenCategoriesUnlockForm(state: HiddenCategoriesUnlockState, biometricEnabled: Boolean) {
@@ -120,8 +148,11 @@ internal fun HiddenCategoriesUnlockForm(state: HiddenCategoriesUnlockState, biom
     val title = stringResource(R.string.unlock_hidden_categories)
     var biometricAttempted by rememberSaveable { mutableStateOf(false) }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(canUseBiometric) {
         if (canUseBiometric && !biometricAttempted) {
+            // The screen turning off locks, and can bring this up while nothing is on the screen.
+            lifecycle.withResumed { }
             biometricAttempted = true
             // A dismissed prompt falls through to the PIN field.
             context.findFragmentActivity()?.let { state.promptBiometric(it, title, showError = false) }
@@ -129,6 +160,7 @@ internal fun HiddenCategoriesUnlockForm(state: HiddenCategoriesUnlockState, biom
     }
 
     Column {
+        HiddenPinChangedNote(Modifier.padding(bottom = 8.dp))
         val error = state.error
         OutlinedTextField(
             value = state.pin,

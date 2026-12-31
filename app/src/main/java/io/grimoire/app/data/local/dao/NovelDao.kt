@@ -42,6 +42,13 @@ interface NovelDao {
     @Query("SELECT * FROM novels WHERE favorite = 1 ORDER BY title ASC")
     fun getFavorites(): Flow<List<NovelEntity>>
 
+    /** Library books that have no chapter here yet. Imported books (source 0) have theirs in the file. */
+    @Query(
+        "SELECT * FROM novels WHERE favorite = 1 AND sourceId != 0 " +
+            "AND NOT EXISTS (SELECT 1 FROM chapters WHERE chapters.novelId = novels.id)",
+    )
+    fun observeFavoritesWithoutChapters(): Flow<List<NovelEntity>>
+
     @Query("SELECT * FROM novels")
     suspend fun getAll(): List<NovelEntity>
 

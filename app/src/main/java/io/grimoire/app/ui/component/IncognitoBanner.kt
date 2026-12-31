@@ -22,7 +22,7 @@ import io.grimoire.app.R
 /**
  * Strip shown above the browsing screens and History while incognito is on, because those are
  * where a missing history entry would surprise. Tapping it opens More, where incognito is
- * turned off. The reader stays free of it. This is the content row only (below the status bar). The host (AppNavigation) draws the matching status-bar background
+ * turned off. The reader keeps its page free of it and says so with its controls. This is the content row only (below the status bar). The host (AppNavigation) draws the matching status-bar background
  * and handles the inset so this strip can animate its height without the status bar jumping.
  */
 @Composable
