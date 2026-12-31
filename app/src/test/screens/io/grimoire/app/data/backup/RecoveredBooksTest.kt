@@ -20,6 +20,33 @@ class RecoveredBooksTest : AndroidJvmTest() {
     @Test fun freshLibraryKeepsOriginalsUntilTheLastDamagedCopyIsDeleted() = checkReset(false)
     @Test fun restoreFindsTheOriginalAndMergesProgressAfterStartupCleanup() = checkReset(true)
 
+    @Test fun unreadableOriginalIsKeptAndOnlyDatabaseErrorsAbortTheRestore() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            context.noBackupFilesDir.resolve("damaged-copy").mkdirs()
+            val files = BookFileStore(context)
+            val urls = listOf("First text", "   ", "Last text").map { text ->
+                val staged = files.stage(text.byteInputStream(), LocalBookFormat.TXT)
+                assertTrue(files.keep(staged))
+                staged.novelUrl
+            }
+            val importer = BookImporter(context, db, ChapterImageStore(context), files)
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("CREATE TRIGGER stop BEFORE INSERT ON novels WHEN EXISTS (SELECT 1 FROM novels) " +
+                "BEGIN SELECT RAISE(ABORT,'stop'); END")
+            assertTrue(runCatching { importer.restoreWithOriginals(urls) {} }.isFailure)
+            assertTrue(db.novelDao().getAll().isEmpty())
+            sql.execSQL("DROP TRIGGER stop")
+            val restored = importer.restoreWithOriginals(urls) {
+                db.novelDao().getAll().map { it.url }.toSet()
+            }
+            assertEquals(setOf(urls.first(), urls.last()), restored)
+            assertEquals("   ", files.original(urls[1])!!.readText())
+        } finally {
+            db.close()
+        }
+    }
+
     private fun checkReset(restore: Boolean) = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .addCallback(SYNC_SCHEMA_CALLBACK).allowMainThreadQueries().build()

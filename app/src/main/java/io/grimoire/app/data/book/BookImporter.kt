@@ -216,12 +216,26 @@ class BookImporter @Inject constructor(
                     val key = LocalBooks.parse(url) ?: continue
                     if (novelDao.getBySourceUrl(LOCAL_SOURCE_ID, url) != null) continue
                     val file = files.original(url) ?: continue
-                    if (LocalBooks.sha256(file) != key.sha256) continue
-                    importOriginal(url, null).getOrThrow()
+                    val parsed = try {
+                        if (LocalBooks.sha256(file) != key.sha256) continue
+                        parseOriginal(file, key.format, null)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        Log.w("BookImporter", "Skipping unreadable original: " + failure.javaClass.simpleName)
+                        continue
+                    }
+                    // A failed write rolls back the entire restore, unlike a single bad input file.
+                    persist(parsed, LOCAL_SOURCE_ID, url, favorite = false, markRead = false, keyed = key.format)
                 }
                 restore()
             }
         }
+    }
+
+    private fun parseOriginal(file: File, format: LocalBookFormat, name: String?): ParsedBook = when (format) {
+        LocalBookFormat.EPUB -> EpubParser.parse(file, name).withEachPlaceOnce()
+        LocalBookFormat.TXT -> TxtParser.parse(file, name)
     }
 
     /** Caller owns [BookFileStore.changes] through publication and rollback. */
@@ -229,10 +243,7 @@ class BookImporter @Inject constructor(
         importing(BookImportFailure.ADD_FAILED) {
             val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
             val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
-            val parsed = when (key.format) {
-                LocalBookFormat.EPUB -> EpubParser.parse(original, originalName).withEachPlaceOnce()
-                LocalBookFormat.TXT -> TxtParser.parse(original, originalName)
-            }
+            val parsed = parseOriginal(original, key.format, originalName)
             val existing = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, novelUrl)
             persist(
                 // A title the user or another device gave stays.
