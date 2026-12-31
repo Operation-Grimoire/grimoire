@@ -239,6 +239,7 @@
     <string name="upgrade_copy">更新前的备份（约 %1$s）</string>
     <string name="upgrade_copy_info">此文件可能包含隐藏的书籍和私密阅读记录。卸载 Grimoire 前，请先保存一份副本。</string>
     <string name="upgrade_delete_damaged">要从此设备删除损坏的书库文件吗？</string>
+    <string name="upgrade_delete_imports">删除最后一份损坏的副本时，也会删除当前书库中没有的已导入书籍。</string>
     <string name="upgrade_restore_date">备份时间为 %1$s</string>
     <string name="upgrade_delete_copy">要从此设备删除这份备份吗？</string>
     <string name="upgrade_delete_failed">无法删除备份。</string>

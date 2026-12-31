@@ -9,6 +9,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.app.GrimoireApp
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.BookImporter
+import io.grimoire.app.data.book.BookFileStore
+import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -39,7 +42,7 @@ class CategoryRestoreTest {
                     else transform(data.value).also { data.value = it }
             }
             val manager = BackupManager(app, db.novelDao(), db.categoryDao(), db.repoDao(), db.nuBookmarkDao(),
-                prefs, db, app.sourceIdMigrator)
+                prefs, db, app.sourceIdMigrator, BookImporter(app, db, ChapterImageStore(app), BookFileStore(app)))
             db.categoryDao().upsert(CategoryEntity(name = "Default", isDefault = true))
             file.writeText(Json.encodeToString(BackupFile(
                 createdAt = 1,
@@ -74,7 +77,7 @@ class CategoryRestoreTest {
                     transform(data.value).also { data.value = it }
             }
             val manager = BackupManager(app, db.novelDao(), db.categoryDao(), db.repoDao(), db.nuBookmarkDao(),
-                prefs, db, app.sourceIdMigrator)
+                prefs, db, app.sourceIdMigrator, BookImporter(app, db, ChapterImageStore(app), BookFileStore(app)))
             db.categoryDao().upsert(CategoryEntity(name = "Default", isDefault = true))
             val visible = db.categoryDao().upsert(CategoryEntity(name = "Reading", order = 1))
             val url = "txt:sha256:" + "a".repeat(64)

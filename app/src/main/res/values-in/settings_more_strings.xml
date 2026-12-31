@@ -240,6 +240,7 @@
     <string name="upgrade_copy">Cadangan sebelum pembaruan (sekitar %1$s)</string>
     <string name="upgrade_copy_info">File ini mungkin berisi buku tersembunyi dan aktivitas membaca pribadi. Simpan salinan sebelum menghapus instalasi Grimoire.</string>
     <string name="upgrade_delete_damaged">Hapus berkas koleksi yang rusak dari perangkat ini?</string>
+    <string name="upgrade_delete_imports">Menghapus salinan rusak terakhir juga akan menghapus buku impor yang tidak ada di perpustakaan Anda saat ini.</string>
     <string name="upgrade_restore_date">Cadangan dari %1$s</string>
     <string name="upgrade_delete_copy">Hapus cadangan ini dari perangkat?</string>
     <string name="upgrade_delete_failed">Cadangan tidak dapat dihapus.</string>

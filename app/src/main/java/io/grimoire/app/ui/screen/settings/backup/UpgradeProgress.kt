@@ -216,6 +216,7 @@ private fun CopyFile(file: File, raw: Boolean, snackbar: SnackbarHostState, miss
         AlertDialog(
             onDismissRequest = { deleting = false },
             title = { Text(stringResource(if (damaged) R.string.upgrade_delete_damaged else R.string.upgrade_delete_copy)) },
+            text = if (damaged) { { Text(stringResource(R.string.upgrade_delete_imports)) } } else null,
             confirmButton = {
                 Button(onClick = {
                     deleting = false

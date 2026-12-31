@@ -206,6 +206,24 @@ class BookImporter @Inject constructor(
         files.changes.withLock { importOriginal(novelUrl, originalName) }
     }
 
+    /** Rebuild missing local rows from matching originals before merging the saved marks.
+     * Keep the file lock outside Room and publish the book only with its restored category. */
+    internal suspend fun <T> restoreWithOriginals(urls: List<String>, restore: suspend () -> T): T {
+        if (urls.isEmpty() || !files.retainingOriginals()) return database.withTransaction { restore() }
+        return files.changes.withLock {
+            database.withTransaction {
+                for (url in urls.distinct()) {
+                    val key = LocalBooks.parse(url) ?: continue
+                    if (novelDao.getBySourceUrl(LOCAL_SOURCE_ID, url) != null) continue
+                    val file = files.original(url) ?: continue
+                    if (LocalBooks.sha256(file) != key.sha256) continue
+                    importOriginal(url, null).getOrThrow()
+                }
+                restore()
+            }
+        }
+    }
+
     /** Caller owns [BookFileStore.changes] through publication and rollback. */
     internal suspend fun importOriginal(novelUrl: String, originalName: String?): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {

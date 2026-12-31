@@ -9,9 +9,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.documentfile.provider.DocumentFile
-import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.reading.ContinueResets
 import io.grimoire.app.data.sync.RoomSyncDatabase
@@ -90,6 +90,7 @@ class BackupManager @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val database: AppDatabase,
     private val sourceIdMigrator: SourceIdMigrator,
+    private val importer: BookImporter,
 ) {
 
     private val json = Json {
@@ -360,7 +361,8 @@ class BackupManager @Inject constructor(
 
     private suspend fun applyBackup(backup: BackupFile, digest: String, recovery: Boolean): RestoreResult.Success =
         sourceIdMigrator.withRestoreSources(backup.novels.any { it.sourceId != LOCAL_SOURCE_ID }) { sources ->
-            val restored = database.withTransaction {
+            val imports = backup.novels.filter { it.sourceId == LOCAL_SOURCE_ID }.map { it.url }
+            val restored = importer.restoreWithOriginals(imports) {
                 val result = applyDatabaseBackup(backup, sources, digest)
                 if (recovery) database.openHelper.writableDatabase.markLibraryRestored()
                 result

@@ -240,6 +240,7 @@
     <string name="upgrade_copy">更新前のバックアップ（約 %1$s）</string>
     <string name="upgrade_copy_info">このファイルには非表示の本やプライベートな読書履歴が含まれる場合があります。Grimoire をアンインストールする前にコピーを保存してください。</string>
     <string name="upgrade_delete_damaged">破損したライブラリファイルをこの端末から削除しますか？</string>
+    <string name="upgrade_delete_imports">破損した最後のコピーを削除すると、現在のライブラリにないインポート済みの本も削除されます。</string>
     <string name="upgrade_restore_date">%1$s のバックアップ</string>
     <string name="upgrade_delete_copy">このバックアップを端末から削除しますか？</string>
     <string name="upgrade_delete_failed">バックアップを削除できませんでした。</string>

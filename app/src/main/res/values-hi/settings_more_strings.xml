@@ -240,6 +240,7 @@
     <string name="upgrade_copy">अपडेट से पहले का बैकअप (करीब %1$s)</string>
     <string name="upgrade_copy_info">इस फ़ाइल में छिपी किताबें और निजी पठन की जानकारी हो सकती है। Grimoire हटाने से पहले एक कॉपी सहेज लें।</string>
     <string name="upgrade_delete_damaged">इस डिवाइस से लाइब्रेरी की खराब फ़ाइल मिटाएँ?</string>
+    <string name="upgrade_delete_imports">आखिरी खराब कॉपी मिटाने पर वे आयात की गई किताबें भी मिट जाएँगी जो आपकी मौजूदा लाइब्रेरी में नहीं हैं।</string>
     <string name="upgrade_restore_date">%1$s का बैकअप</string>
     <string name="upgrade_delete_copy">इस डिवाइस से यह बैकअप मिटाएँ?</string>
     <string name="upgrade_delete_failed">बैकअप मिटाया नहीं जा सका।</string>

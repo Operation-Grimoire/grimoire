@@ -240,6 +240,7 @@
     <string name="upgrade_copy">Bản sao lưu trước khi cập nhật (khoảng %1$s)</string>
     <string name="upgrade_copy_info">Tệp này có thể chứa sách ẩn và lịch sử đọc riêng tư. Hãy lưu một bản sao trước khi gỡ cài đặt Grimoire.</string>
     <string name="upgrade_delete_damaged">Xóa tệp thư viện bị hỏng khỏi thiết bị này?</string>
+    <string name="upgrade_delete_imports">Khi bạn xóa bản sao bị hỏng cuối cùng, các sách đã nhập không có trong thư viện hiện tại cũng sẽ bị xóa.</string>
     <string name="upgrade_restore_date">Bản sao lưu ngày %1$s</string>
     <string name="upgrade_delete_copy">Xóa bản sao lưu này khỏi thiết bị?</string>
     <string name="upgrade_delete_failed">Không thể xóa bản sao lưu.</string>

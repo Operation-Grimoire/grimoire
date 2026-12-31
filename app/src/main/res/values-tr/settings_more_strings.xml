@@ -240,6 +240,7 @@
     <string name="upgrade_copy">Güncellemeden önceki yedek (yaklaşık %1$s)</string>
     <string name="upgrade_copy_info">Bu dosya gizli kitapları ve özel okuma geçmişini içerebilir. Grimoire uygulamasını kaldırmadan önce bir kopyasını kaydedin.</string>
     <string name="upgrade_delete_damaged">Hasarlı kitaplık dosyası bu cihazdan silinsin mi?</string>
+    <string name="upgrade_delete_imports">Son hasarlı kopyayı silerseniz mevcut kitaplığınızda bulunmayan içe aktarılmış kitaplar da silinir.</string>
     <string name="upgrade_restore_date">%1$s tarihli yedek</string>
     <string name="upgrade_delete_copy">Bu yedek cihazdan silinsin mi?</string>
     <string name="upgrade_delete_failed">Yedek silinemedi.</string>

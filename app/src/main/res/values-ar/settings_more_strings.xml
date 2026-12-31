@@ -296,6 +296,7 @@
     <string name="upgrade_copy">نسخة احتياطية قبل التحديث (نحو %1$s)</string>
     <string name="upgrade_copy_info">قد يتضمن الملف كتبًا مخفية ونشاط القراءة الخاص. احفظ نسخة قبل إزالة Grimoire.</string>
     <string name="upgrade_delete_damaged">هل تريد حذف ملف المكتبة التالف من الجهاز؟</string>
+    <string name="upgrade_delete_imports">يؤدي حذف آخر نسخة تالفة أيضًا إلى حذف الكتب المستوردة غير الموجودة في مكتبتك الحالية.</string>
     <string name="upgrade_restore_date">النسخة الاحتياطية بتاريخ %1$s</string>
     <string name="upgrade_delete_copy">هل تريد حذف هذه النسخة الاحتياطية من الجهاز؟</string>
     <string name="upgrade_delete_failed">تعذّر حذف النسخة الاحتياطية.</string>

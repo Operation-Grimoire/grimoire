@@ -40,17 +40,37 @@ class DownloadRemovalTest : AndroidJvmTest() {
             copies.putAddresses(listOf(ChapterAddress(9, "/book", false, "/old", verifying = true)))
             val all = chapters.removal(rows)
             assertEquals(setOf(1L, 2L, 3L, 5L), all.restricted)
-            db.withTransaction { db.removeDownloads(old, rows) { _, _ -> fail() } }
+            db.removeDownloads(old, rows) { _, _ -> fail() }
             assertNotNull(chapters.getContent(3))
-            db.withTransaction {
-                db.removeDownloads(all, rows) { _, url -> assertNotEquals("/shared", url) }
-            }
+            db.removeDownloads(all, rows) { _, url -> assertNotEquals("/shared", url) }
             for (row in rows) assertNull(chapters.getContent(row.id))
             assertEquals(before, copies.reviewCopies(1).first())
             for (copy in before) {
                 assertEquals(rows.single { it.id == copy.chapterId }.name, copies.readBody(1, copy.bodyId!!)?.content)
             }
             assertTrue(chapters.removal(rows).chapters.isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun interruptedDeletionKeepsPicturesForEveryRemainingText() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            db.novelDao().upsert(NovelEntity(id = 1, sourceId = 9, url = "/book", title = "Book"))
+            val rows = (1L..6L).map { ChapterEntity(it, 1, "/$it", "Part $it", downloadStatus = 3) }
+            val pictures = rows.mapTo(mutableSetOf()) { it.url }
+            val chapters = db.chapterDao()
+            chapters.insertAll(rows)
+            for (row in rows) chapters.upsertContent(ChapterContentEntity(row.id, row.name))
+            db.openHelper.writableDatabase.execSQL("CREATE TRIGGER interrupt BEFORE DELETE ON chapter_content " +
+                "WHEN OLD.chapterId=5 BEGIN SELECT RAISE(ABORT,'stop'); END")
+            val result = runCatching {
+                db.removeDownloads(chapters.removal(rows), rows) { _, url -> pictures.remove(url) }
+            }
+            assertTrue(result.isFailure)
+            assertEquals(setOf("/5", "/6"), pictures)
+            for (row in rows) assertEquals(row.url in pictures, chapters.getContent(row.id) != null)
         } finally {
             db.close()
         }

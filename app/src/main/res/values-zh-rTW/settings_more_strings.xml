@@ -240,6 +240,7 @@
     <string name="upgrade_copy">更新前的備份（約 %1$s）</string>
     <string name="upgrade_copy_info">此檔案可能包含隱藏的書籍和私人閱讀紀錄。解除安裝 Grimoire 前，請先儲存副本。</string>
     <string name="upgrade_delete_damaged">要從這部裝置刪除損壞的書庫檔案嗎？</string>
+    <string name="upgrade_delete_imports">刪除最後一份損毀的副本時，也會刪除目前書庫中沒有的已匯入書籍。</string>
     <string name="upgrade_restore_date">備份時間為 %1$s</string>
     <string name="upgrade_delete_copy">要從這部裝置刪除此備份嗎？</string>
     <string name="upgrade_delete_failed">無法刪除備份。</string>

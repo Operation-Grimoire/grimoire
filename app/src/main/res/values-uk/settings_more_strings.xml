@@ -280,6 +280,7 @@
     <string name="upgrade_copy">Копія до оновлення (близько %1$s)</string>
     <string name="upgrade_copy_info">Файл може містити приховані книги та історію приватного читання. Збережіть копію перед видаленням Grimoire.</string>
     <string name="upgrade_delete_damaged">Видалити пошкоджений файл бібліотеки з цього пристрою?</string>
+    <string name="upgrade_delete_imports">Коли ви видалите останню пошкоджену копію, імпортовані книги, яких немає в поточній бібліотеці, також буде видалено.</string>
     <string name="upgrade_restore_date">Резервна копія від %1$s</string>
     <string name="upgrade_delete_copy">Видалити цю резервну копію з пристрою?</string>
     <string name="upgrade_delete_failed">Не вдалося видалити резервну копію.</string>

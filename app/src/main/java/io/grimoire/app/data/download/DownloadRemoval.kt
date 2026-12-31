@@ -1,5 +1,6 @@
 package io.grimoire.app.data.download
 
+import androidx.room.withTransaction
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.dao.ChapterDao
 import io.grimoire.app.data.local.entity.ChapterEntity
@@ -23,19 +24,33 @@ internal suspend fun ChapterDao.removal(selection: List<ChapterEntity>): Downloa
     return DownloadRemoval(rows, restricted.mapTo(hashSetOf()) { it.id })
 }
 
-/** Called in the queue writer transaction. Review text has its own delete action. */
+/** Each chapter frees its pages even if the next deletion runs out of space. */
 internal suspend fun AppDatabase.removeDownloads(
     approved: DownloadRemoval,
     editable: List<ChapterEntity>,
+    stillEditable: suspend (List<ChapterEntity>) -> List<ChapterEntity> = { it },
     removeImages: suspend (Long, String) -> Unit,
 ) {
-    val current = chapterDao().removal(editable)
+    val current = withTransaction { chapterDao().removal(editable) }
     if (!approved.covers(current)) return
-    val copies = chapterProtectionDao()
     for (chapter in current.chapters) {
-        chapterDao().deleteDownload(chapter.id)
-        if (!copies.holdsImages(chapter.novelId, chapter.url) && !copies.hasLiveText(chapter.novelId, chapter.url)) {
-            removeImages(chapter.novelId, chapter.url)
+        val deleted = withTransaction {
+            val row = chapterDao().downloadRows(listOf(chapter.id)).singleOrNull() ?: return@withTransaction false
+            if (row.novelId != chapter.novelId || row.url != chapter.url || row.downloadStatus != chapter.downloadStatus ||
+                stillEditable(listOf(row)).isEmpty()) return@withTransaction false
+            if (row.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS &&
+                row.id !in approved.restricted && !chapterDao().canFetch(row)) return@withTransaction false
+            chapterDao().deleteDownload(row.id)
+            true
         }
+        if (deleted) removeUnusedImages(chapter.novelId, chapter.url, removeImages)
     }
+}
+
+// Recheck under the writer lock after commit. A sibling or a newly saved copy may need the images.
+internal suspend fun AppDatabase.removeUnusedImages(
+    book: Long, url: String, remove: suspend (Long, String) -> Unit,
+) = withTransaction {
+    val copies = chapterProtectionDao()
+    if (!copies.holdsImages(book, url) && !copies.hasLiveText(book, url)) remove(book, url)
 }

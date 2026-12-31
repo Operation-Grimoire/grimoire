@@ -240,6 +240,7 @@
     <string name="upgrade_copy">업데이트 전 백업(약 %1$s)</string>
     <string name="upgrade_copy_info">파일에 숨긴 책과 비공개 독서 기록이 포함될 수 있습니다. Grimoire를 삭제하기 전에 사본을 저장하세요.</string>
     <string name="upgrade_delete_damaged">이 기기에서 손상된 서재 파일을 삭제할까요?</string>
+    <string name="upgrade_delete_imports">손상된 마지막 사본을 삭제하면 현재 서재에 없는 가져온 책도 삭제됩니다.</string>
     <string name="upgrade_restore_date">%1$s에 만든 백업</string>
     <string name="upgrade_delete_copy">이 기기에서 백업을 삭제할까요?</string>
     <string name="upgrade_delete_failed">백업을 삭제할 수 없습니다.</string>

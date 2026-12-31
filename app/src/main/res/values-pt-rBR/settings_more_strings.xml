@@ -240,6 +240,7 @@
     <string name="upgrade_copy">Backup anterior à atualização (cerca de %1$s)</string>
     <string name="upgrade_copy_info">O arquivo pode incluir livros ocultos e atividades de leitura privadas. Salve uma cópia antes de desinstalar o Grimoire.</string>
     <string name="upgrade_delete_damaged">Excluir o arquivo danificado da biblioteca deste dispositivo?</string>
+    <string name="upgrade_delete_imports">Ao excluir a última cópia danificada, você também excluirá os livros importados que não estão na biblioteca atual.</string>
     <string name="upgrade_restore_date">Backup de %1$s</string>
     <string name="upgrade_delete_copy">Excluir este backup do dispositivo?</string>
     <string name="upgrade_delete_failed">Não foi possível excluir o backup.</string>

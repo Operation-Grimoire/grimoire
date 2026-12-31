@@ -280,6 +280,7 @@
     <string name="upgrade_copy">Kopia sprzed aktualizacji (około %1$s)</string>
     <string name="upgrade_copy_info">Plik może zawierać ukryte książki i prywatną historię czytania. Zapisz kopię przed odinstalowaniem Grimoire.</string>
     <string name="upgrade_delete_damaged">Usunąć uszkodzony plik biblioteki z tego urządzenia?</string>
+    <string name="upgrade_delete_imports">Usunięcie ostatniej uszkodzonej kopii spowoduje też usunięcie zaimportowanych książek, których nie ma w obecnej bibliotece.</string>
     <string name="upgrade_restore_date">Kopia z dnia %1$s</string>
     <string name="upgrade_delete_copy">Usunąć tę kopię zapasową z urządzenia?</string>
     <string name="upgrade_delete_failed">Nie udało się usunąć kopii zapasowej.</string>

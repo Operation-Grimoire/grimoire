@@ -183,25 +183,22 @@ class DownloadManager @Inject constructor(
 
     internal fun deleteReviewCopies(book: Long, copyId: Long?) {
         queueWrites.submit {
-            downloadQueue.writeRequest {
-                if (!requestWriter.visible(book)) return@writeRequest
+            val addresses = database.withTransaction {
+                if (!requestWriter.visible(book)) return@withTransaction emptyList()
                 val dao = database.chapterProtectionDao()
                 val addresses = dao.imageAddresses(book)
                 dao.deleteCopies(book, copyId)
                 dao.pruneBodies(book)
-                for (url in addresses) {
-                    if (!dao.holdsImages(book, url) && !dao.hasLiveText(book, url)) chapterImageStore.deleteChapter(book, url)
-                }
+                addresses
             }
+            for (url in addresses) database.removeUnusedImages(book, url, chapterImageStore::deleteChapter)
         }
     }
 
     internal fun deleteDownloads(approved: DownloadRemoval) {
         queueWrites.cancel({ requestWriter.editableChapters(approved.chapters) }, retryOnFull = false) { editable ->
-            downloadQueue.writeRequest {
-                database.removeDownloads(approved, requestWriter.editableChapters(editable)) { book, url ->
-                    chapterImageStore.deleteChapter(book, url)
-                }
+            database.removeDownloads(approved, editable, { requestWriter.editableChapters(it) }) { book, url ->
+                chapterImageStore.deleteChapter(book, url)
             }
         }
     }

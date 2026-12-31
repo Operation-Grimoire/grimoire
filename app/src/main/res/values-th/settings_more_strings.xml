@@ -239,6 +239,7 @@
     <string name="upgrade_copy">ข้อมูลสำรองก่อนอัปเดต (ประมาณ %1$s)</string>
     <string name="upgrade_copy_info">ไฟล์นี้อาจมีหนังสือที่ซ่อนและประวัติการอ่านส่วนตัว โปรดบันทึกสำเนาก่อนถอนการติดตั้ง Grimoire</string>
     <string name="upgrade_delete_damaged">ลบไฟล์คลังที่เสียหายออกจากอุปกรณ์นี้ไหม</string>
+    <string name="upgrade_delete_imports">การลบสำเนาที่เสียหายชุดสุดท้ายจะลบหนังสือที่นำเข้าซึ่งไม่ได้อยู่ในคลังปัจจุบันด้วย</string>
     <string name="upgrade_restore_date">ข้อมูลสำรองเมื่อ %1$s</string>
     <string name="upgrade_delete_copy">ลบข้อมูลสำรองนี้ออกจากอุปกรณ์ไหม</string>
     <string name="upgrade_delete_failed">ลบข้อมูลสำรองไม่ได้</string>
