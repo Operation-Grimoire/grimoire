@@ -2411,6 +2411,100 @@ class LibraryMirrorTest {
         }
     }
 
+    /** Chapter 3 stands at 0.35 in the account, and the book has left the library of the phone. */
+    private suspend fun partlyReadAndOutside(): Pair<Pair<Device, Long>, Pair<Device, Long>> {
+        val (computer, phone) = bookOnTwoDevices()
+        computer.first.readsAgain(computer.second, 3, 0.35)
+        computer.first.engine.sync()
+        phone.first.engine.sync()
+        phone.first.exec("UPDATE novels SET favorite = 0 WHERE id = ?", phone.second)
+        phone.first.engine.sync()
+        // The time of a finish is cut to whole seconds.
+        delay(1_100)
+        return computer to phone
+    }
+
+    @Test fun whatWasReadOnOutsideTheLibraryIsSentOnceAndNothingIsOfferedForIt() = runBlocking {
+        val (computer, phone) = partlyReadAndOutside()
+        val (off, offBook) = phone
+        off.readsAgain(offBook, 3, 0.7)
+        off.engine.sync()
+        assertEquals("not before the book is back", 0.35, accountPlace(3), 0.0)
+        off.comesIn(offBook)
+        computer.first.engine.sync()
+        assertEquals(0.7, accountPlace(3), 0.0)
+        for (device in listOf(computer.first, off)) assertEquals(0.7, device.placeIn(3), 1e-6)
+        assertNull(off.long("SELECT 1 FROM kept_places"))
+        assertNull(off.long("SELECT 1 FROM sync_places_outside"))
+        assertEquals(0, off.queue().size)
+    }
+
+    @Test fun aChapterFinishedOutsideTheLibraryIsFinishedEverywhereAtItsPlace() = runBlocking {
+        for (byHand in listOf(false, true)) {
+            service.clear()
+            val (computer, phone) = partlyReadAndOutside()
+            val (off, offBook) = phone
+            off.readsAgain(offBook, 3, 0.9)
+            val at = System.currentTimeMillis()
+            if (byHand) {
+                off.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE novelId = ? AND url = '/c/3'", at, offBook)
+                off.exec("INSERT INTO read_requests (chapterId, read, at) SELECT id, 1, ? FROM chapters WHERE novelId = ? AND url = '/c/3'", at, offBook)
+            } else {
+                off.exec("UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = ? WHERE novelId = ? AND url = '/c/3'", at / 1000 * 1000, offBook)
+            }
+            off.comesIn(offBook)
+            computer.first.engine.sync()
+            val account = service[RecordRef(RecordKind.CHAPTER_STATE, chapterId(1, 3))] as SyncRecord.ChapterState
+            assertEquals("by hand $byHand", true, account.read)
+            assertEquals("by hand $byHand", if (byHand) 0.9 else 1.0, account.progress!!.fraction, 0.0)
+            for (device in listOf(computer.first, off)) {
+                assertEquals("by hand $byHand", 1L, device.long("SELECT read FROM chapters WHERE url = '/c/3'"))
+                assertEquals("by hand $byHand", if (byHand) 0.9 else 1.0, device.placeIn(3), 1e-6)
+            }
+        }
+    }
+
+    /** The sync that takes the removal finds the note of the place too, and the book is not in the library any more. */
+    @Test fun aPlaceThatWasNotCollectedBeforeTheRemovalIsKeptForTheReturn() = runBlocking {
+        for (privately in listOf(false, true)) {
+            service.clear()
+            val (computer, phone) = bookOnTwoDevices()
+            val (off, offBook) = phone
+            off.readsAgain(offBook, 3, 0.35)
+            off.engine.sync()
+            computer.first.engine.sync()
+            delay(5)
+            off.exec("UPDATE chapters SET readProgress = 0.7 WHERE novelId = ? AND url = '/c/3'", offBook)
+            if (privately) {
+                off.exec("INSERT INTO sync_incognito (id) VALUES (1)")
+                off.exec("UPDATE chapters SET readProgress = 0.8 WHERE novelId = ? AND url = '/c/3'", offBook)
+                off.exec("DELETE FROM sync_incognito")
+            }
+            off.exec("UPDATE novels SET favorite = 0 WHERE id = ?", offBook)
+            off.engine.sync()
+            assertEquals(0.35, accountPlace(3), 0.0)
+            off.comesIn(offBook)
+            computer.first.engine.sync()
+            assertEquals("in Incognito $privately", if (privately) 0.35 else 0.7, accountPlace(3), 0.0)
+            assertEquals("in Incognito $privately", if (privately) 0.35 else 0.7, computer.first.placeIn(3), 1e-6)
+            assertEquals("in Incognito $privately", if (privately) 0.8 else 0.7, off.placeIn(3), 1e-6)
+        }
+    }
+
+    @Test fun whatIsReadInAPrivateBookOutsideTheLibraryIsNotSaid() = runBlocking {
+        val (_, phone) = bookOnTwoDevices()
+        val (off, _) = phone
+        off.exec("INSERT INTO categories (id, name, `order`, isDefault, isHidden) VALUES (77, 'Hidden', 5, 0, 1)")
+        off.engine.sync()
+        val secret = off.save(novel(9, favorite = false).copy(categoryId = 77))
+        off.save(chapter(secret, 1))
+        off.open(secret, "/c/1", System.currentTimeMillis())
+        off.exec("UPDATE chapters SET readProgress = 0.5 WHERE novelId = ?", secret)
+        off.engine.sync()
+        assertEquals(0, off.queue().size)
+        assertTrue(service.values.none { it is SyncRecord.Novel && it.novelId == novelId(9) || it is SyncRecord.ChapterState && it.novelId == novelId(9) })
+    }
+
     /** The computer marks chapter 4 unread, and the phone hears of it while the book is out of both libraries: it shows it as finished still. */
     @Test fun readingAgainOutsideTheLibraryDoesNotBringBackAFinishTakenBackSince() = runBlocking {
         val (computer, phone) = finishedAndOutside()

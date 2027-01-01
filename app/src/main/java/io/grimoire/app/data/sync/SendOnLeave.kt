@@ -100,6 +100,14 @@ class SendOnLeaveWorker @AssistedInject constructor(
     }
 }
 
+/**
+ * Has the system wake the app for what waits for a network. Not in Incognito: the work would end at once with everything
+ * still waiting, and Android closes the network again after it, so each work would lead to the next.
+ */
+internal fun askForWork(incognito: () -> Boolean, enqueue: () -> Unit) {
+    if (!incognito()) enqueue()
+}
+
 /** The work of [SendOnLeaveWorker], within [SEND_TIMEOUT] so that it never keeps the device awake for long. */
 internal suspend fun sendAfterLeaving(runner: SyncRunner, incognito: () -> Boolean): SyncRunner.Sending {
     if (incognito()) return SyncRunner.Sending.STOPPED

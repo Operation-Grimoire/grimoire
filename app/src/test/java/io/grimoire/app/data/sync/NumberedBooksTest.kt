@@ -577,13 +577,16 @@ class NumberedBooksTest {
         }
     }
 
-    /** The other device finishes three chapters, and says so by its numbers. The phone reads one of them again outside the library. */
-    private fun readAgainOutside(pages: List<Page>, computer: Boolean, moves: String, known: Boolean = true, later: Boolean = false): Pair<Device, Device> {
+    /**
+     * The other device finishes three chapters, or reads the start of them, and says so by its numbers. The phone reads one
+     * of them again, or on, outside the library.
+     */
+    private fun readAgainOutside(pages: List<Page>, computer: Boolean, moves: String, known: Boolean = true, later: Boolean = false, finished: Boolean = true): Pair<Device, Device> {
         restart()
         val phone = Device(pages, computer = false)
         val other = Device(pages, computer = computer)
         settle(phone, other)
-        for (page in listOf(2, 3, 4)) { other.mark(page); other.place(page, 1.0) }
+        for (page in listOf(2, 3, 4)) { if (finished) other.mark(page); other.place(page, if (finished) 1.0 else .2) }
         other.open(6); settle(other, phone)
         if (moves == "before") phone.move()
         if (known) phone.syncAndAsk(phone, other)
@@ -600,12 +603,12 @@ class NumberedBooksTest {
     }
 
     @Test fun aChapterReadAgainOutsideTheLibraryKeepsItsPlace() {
-        for ((computer, moves) in listOf(true to "before", false to "before", false to "outside", false to "after")) for (later in listOf(false, true)) {
-            val (phone, other) = readAgainOutside(volumes, computer, moves, later = later)
+        for (finished in listOf(true, false)) for ((computer, moves) in listOf(true to "before", false to "before", false to "outside", false to "after")) for (later in listOf(false, true)) {
+            val (phone, other) = readAgainOutside(volumes, computer, moves, later = later, finished = finished)
             for (both in listOf(false, true)) {
                 if (both) { other.move(); settle(other, phone) }
                 for (device in listOf(phone, other)) {
-                    val what = "computer $computer, moves $moves, finished again later $later, both moved $both, ${if (device === phone) "phone" else "other"}"
+                    val what = "finished $finished, computer $computer, moves $moves, read to the end later $later, both moved $both, ${if (device === phone) "phone" else "other"}"
                     // An old computer understands a lasting address only once its book moved.
                     if (!both && !device.moved && phone.moved) continue
                     assertEquals(what, if (later) 1.0 else .4, device.placeOf(3), 1e-6)

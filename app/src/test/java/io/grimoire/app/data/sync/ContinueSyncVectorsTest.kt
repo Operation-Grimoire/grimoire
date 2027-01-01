@@ -519,7 +519,7 @@ class ContinueSyncVectorsTest(
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0} {3}")
-        fun vectors(): List<Array<Any>> = listOf("", "-extra", "-reread", "-first").map { "continue-sync-vectors$it.json" }.flatMap { file ->
+        fun vectors(): List<Array<Any>> = listOf("", "-extra", "-reread", "-first", "-outside").map { "continue-sync-vectors$it.json" }.flatMap { file ->
             val root = Json.parseToJsonElement(
                 checkNotNull(ContinueSyncVectorsTest::class.java.getResource("/$file")) { "Missing $file" }.readText(),
             ).jsonObject
