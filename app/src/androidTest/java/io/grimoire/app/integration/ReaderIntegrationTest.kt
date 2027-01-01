@@ -2272,7 +2272,8 @@ class ReaderIntegrationTest {
         )
         waitText("Integration book")
         compose.onNodeWithText("Integration book").performTouchInput { click(center) }
-        waitText(secondName)
+        // On a small screen the second row is below the visible list.
+        scrollToChapter(secondName)
         assertNull(io { db.readingHistoryDao().latestForNovel(1).first() })
     }
 
