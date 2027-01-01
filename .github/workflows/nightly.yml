@@ -10,13 +10,21 @@ on:
         type: boolean
         default: false
 
+# This is also master's CI: every push runs the plan, then the Android build,
+# integration journeys, extension host API and reading-core on that commit,
+# and a beta is published only when all of them are green. Runs queue and are
+# never cancelled part-way; a newer push replaces a waiting one.
 concurrency:
   group: nightly
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -45,10 +53,58 @@ jobs:
           name: android-beta-notes
           path: build/android-release/notes.md
           if-no-files-found: error
-  beta:
+  android-build:
     needs: plan
-    if: needs.plan.outputs.publish == 'true'
+    # Runs even if the plan failed; a beta then checks everything.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/pr-build.yml
+    with:
+      everything: ${{ needs.plan.result != 'success' || needs.plan.outputs.publish == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+  integration:
+    needs: plan
+    # Runs even if the plan failed; a beta then checks everything.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/android-integration.yml
+    with:
+      everything: ${{ needs.plan.result != 'success' || needs.plan.outputs.publish == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+  extension-api:
+    needs: plan
+    # Runs even if the plan failed; a beta then checks everything.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/extension-api.yml
+    with:
+      everything: ${{ needs.plan.result != 'success' || needs.plan.outputs.publish == 'true' }}
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+  reading-core:
+    needs: plan
+    # Runs even if the plan failed; a beta then checks everything.
+    if: ${{ !cancelled() }}
+    uses: ./.github/workflows/reading-core.yml
+    with:
+      everything: ${{ needs.plan.result != 'success' || needs.plan.outputs.publish == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+      actions: read
+  beta:
+    needs: [plan, android-build, integration, extension-api, reading-core]
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.publish == 'true' &&
+          needs.android-build.result == 'success' && needs.integration.result == 'success' &&
+          needs.extension-api.result == 'success' && needs.reading-core.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
       packages: read

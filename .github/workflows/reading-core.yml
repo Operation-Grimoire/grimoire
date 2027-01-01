@@ -1,14 +1,14 @@
 name: Reading Core
 
 on:
-  pull_request:
-    branches: [master]
-  push:
-    branches: [master]
-    paths:
-      - 'reading-core/**'
-      - 'gradle/libs.versions.toml'
-      - '.github/workflows/reading-core.yml'
+  # The Nightly Beta Build calls this on every push to master and before it
+  # publishes a beta, so the beta waits for it on the same commit.
+  workflow_call:
+    inputs:
+      everything:
+        description: Run every check whatever changed (a beta is published from this commit)
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       tag:
@@ -18,14 +18,20 @@ on:
 permissions:
   contents: read
   packages: read
-
-concurrency:
-  group: reading-core-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  actions: read
 
 jobs:
+  # Replaces the old push path filter: reading-core, its Gradle versions or
+  # these workflows changed since the last green run on master.
+  impact:
+    uses: ./.github/workflows/platform-impact.yml
+    with:
+      everything: ${{ inputs.everything == true }}
   test:
+    needs: impact
+    if: always() && (needs.impact.result != 'success' || needs.impact.outputs.reading_core == 'true')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,8 +52,11 @@ jobs:
 
   publish:
     needs: test
-    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Publishes for pushes to master (through the nightly) and for a manual
+    # run of this workflow, not for a manual nightly.
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && contains(github.workflow_ref, '/reading-core.yml@')))
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write

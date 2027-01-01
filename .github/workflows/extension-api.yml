@@ -1,22 +1,26 @@
 name: Extension host API
 
 on:
-  pull_request:
-    branches: [master]
-  push:
-    branches: [master]
+  # The Nightly Beta Build calls this on every push to master and before it
+  # publishes a beta, so the beta waits for it on the same commit.
+  workflow_call:
+    inputs:
+      everything:
+        description: Run every check whatever changed (a beta is published from this commit)
+        type: boolean
+        default: false
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: read
-
-concurrency:
-  group: extension-api-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  actions: read
 
 jobs:
   impact:
     uses: ./.github/workflows/platform-impact.yml
+    with:
+      everything: ${{ inputs.everything == true }}
   build:
     needs: impact
     if: always() && (needs.impact.result != 'success' || needs.impact.outputs.android_ci == 'true')
