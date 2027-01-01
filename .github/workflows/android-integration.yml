@@ -1,26 +1,29 @@
 name: Android integration journeys
 
 on:
-  push:
-    branches: [master]
+  # The Nightly Beta Build calls this on every push to master and before it
+  # publishes a beta, so the beta waits for it on the same commit.
+  workflow_call:
+    inputs:
+      everything:
+        description: Run every check whatever changed (a beta is published from this commit)
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: read
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  actions: read
 
 jobs:
   impact:
     uses: ./.github/workflows/platform-impact.yml
+    with:
+      everything: ${{ inputs.everything == true }}
   build:
     needs: impact
-    # On main every run builds Android: a run can cover several merges, and the
-    # impact diff sees only the newest push. The policy checks still gate it.
-    if: always() && (github.event_name != 'pull_request' || needs.impact.result != 'success' || needs.impact.outputs.android_ci == 'true')
+    if: always() && (needs.impact.result != 'success' || needs.impact.outputs.android_ci == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
