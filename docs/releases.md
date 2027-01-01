@@ -15,6 +15,18 @@ repository. Independent application releases do not require duplicate sources.
 | Workflows or release tooling | Relevant checks | None |
 | Documentation or changelog fragments alone | Release policy | None |
 
+These checks run on `master` after the merge, not on the pull request. Every push
+to `master` starts `nightly.yml`, which calls the Android build, the integration
+journeys, the extension host API and the reading-core tests on that commit. When a beta
+is due, all four run whatever changed, and it is published only if all four pass.
+Otherwise only the affected ones run. A pull request has no checks to wait for, so run
+the tests the change touches before opening it. If a check fails on `master`, fix it or
+revert the merge; until then no beta is published.
+
+Runs queue and are never cancelled part-way; a newer push replaces a waiting one. The
+impact is therefore measured from the last green push run on `master`, not from the
+previous push.
+
 The reusable `platform-impact.yml` workflow always validates the release policy.
 Platform jobs use its outputs rather than workflow path filters, so a skipped
 platform remains visible. A skipped job is not runtime acceptance evidence.
@@ -85,9 +97,9 @@ They accept the expected `grimoire.apk` asset and retain legacy checksum support
 The shared feed scan is bounded at ten pages; exhaustion is an error, not an
 up-to-date result.
 
-Merging Android changes produces a signed beta. Validate that exact beta before
-proposing stable. Create stable tags or dispatch `release.yml` only when the user
-explicitly requests a stable release.
+Merging Android changes produces a signed beta once the checks on the merged commit
+pass. Validate that exact beta before proposing stable. Create stable tags or dispatch
+`release.yml` only when the user explicitly requests a stable release.
 
 ## Local verification
 

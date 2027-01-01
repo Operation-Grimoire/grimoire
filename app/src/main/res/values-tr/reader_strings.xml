@@ -13,6 +13,8 @@
     <string name="privacy_image_reveal">Görseli göster</string>
     <string name="reader_error_load">Bu bölüm yüklenemedi</string>
     <string name="reader_error_offline">İnternet bağlantısı yok</string>
+    <string name="reader_offline_not_downloaded_title">Bölüm indirilmedi</string>
+    <string name="reader_offline_not_downloaded_body">Okumak için internet bağlantısı gerekiyor.</string>
     <string name="reader_error_timeout">Web sitesi yanıt vermedi</string>
     <string name="reader_exit_unsaved">Son okuma ilerlemeniz kaydedilmedi</string>
     <string name="reader_leave_without_saving">Kaydetmeden çık</string>
@@ -20,6 +22,8 @@
     <string name="reader_offer_finished">Bu bölümü başka bir cihazda bitirdiniz</string>
     <string name="reader_offer_further">Bu bölümde daha ilerideydiniz (%%%1$d)</string>
     <string name="reader_offer_go_there">Oraya git</string>
+    <string name="reader_return_previous">Önceki yeriniz: “%1$s”</string>
+    <string name="reader_return_go_back">Geri dön</string>
     <string name="reader_offer_opened">Başka bir cihazda kaldığınız yerden açıldı</string>
     <string name="reader_orientation_auto">Otomatik</string>
     <string name="reader_orientation_landscape">Yatay</string>

@@ -3,25 +3,39 @@ package io.grimoire.app.ui.component
 import io.grimoire.ui.icon.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
 import io.grimoire.app.data.local.entity.CategoryEntity
@@ -35,6 +49,8 @@ import io.grimoire.app.ui.screen.library.rememberHiddenCategoriesUnlockState
  * [showCurrent] is true, the row matching [currentCategoryId] (or the default category if it is
  * null) carries a check.
  *
+ * Pass [onCreateCategory] to offer a thumb-reachable "New category" action at the bottom that
+ * swaps this dialog in-place to the name prompt, creates the category, and picks it for the book.
  * Pass [unlock] while hidden categories are locked: the last row then swaps this dialog to the
  * PIN step and back, instead of stacking a second dialog on it.
  *
@@ -50,8 +66,10 @@ fun MoveToCategorySheet(
     currentCategoryId: Long? = null,
     showCurrent: Boolean = false,
     unlock: HiddenCategoriesUnlock? = null,
+    onCreateCategory: ((String) -> Unit)? = null,
 ) {
     var unlocking by rememberSaveable { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(false) }
     if (unlocking && unlock != null) {
         val state = rememberHiddenCategoriesUnlockState(unlock, onUnlocked = { unlocking = false })
         AlertDialog(
@@ -65,7 +83,40 @@ fun MoveToCategorySheet(
         )
         return
     }
+    if (creating && onCreateCategory != null) {
+        NewCategoryDialog(
+            onCreate = { name ->
+                creating = false
+                onCreateCategory(name)
+            },
+            onDismiss = { creating = false },
+        )
+        return
+    }
 
+    MoveToCategoryListDialog(
+        categories = categories,
+        count = count,
+        onSelect = onSelect,
+        onDismiss = onDismiss,
+        currentCategoryId = currentCategoryId,
+        showCurrent = showCurrent,
+        onUnlockClick = if (unlock != null) { { unlocking = true } } else null,
+        onNewCategoryClick = if (onCreateCategory != null) { { creating = true } } else null,
+    )
+}
+
+@Composable
+internal fun MoveToCategoryListDialog(
+    categories: List<CategoryEntity>,
+    count: Int,
+    onSelect: (Long?) -> Unit,
+    onDismiss: () -> Unit,
+    currentCategoryId: Long? = null,
+    showCurrent: Boolean = false,
+    onUnlockClick: (() -> Unit)? = null,
+    onNewCategoryClick: (() -> Unit)? = null,
+) {
     val currentCategoryLabel = stringResource(R.string.current_category)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -79,7 +130,11 @@ fun MoveToCategorySheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                LazyColumn(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 360.dp),
+                ) {
                     items(categories, key = { it.id }) { cat ->
                         val targetId = if (cat.isDefault) null else cat.id
                         val isCurrent = showCurrent && (
@@ -101,7 +156,7 @@ fun MoveToCategorySheet(
                             modifier = Modifier.clickable { onSelect(targetId) },
                         )
                     }
-                    if (unlock != null) {
+                    if (onUnlockClick != null) {
                         item(key = "unlock") {
                             ListItem(
                                 colors = ListItemDefaults.colors(
@@ -109,10 +164,23 @@ fun MoveToCategorySheet(
                                     headlineColor = MaterialTheme.colorScheme.primary,
                                 ),
                                 headlineContent = { Text(stringResource(R.string.unlock_hidden_categories)) },
-                                modifier = Modifier.clickable { unlocking = true },
+                                modifier = Modifier.clickable(onClick = onUnlockClick),
                             )
                         }
                     }
+                }
+                if (onNewCategoryClick != null) {
+                    HorizontalDivider()
+                    ListItem(
+                        colors = ListItemDefaults.colors(
+                            containerColor = Color.Transparent,
+                            headlineColor = MaterialTheme.colorScheme.primary,
+                            leadingIconColor = MaterialTheme.colorScheme.primary,
+                        ),
+                        leadingContent = { Icon(AppIcons.Add, contentDescription = null) },
+                        headlineContent = { Text(stringResource(R.string.library_new_category)) },
+                        modifier = Modifier.clickable(onClick = onNewCategoryClick),
+                    )
                 }
             }
         },
@@ -120,5 +188,89 @@ fun MoveToCategorySheet(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
+    )
+}
+
+@Stable
+internal class NewCategoryFormState(
+    initialName: String,
+    private val onCreate: () -> (String) -> Unit,
+) {
+    var name by mutableStateOf(initialName)
+        private set
+    private var submitted by mutableStateOf(false)
+
+    val trimmed: String get() = name.trim()
+    val canSave: Boolean get() = trimmed.isNotEmpty() && !submitted
+
+    fun onNameChange(value: String) {
+        name = value
+    }
+
+    fun submit() {
+        val value = trimmed
+        if (value.isEmpty() || submitted) return
+        submitted = true
+        onCreate()(value)
+    }
+
+    companion object {
+        fun saver(onCreate: () -> (String) -> Unit): Saver<NewCategoryFormState, String> =
+            Saver(save = { it.name }, restore = { NewCategoryFormState(it, onCreate) })
+    }
+}
+
+@Composable
+internal fun rememberNewCategoryFormState(onCreate: (String) -> Unit): NewCategoryFormState {
+    val currentOnCreate = rememberUpdatedState(onCreate)
+    return rememberSaveable(saver = NewCategoryFormState.saver { currentOnCreate.value }) {
+        NewCategoryFormState("", { currentOnCreate.value })
+    }
+}
+
+@Composable
+internal fun NewCategoryNameField(state: NewCategoryFormState) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    OutlinedTextField(
+        value = state.name,
+        onValueChange = state::onNameChange,
+        label = { Text(stringResource(R.string.library_category_name)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Sentences,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { state.submit() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester),
+    )
+}
+
+@Composable
+internal fun NewCategorySaveButton(state: NewCategoryFormState) {
+    TextButton(onClick = state::submit, enabled = state.canSave) {
+        Text(stringResource(R.string.action_save))
+    }
+}
+
+@Composable
+internal fun NewCategoryBackButton(onDismiss: () -> Unit) {
+    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_back)) }
+}
+
+@Composable
+private fun NewCategoryDialog(
+    onCreate: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val state = rememberNewCategoryFormState(onCreate)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_new_category)) },
+        text = { NewCategoryNameField(state) },
+        confirmButton = { NewCategorySaveButton(state) },
+        dismissButton = { NewCategoryBackButton(onDismiss) },
     )
 }

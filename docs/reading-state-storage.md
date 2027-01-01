@@ -108,7 +108,7 @@ they do not establish concurrent-process acceptance beyond the existing lease.
   raw legacy same-value read updates must invalidate old prepares on Android.
 - Frozen DB35/SQL2 upgrade input and exact legacy data preservation; malformed
   records must never be overwritten as if no prior state existed.
-- Exact-head CI/review, actual Android ART cases and signed DB36 upgrade/restart/
+- Review, CI on the merged commit, actual Android ART cases and signed DB36 upgrade/restart/
   downgrade-refusal/recovery evidence. Keep helpers, UI/emulator, phone and real
   process-death/competing-process evidence separate.
 

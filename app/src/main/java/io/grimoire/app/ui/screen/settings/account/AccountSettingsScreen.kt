@@ -37,14 +37,21 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -80,6 +87,12 @@ import io.grimoire.ui.icon.Storage
 import io.grimoire.ui.icon.Sync
 import io.grimoire.ui.icon.WarningAmber
 import java.text.DateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * The Grimoire account: sign in through the system browser (a Custom Tab on the portal), the account's sync status, "Sync now" and sign-out. Signing out keeps
@@ -155,7 +168,23 @@ internal fun AccountSettingsContent(
     autoUpload: Boolean = false,
     onAutoUpload: (Boolean) -> Unit = {},
     offerAccess: OfferAccess? = null,
+    now: Instant? = null,
+    zone: ZoneId? = null,
 ) {
+    // Re-evaluate the current clock and time zone when the screen returns to foreground.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    if (now == null || zone == null) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+    }
+    val effectiveNow = now ?: remember(resumeTick) { Instant.now() }
+    val effectiveZone = zone ?: remember(resumeTick) { ZoneId.systemDefault() }
     SettingsPageScaffold(stringResource(R.string.settings_account_title), onNavigateBack, modifier) {
         Column(Modifier.padding(vertical = 8.dp)) {
             // The restore card says it already, with what to do.
@@ -200,6 +229,8 @@ internal fun AccountSettingsContent(
                     onSyncNow = onSyncNow,
                     onTakeLibrary = onTakeLibrary,
                     onSignOut = onSignOut,
+                    now = effectiveNow,
+                    zone = effectiveZone,
                 )
             }
         }
@@ -274,6 +305,8 @@ private fun SignedInBody(
     onSyncNow: () -> Unit,
     onTakeLibrary: (String) -> Unit,
     onSignOut: () -> Unit,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val browser = LocalUriHandler.current
     val context = LocalContext.current
@@ -327,7 +360,7 @@ private fun SignedInBody(
     val extensions = extensionSync?.state?.collectAsState()?.value?.takeIf { it.account == state.extensionSubject() }
     val choices = extensions?.choices
     if (bookLockerUsage != null) {
-        BookLockerStorageItem(bookLockerUsage)
+        BookLockerStorageItem(bookLockerUsage, now = now, zone = zone)
     }
     TextButton(
         onClick = { openAccountPage(BOOK_LOCKER_ACCOUNT) },
@@ -367,25 +400,93 @@ private fun SignedInBody(
     )
 }
 
+internal sealed interface TrialStatusLabel {
+    data object None : TrialStatusLabel
+    data object Plain : TrialStatusLabel
+    data object Ended : TrialStatusLabel
+    data class Ends(val date: LocalDate, val includeYear: Boolean) : TrialStatusLabel
+}
+
+internal fun resolveTrialStatusLabel(
+    trial: Boolean,
+    trialEndsAt: String?,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+): TrialStatusLabel {
+    if (!trial) return TrialStatusLabel.None
+    val end = trialEndsAt?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() }
+        ?: return TrialStatusLabel.Plain
+    if (!end.isAfter(now)) return TrialStatusLabel.Ended
+    val endDate = end.atZone(zone).toLocalDate()
+    val today = now.atZone(zone).toLocalDate()
+    return TrialStatusLabel.Ends(date = endDate, includeYear = endDate.year != today.year)
+}
+
+internal fun formatTrialEndDate(
+    date: LocalDate,
+    includeYear: Boolean,
+    locale: Locale,
+): String {
+    val skeleton = if (includeYear) "yMMMMd" else "MMMMd"
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+    return DateTimeFormatter.ofPattern(pattern, locale).format(date)
+}
+
 @Composable
-private fun BookLockerStorageItem(usage: BookLockerUsage) {
+private fun BookLockerStorageItem(
+    usage: BookLockerUsage,
+    now: Instant = Instant.now(),
+    zone: ZoneId = ZoneId.systemDefault(),
+) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val bidi = BidiFormatter.getInstance()
     val used = bidi.unicodeWrap(Formatter.formatShortFileSize(context, usage.usedBytes))
     val limit = bidi.unicodeWrap(Formatter.formatShortFileSize(context, usage.limitBytes))
-    @Composable fun label(value: String) =
-        if (usage.trial) stringResource(R.string.book_locker_trial, value) else value
-    val usageText = label(stringResource(R.string.book_locker_storage_usage, used, limit))
-    val spoken = stringResource(R.string.book_locker_storage_a11y, used, label(limit))
+    val baseUsage = stringResource(R.string.book_locker_storage_usage, used, limit)
+    val trialStatus = resolveTrialStatusLabel(usage.trial, usage.trialEndsAt, now = now, zone = zone)
+    val trialLine = when (trialStatus) {
+        TrialStatusLabel.None, TrialStatusLabel.Plain -> null
+        TrialStatusLabel.Ended -> stringResource(R.string.book_locker_trial_ended)
+        is TrialStatusLabel.Ends -> {
+            val formatted = bidi.unicodeWrap(formatTrialEndDate(trialStatus.date, trialStatus.includeYear, locale))
+            stringResource(R.string.book_locker_trial_ends, formatted)
+        }
+    }
+    val usageText = if (trialStatus == TrialStatusLabel.Plain) {
+        stringResource(R.string.book_locker_trial, baseUsage)
+    } else {
+        baseUsage
+    }
+    val spoken = when (trialStatus) {
+        TrialStatusLabel.None -> stringResource(R.string.book_locker_storage_a11y, used, limit)
+        TrialStatusLabel.Plain -> stringResource(
+            R.string.book_locker_storage_a11y,
+            used,
+            stringResource(R.string.book_locker_trial, limit),
+        )
+        TrialStatusLabel.Ended, is TrialStatusLabel.Ends ->
+            "${stringResource(R.string.book_locker_storage_a11y, used, limit)} ${trialLine.orEmpty()}"
+    }
     ListItem(
         leadingContent = { Icon(AppIcons.Storage, contentDescription = null) },
         headlineContent = { Text(stringResource(R.string.book_locker_title)) },
         supportingContent = {
-            Text(
-                text = usageText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column {
+                Text(
+                    text = usageText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (trialLine != null) {
+                    Text(
+                        text = trialLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         },
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
     )

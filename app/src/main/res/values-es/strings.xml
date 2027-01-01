@@ -199,6 +199,7 @@
     <string name="library_rename_category">Renombrar categoría</string>
     <string name="library_delete_category">Eliminar categoría</string>
     <string name="library_add_category">Crear categoría</string>
+    <string name="library_new_category">Nueva categoría</string>
     <string name="library_category_deleted">Se eliminó “%1$s”</string>
     <string name="library_category_name">Nombre</string>
     <string name="library_pin">PIN</string>
@@ -306,6 +307,7 @@
     <string name="global_search_tab_pinned">Fijadas</string>
     <string name="global_search_tab_results">Con resultados</string>
     <string name="global_search_see_all">Ver todo</string>
+    <string name="global_search_retry_source_a11y">Reintentar %1$s</string>
     <string name="global_search_no_results">Sin resultados</string>
     <string name="source_browse_search_placeholder">Buscar en %1$s…</string>
     <string name="source_browse_popular">Populares</string>
@@ -646,6 +648,7 @@
     <string name="book_locker_saved">Guardado en tu Book Locker</string>
     <string name="book_locker_waiting">Esperando para subir a tu Book Locker</string>
     <string name="book_locker_not_uploaded">No está en tu Book Locker</string>
+    <string name="book_locker_not_uploaded_other_device">Si lo tienes en otro dispositivo, súbelo desde ahí.</string>
     <string name="book_locker_kept_local">Solo en este dispositivo</string>
     <string name="chapter_on_device_only">Solo en este dispositivo</string>
     <string name="book_locker_upload">Subir al Book Locker</string>
@@ -708,6 +711,7 @@
     <string name="novel_start_chapter">Comenzar capítulo %1$s</string>
     <string name="novel_continue_named">Continuar %1$s</string>
     <string name="novel_start_named">Comenzar %1$s</string>
+    <string name="novel_chapter_part">Parte %1$d</string>
     <string name="novel_chapters_offline">La lista de capítulos necesita conexión.</string>
     <string name="hidden_pin_changed">El PIN ha cambiado desde la última vez que lo usaste aquí.</string>
     <string name="hidden_pin_removed">El PIN se quitó en otro dispositivo.</string>

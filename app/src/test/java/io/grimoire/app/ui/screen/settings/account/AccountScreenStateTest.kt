@@ -15,6 +15,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 class AccountScreenStateTest {
     @Test fun bookLockerFilesOpenTheAccountPage() {
@@ -209,5 +212,43 @@ class AccountScreenStateTest {
         // Invalid bounds -> hidden
         assertNull(bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("sub", enabled = true, usage = BookLockerUsage(-1L, 500L))))
         assertNull(bookLockerStorageLine(AccountSyncState(signedIn), AccountBookLocker("sub", enabled = true, usage = BookLockerUsage(0L, 0L))))
+    }
+
+    @Test fun trialStatusLabelHandlesStatesTimeZonesAndMissingDates() {
+        val endIso = "2027-01-14T04:26:00Z"
+        val utc = ZoneId.of("UTC")
+        val la = ZoneId.of("America/Los_Angeles")
+        val tokyo = ZoneId.of("Asia/Tokyo")
+
+        // Same year in UTC -> date without year.
+        assertEquals(
+            TrialStatusLabel.Ends(LocalDate.of(2027, 1, 14), includeYear = false),
+            resolveTrialStatusLabel(true, endIso, now = Instant.parse("2027-01-01T12:00:00Z"), zone = utc),
+        )
+        // Time zone where the local calendar day differs (UTC-8 -> Jan 13) and year differs (2026 vs 2027).
+        assertEquals(
+            TrialStatusLabel.Ends(LocalDate.of(2027, 1, 13), includeYear = true),
+            resolveTrialStatusLabel(true, endIso, now = Instant.parse("2026-12-31T20:00:00Z"), zone = la),
+        )
+        // Time zone where the same instant is already the next year locally (UTC+9 -> 2027-01-01).
+        assertEquals(
+            TrialStatusLabel.Ends(LocalDate.of(2027, 1, 14), includeYear = false),
+            resolveTrialStatusLabel(true, endIso, now = Instant.parse("2026-12-31T20:00:00Z"), zone = tokyo),
+        )
+        // Exact moment and past moment -> Trial ended even while billingStatus still says trialing.
+        assertEquals(
+            TrialStatusLabel.Ended,
+            resolveTrialStatusLabel(true, endIso, now = Instant.parse(endIso), zone = utc),
+        )
+        assertEquals(
+            TrialStatusLabel.Ended,
+            resolveTrialStatusLabel(true, endIso, now = Instant.parse("2027-01-15T00:00:00Z"), zone = utc),
+        )
+        // Missing or unreadable date -> plain "(Trial)" fallback.
+        assertEquals(TrialStatusLabel.Plain, resolveTrialStatusLabel(true, null, now = Instant.parse("2027-01-01T12:00:00Z"), zone = utc))
+        assertEquals(TrialStatusLabel.Plain, resolveTrialStatusLabel(true, "not-a-date", now = Instant.parse("2027-01-01T12:00:00Z"), zone = utc))
+        assertEquals(TrialStatusLabel.Plain, resolveTrialStatusLabel(true, "2027-01-14", now = Instant.parse("2027-01-01T12:00:00Z"), zone = utc))
+        // Non-trial states (active renewal, free plan) -> no trial date.
+        assertEquals(TrialStatusLabel.None, resolveTrialStatusLabel(false, endIso, now = Instant.parse("2027-01-01T12:00:00Z"), zone = utc))
     }
 }

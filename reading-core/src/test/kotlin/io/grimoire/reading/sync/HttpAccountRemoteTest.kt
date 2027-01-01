@@ -84,6 +84,43 @@ class HttpAccountRemoteTest {
         val withRepos = remote.getAccount()
         assertEquals(AccountStatus.UNKNOWN, withRepos.status)
         assertEquals(7L, withRepos.usage.repos)
+        assertNull(withRepos.currentPeriodEnd)
+        assertFalse(withRepos.isTrial)
+        assertNull(withRepos.trialEndsAt)
+
+        wire.answer(
+            """{"account":{"status":"active","createdAt":"2026-12-15T08:49:34.029Z","plan":"plus","billingStatus":"trialing","currentPeriodEnd":"2027-01-14T04:26:00Z","usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":0}}}""",
+        )
+        val trialing = remote.getAccount()
+        assertEquals("plus", trialing.plan)
+        assertEquals("trialing", trialing.billingStatus)
+        assertEquals("2027-01-14T04:26:00Z", trialing.currentPeriodEnd)
+        assertTrue(trialing.isTrial)
+        assertEquals("2027-01-14T04:26:00Z", trialing.trialEndsAt)
+
+        wire.answer(
+            """{"account":{"status":"active","createdAt":"2026-12-15T08:49:34.029Z","plan":"free","billingStatus":"trialing","currentPeriodEnd":"2027-01-14T04:26:00Z","usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":0}}}""",
+        )
+        val freeTrial = remote.getAccount()
+        assertFalse(freeTrial.isTrial)
+        assertNull(freeTrial.trialEndsAt)
+
+        wire.answer(
+            """{"account":{"status":"active","createdAt":"2026-12-15T08:49:34.029Z","plan":"plus","billingStatus":"active","currentPeriodEnd":"2027-01-14T04:26:00Z","usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":0}}}""",
+        )
+        val activePaid = remote.getAccount()
+        assertEquals("2027-01-14T04:26:00Z", activePaid.currentPeriodEnd)
+        assertFalse(activePaid.isTrial)
+        assertNull(activePaid.trialEndsAt)
+
+        // Malformed or non-string currentPeriodEnd does not break account parsing.
+        wire.answer(
+            """{"account":{"status":"active","createdAt":"2026-12-15T08:49:34.029Z","billingStatus":"trialing","currentPeriodEnd":12345,"usage":{"novels":0,"chapterStates":0,"categories":0,"sources":0,"devices":0}}}""",
+        )
+        val badDate = remote.getAccount()
+        assertTrue(badDate.isTrial)
+        assertNull(badDate.currentPeriodEnd)
+        assertNull(badDate.trialEndsAt)
     }
 
     @Test fun listAllExtensionsCombinesSingleKindPagesAndFailsClosedOnCyclesOrPartialReads() = runBlocking {

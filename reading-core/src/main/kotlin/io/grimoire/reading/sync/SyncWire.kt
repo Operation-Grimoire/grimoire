@@ -434,6 +434,9 @@ internal fun readAccountSummary(json: JsonObject): AccountSummary {
         bookLockerEnabled = account.optional("bookLockerEnabled")?.plain()?.booleanOrNull,
         bookBytes = account.optional("bookBytes")?.long(),
         bookStorageLimitBytes = account.optional("bookStorageLimitBytes")?.long(),
+        plan = account.lenientTextOrNull("plan"),
+        billingStatus = account.lenientTextOrNull("billingStatus"),
+        currentPeriodEnd = account.lenientTextOrNull("currentPeriodEnd"),
         status = status,
         createdAt = account.string("createdAt"),
         usage = AccountUsage(
@@ -712,6 +715,10 @@ private fun JsonObject.list(name: String): JsonArray = required(name) as? JsonAr
 
 /** Text if the field is there and is text; null if it is absent. */
 private fun JsonObject.textOrNull(name: String): String? = optional(name)?.string()
+
+/** Non-blank text if the field is a JSON string, or null when absent or another JSON type. */
+private fun JsonObject.lenientTextOrNull(name: String): String? =
+    (optional(name) as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun JsonElement.obj(): JsonObject = this as? JsonObject ?: unreadable("unexpected JSON value where an object belongs")
 

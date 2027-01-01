@@ -34,7 +34,21 @@ data class AccountSummary(
     val bookStorageLimitBytes: Long? = null,
     /** Devices the plan allows, distinct from the number registered in [usage]. */
     val entitledDevices: Long?,
+    /** Plan identifier when reported by the service (e.g. `"free"` or a paid/trial plan). */
+    val plan: String? = null,
+    /** Billing status when reported by the service (e.g. `"trialing"`, `"active"`). */
+    val billingStatus: String? = null,
+    /** RFC 3339 UTC timestamp when the current billing or trial period ends, when reported. */
+    val currentPeriodEnd: String? = null,
 ) {
+    /** True when the account is on a non-free trial. */
+    val isTrial: Boolean
+        get() = billingStatus == "trialing" && !plan.equals("free", ignoreCase = true)
+
+    /** RFC 3339 UTC timestamp when the trial ends, or null outside a non-free trial. */
+    val trialEndsAt: String?
+        get() = currentPeriodEnd?.takeIf { isTrial }
+
     // Keep the six-argument constructor and its Kotlin default-argument entry point for Desktop.
     constructor(
         status: AccountStatus,
@@ -53,7 +67,18 @@ data class AccountSummary(
         bookLockerEnabled: Boolean? = this.bookLockerEnabled,
         bookBytes: Long? = this.bookBytes,
         bookStorageLimitBytes: Long? = this.bookStorageLimitBytes,
-    ) = AccountSummary(status, createdAt, usage, bookLockerEnabled, bookBytes, bookStorageLimitBytes, entitledDevices)
+    ) = AccountSummary(
+        status,
+        createdAt,
+        usage,
+        bookLockerEnabled,
+        bookBytes,
+        bookStorageLimitBytes,
+        entitledDevices,
+        plan,
+        billingStatus,
+        currentPeriodEnd,
+    )
 }
 
 /** What a device refusal tells us. Only a fresh account answer can explain it. */

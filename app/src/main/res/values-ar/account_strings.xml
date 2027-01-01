@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s من %2$s</string>
     <string name="book_locker_trial">%1$s (فترة تجريبية)</string>
+    <string name="book_locker_trial_ends">فترة تجريبية، تنتهي في %1$s</string>
+    <string name="book_locker_trial_ended">انتهت الفترة التجريبية</string>
     <string name="book_locker_manage_files">إدارة ملفات Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: تم استخدام %1$s من %2$s.</string>
     <string name="cloud_intro_title">أكمل من حيث توقفت</string>

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.classifyChapters
 import io.grimoire.app.data.local.dao.CatalogBook
+import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.data.sync.SupportSyncSql
@@ -185,6 +186,22 @@ class LibraryAccess internal constructor(
                 if (!unlocked.value && destination?.isHidden == true) return@withTransaction
                 db.novelDao().moveFavorite(id, categoryId, unlocked.value)
             }
+        }
+    }
+
+    /** Creates a visible category after the existing ones and moves the accessible books in [ids] into it. */
+    suspend fun createCategoryAndMove(ids: Set<Long>, name: String): Long? {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return null
+        return db.withTransaction {
+            val visible = visibleIds(ids)
+            if (visible.isEmpty()) return@withTransaction null
+            val nextOrder = (db.categoryDao().getAllOnce().maxOfOrNull { it.order } ?: -1) + 1
+            val newId = db.categoryDao().upsert(CategoryEntity(name = trimmed, order = nextOrder))
+            for (id in visible) {
+                db.novelDao().moveFavorite(id, newId, unlocked.value)
+            }
+            newId
         }
     }
 }

@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s von %2$s</string>
     <string name="book_locker_trial">%1$s (Testversion)</string>
+    <string name="book_locker_trial_ends">Testversion, endet am %1$s</string>
+    <string name="book_locker_trial_ended">Testversion beendet</string>
     <string name="book_locker_manage_files">Dateien im Book Locker verwalten</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s von %2$s belegt.</string>
     <string name="cloud_intro_title">Lies genau da weiter, wo du warst</string>

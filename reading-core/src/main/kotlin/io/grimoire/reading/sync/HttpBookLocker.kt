@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
@@ -49,8 +48,7 @@ class HttpBookLocker private constructor(
 
     override suspend fun status(): BookLockerStatus =
         http.read(http.call("GET", "/v1/account")) { json ->
-            val billing = (json["account"] as? JsonObject)?.get("billingStatus") as? JsonPrimitive
-            readAccountSummary(json).bookLocker.copy(trial = billing?.content == "trialing")
+            readAccountSummary(json).bookLocker
         }
 
     override suspend fun prepareUpload(file: NovelFile): BookUpload =

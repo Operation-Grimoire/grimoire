@@ -162,8 +162,25 @@ class BookLockerTest {
         for (status in listOf("trialing", "active", "other", null)) {
             val billing = status?.let { ""","billingStatus":"$it"""" }.orEmpty()
             wire.answer("""{"account":{"status":"active","createdAt":"2026-12-01T00:00:00Z",$usage,"bookLockerEnabled":true,"bookBytes":0,"bookStorageLimitBytes":500000000$billing}}""")
-            assertEquals(status == "trialing", locker.status().trial)
+            val result = locker.status()
+            assertEquals(status == "trialing", result.trial)
+            assertNull(result.trialEndsAt)
         }
+        // Trial end date is exposed only for non-free trialing accounts.
+        wire.answer("""{"account":{"status":"active","createdAt":"2026-12-01T00:00:00Z",$usage,"bookLockerEnabled":true,"bookBytes":0,"bookStorageLimitBytes":500000000,"plan":"plus","billingStatus":"trialing","currentPeriodEnd":"2027-01-14T04:26:00Z"}}""")
+        val trialing = locker.status()
+        assertTrue(trialing.trial)
+        assertEquals("2027-01-14T04:26:00Z", trialing.trialEndsAt)
+
+        wire.answer("""{"account":{"status":"active","createdAt":"2026-12-01T00:00:00Z",$usage,"bookLockerEnabled":true,"bookBytes":0,"bookStorageLimitBytes":500000000,"plan":"free","billingStatus":"trialing","currentPeriodEnd":"2027-01-14T04:26:00Z"}}""")
+        val free = locker.status()
+        assertFalse(free.trial)
+        assertNull(free.trialEndsAt)
+
+        wire.answer("""{"account":{"status":"active","createdAt":"2026-12-01T00:00:00Z",$usage,"bookLockerEnabled":true,"bookBytes":0,"bookStorageLimitBytes":500000000,"plan":"plus","billingStatus":"active","currentPeriodEnd":"2027-01-14T04:26:00Z"}}""")
+        val active = locker.status()
+        assertFalse(active.trial)
+        assertNull(active.trialEndsAt)
     }
 
     @Test fun theAccountSaysWhetherTheLockerTakesFiles() = runBlocking {

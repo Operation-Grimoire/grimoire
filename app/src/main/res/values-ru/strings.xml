@@ -205,6 +205,7 @@
     <string name="library_rename_category">Переименовать категорию</string>
     <string name="library_delete_category">Удалить категорию</string>
     <string name="library_add_category">Создать категорию</string>
+    <string name="library_new_category">Новая категория</string>
     <string name="library_category_deleted">Категория «%1$s» удалена</string>
     <string name="library_category_name">Название</string>
     <string name="library_pin">PIN-код</string>
@@ -315,6 +316,7 @@
     <string name="global_search_tab_pinned">Закреплённые</string>
     <string name="global_search_tab_results">С результатами</string>
     <string name="global_search_see_all">Все</string>
+    <string name="global_search_retry_source_a11y">Повторить %1$s</string>
     <string name="global_search_no_results">Нет результатов</string>
     <string name="source_browse_search_placeholder">Поиск: %1$s…</string>
     <string name="source_browse_popular">Популярное</string>
@@ -660,6 +662,7 @@
     <string name="book_locker_saved">Сохранено в Book Locker</string>
     <string name="book_locker_waiting">Ожидает отправки в Book Locker</string>
     <string name="book_locker_not_uploaded">Нет в Book Locker</string>
+    <string name="book_locker_not_uploaded_other_device">Если книга есть на другом устройстве, загрузите её оттуда.</string>
     <string name="book_locker_kept_local">Только на этом устройстве</string>
     <string name="chapter_on_device_only">Только на этом устройстве</string>
     <string name="book_locker_upload">Отправить в Book Locker</string>
@@ -722,6 +725,7 @@
     <string name="novel_start_chapter">Начать главу %1$s</string>
     <string name="novel_continue_named">Продолжить: %1$s</string>
     <string name="novel_start_named">Начать: %1$s</string>
+    <string name="novel_chapter_part">Часть %1$d</string>
     <string name="novel_chapters_offline">Для списка глав нужно подключение.</string>
     <string name="hidden_pin_changed">PIN-код изменился с тех пор, как вы использовали его здесь.</string>
     <string name="hidden_pin_removed">PIN-код удалён на другом устройстве.</string>

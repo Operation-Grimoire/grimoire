@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -52,11 +53,18 @@ fun AppSearchField(
     placeholder: String = stringResource(R.string.action_search),
     onSearch: () -> Unit = {},
     showLeadingIcon: Boolean = true,
+    saveState: Boolean = true,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
+    val saveEnabled by rememberUpdatedState(saveState)
     // Keep the IME's composing range until it commits the word, including during rotation.
-    // The saver restores the selection without carrying an old input session into the new one.
-    var edit by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+    // Private searches disable state saving so typed text is never written to Compose's Bundle.
+    var edit by rememberSaveable(
+        stateSaver = Saver<TextFieldValue, Any>(
+            save = { if (saveEnabled) with(TextFieldValue.Saver) { save(it) } else null },
+            restore = { TextFieldValue.Saver.restore(it) ?: TextFieldValue("", TextRange.Zero) },
+        ),
+    ) {
         mutableStateOf(TextFieldValue(value, TextRange(value.length)))
     }
     val field = if (edit.text == value) edit else TextFieldValue(value, TextRange(value.length))
@@ -68,7 +76,7 @@ fun AppSearchField(
     // reopen the keyboard, even if the user rotates while on the next page.
     val activity = LocalContext.current as? android.app.Activity
     var editing by rememberSaveable(
-        stateSaver = Saver(save = { it && activity?.isChangingConfigurations == true }, restore = { it }),
+        stateSaver = Saver(save = { it && saveEnabled && activity?.isChangingConfigurations == true }, restore = { it }),
     ) { mutableStateOf(false) }
     val resumeEditing = remember { editing }
     val imeVisible = WindowInsets.isImeVisible

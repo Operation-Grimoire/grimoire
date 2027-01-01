@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%2$s में से %1$s</string>
     <string name="book_locker_trial">%1$s (ट्रायल)</string>
+    <string name="book_locker_trial_ends">ट्रायल, %1$s को समाप्त होगा</string>
+    <string name="book_locker_trial_ended">ट्रायल समाप्त हो गया</string>
     <string name="book_locker_manage_files">Book Locker की फ़ाइलें मैनेज करें</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s में से %1$s उपयोग किया गया।</string>
     <string name="cloud_intro_title">जहाँ छोड़ा था, वहीं से आगे पढ़ें</string>

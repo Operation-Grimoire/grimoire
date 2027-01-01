@@ -11,6 +11,7 @@ import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.ui.component.PlainTooltipIconButton
 import io.grimoire.ui.icon.*
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -60,6 +61,10 @@ internal fun LibraryTopBar(
     onUpdateCategory: () -> Unit,
     onImportBook: () -> Unit,
     onManageCategories: () -> Unit,
+    saveSearchState: Boolean = true,
+    exitSearchImmediately: Boolean = false,
+    privateSearchEpoch: Long? = null,
+    onPrivateSearchQueryChange: ((String, Long?) -> Unit)? = null,
 ) {
     Box {
         TopAppBar(
@@ -94,9 +99,11 @@ internal fun LibraryTopBar(
         AnimatedVisibility(
             visible = searchActive,
             enter = slideInVertically { -it } + fadeIn(),
-            exit = slideOutVertically { -it } + fadeOut(),
+            exit = if (exitSearchImmediately) ExitTransition.None else slideOutVertically { -it } + fadeOut(),
         ) {
             val focusRequester = remember { FocusRequester() }
+            var fieldPrivateEpoch by remember { mutableStateOf(privateSearchEpoch) }
+            if (privateSearchEpoch != null) fieldPrivateEpoch = privateSearchEpoch
             // Coming back to a search that is under way must not raise the keyboard again.
             LaunchedEffect(Unit) { if (searchQuery.isBlank()) focusRequester.requestFocus() }
             val closeLabel = stringResource(R.string.library_close_search)
@@ -112,9 +119,14 @@ internal fun LibraryTopBar(
                 title = {
                     AppSearchField(
                         value = searchQuery,
-                        onValueChange = onSearchQueryChange,
+                        onValueChange = { value ->
+                            val tagged = onPrivateSearchQueryChange
+                            if (tagged != null) tagged(value, fieldPrivateEpoch)
+                            else onSearchQueryChange(value)
+                        },
                         placeholder = stringResource(R.string.library_search_placeholder),
                         showLeadingIcon = false,
+                        saveState = saveSearchState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester),

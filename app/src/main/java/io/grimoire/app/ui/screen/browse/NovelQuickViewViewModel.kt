@@ -284,6 +284,10 @@ class NovelQuickViewViewModel @AssistedInject constructor(
         if (cachedNovelId > 0L) viewModelScope.launch { access.move(setOf(cachedNovelId), target) }
     }
 
+    fun createCategoryAndMove(name: String) {
+        if (cachedNovelId > 0L) viewModelScope.launch { access.createCategoryAndMove(setOf(cachedNovelId), name) }
+    }
+
     fun downloadChapter(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter))
     fun cancelDownload(chapter: ChapterEntity) = downloadManager.cancel(chapter)
     fun redownloadChapter(chapter: ChapterEntity) =

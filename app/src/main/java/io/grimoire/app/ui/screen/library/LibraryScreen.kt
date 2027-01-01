@@ -14,10 +14,12 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,10 +55,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.R
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.preferences.ALL_TAB_CATEGORY_ID
 import io.grimoire.app.data.preferences.AdultFilter
+import io.grimoire.app.data.preferences.LibraryDisplayMode
 import io.grimoire.app.data.preferences.NovelTypeFilter
+import io.grimoire.ui.library.CloudBookState
 import io.grimoire.app.ui.component.LibraryRemovalHost
 import io.grimoire.app.ui.component.LibraryRemovalViewModel
 import io.grimoire.app.ui.component.MoveToCategorySheet
@@ -75,7 +80,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.runtime.saveable.rememberSaveable
 import io.grimoire.ui.component.SelectionAction
 import io.grimoire.ui.component.SelectionActionBar
 
@@ -136,18 +140,31 @@ fun LibraryScreen(
     val persistedCategoryId by viewModel.persistedCategoryId.collectAsStateWithLifecycle()
     val projection by viewModel.displayedTabs.collectAsState()
     val displayedTabs = projection.second.takeIf { isUnlocked || !projection.first }.orEmpty()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    // Collect through STOP alongside isUnlocked so a relock while backgrounded never leaves stale private text.
+    val searchState by viewModel.searchState.collectAsState()
+    val visibleSearch = searchState.visible(isUnlocked)
     val snapshot by viewModel.favoriteSnapshot.collectAsState()
     val favorites = snapshot?.books(isUnlocked)
 
     var showFilterSheet by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
-    // A search restored with the screen brings its field back, so it is never on unseen.
-    var searchActive by rememberSaveable { mutableStateOf(searchQuery.isNotBlank()) }
+    var sawPrivateSearch by remember { mutableStateOf(false) }
+    if (visibleSearch.isPrivate) sawPrivateSearch = true
+    else if (!isUnlocked && visibleSearch.active) sawPrivateSearch = false
+    val exitSearchImmediately = !isUnlocked && sawPrivateSearch
     val keyboard = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val filterSheetState = rememberModalBottomSheetState()
+
+    LaunchedEffect(isUnlocked) {
+        if (!isUnlocked) {
+            if (sawPrivateSearch) keyboard?.hide()
+            snackbarHostState.currentSnackbarData
+                ?.takeIf { it.visuals.isPrivateSnackbar() }
+                ?.dismiss()
+        }
+    }
 
     var selection by remember { mutableStateOf(emptySet<Long>()) }
     val selectedIds = remember(selection, favorites, allCategories, isUnlocked) {
@@ -176,15 +193,14 @@ fun LibraryScreen(
     val clearSelection = { selection = emptySet() }
 
     val closeSearch = {
-        searchActive = false
-        viewModel.setSearchQuery("")
+        viewModel.closeSearch()
         keyboard?.hide()
         Unit
     }
 
     LibraryRemovalHost(snackbarHostState, onRemoved = { selection = selectedIds - it }, viewModel = removal)
 
-    BackHandler(enabled = searchActive && !selectionMode) { closeSearch() }
+    BackHandler(enabled = visibleSearch.active && !selectionMode) { closeSearch() }
     BackHandler(enabled = selectionMode) { clearSelection() }
 
     completionNotice?.let { notice ->
@@ -240,11 +256,15 @@ fun LibraryScreen(
         }
     }
 
-    val batch = queuedDownloads.firstOrNull()
-    LaunchedEffect(batch) {
-        if (batch == null) return@LaunchedEffect
-        showBatch(snackbarHostState, viewModel.downloads, batch,
-            resources.getQuantityString(R.plurals.library_downloads_queued, batch.count, batch.count))
+    val batch = queuedDownloads.firstOrNull { isUnlocked || !it.sensitive }
+    LaunchedEffect(batch, isUnlocked) {
+        if (batch == null || (batch.sensitive && !isUnlocked)) return@LaunchedEffect
+        showBatch(
+            snackbarHostState,
+            viewModel.downloads,
+            batch,
+            resources.getQuantityString(R.plurals.library_downloads_queued, batch.count, batch.count),
+        )
     }
 
     LaunchedEffect(cloudProblem) {
@@ -311,16 +331,18 @@ fun LibraryScreen(
     val allDisplayedSelected = displayedIds.isNotEmpty() && selectedIds.containsAll(displayedIds)
     val currentCategoryId = tabCategoryIds.getOrNull(currentTab) ?: ALL_TAB_CATEGORY_ID
     val currentCategory = tabs.getOrNull(currentTab)?.takeIf { currentCategoryId != ALL_TAB_CATEGORY_ID }
+    val currentCategoryHidden = displayedTabs.getOrNull(currentTab)?.category?.isHidden == true
     val updatingCategoryMessage = stringResource(R.string.library_updating_category, currentCategory.orEmpty())
-    val showMessage: (String) -> Unit = { message ->
+    val showMessage: (String, Boolean) -> Unit = { message, sensitive ->
         scope.launch {
             // The latest action is the one worth reading; don't queue behind older notices.
             snackbarHostState.currentSnackbarData?.takeIf { it.visuals.actionLabel == null }?.dismiss()
-            snackbarHostState.showSnackbar(message)
+            if (sensitive) snackbarHostState.showSnackbar(PrivateSnackbar(message))
+            else snackbarHostState.showSnackbar(message)
         }
     }
     val pickerMissingMessage = stringResource(R.string.file_picker_missing)
-    val importBook = { bookPicker.launchPicker(BOOK_MIME_TYPES) { showMessage(pickerMissingMessage) } }
+    val importBook = { bookPicker.launchPicker(BOOK_MIME_TYPES) { showMessage(pickerMissingMessage, false) } }
 
     Scaffold(
         modifier = modifier,
@@ -330,10 +352,7 @@ fun LibraryScreen(
         // between the last row and the app nav.
         contentWindowInsets = WindowInsets(0),
         snackbarHost = {
-            SnackbarHost(snackbarHostState) { data ->
-                val confirmation = data.visuals as? DownloadSnackbar
-                Snackbar(data, Modifier.onPlaced { confirmation?.shown = true })
-            }
+            LibrarySnackbarHost(snackbarHostState, isUnlocked = isUnlocked)
         },
         topBar = {
             if (selectionMode) {
@@ -351,22 +370,26 @@ fun LibraryScreen(
                 LibraryTopBar(
                     isUnlocked = isUnlocked,
                     currentCategory = currentCategory,
-                    searchActive = searchActive,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = viewModel::setSearchQuery,
+                    searchActive = visibleSearch.active,
+                    searchQuery = visibleSearch.query,
+                    onSearchQueryChange = { viewModel.setSearchQuery(it) },
                     onCloseSearch = closeSearch,
                     onTitleLongPress = { if (canUnlockHidden) showUnlock = true },
                     onLock = viewModel::lock,
                     onUpdateLibrary = {
                         viewModel.updateLibrary()
-                        showMessage(libraryUpdateMessage)
+                        showMessage(libraryUpdateMessage, false)
                     },
                     onUpdateCategory = {
                         viewModel.updateCategory(currentCategoryId)
-                        showMessage(updatingCategoryMessage)
+                        showMessage(updatingCategoryMessage, currentCategoryHidden)
                     },
                     onImportBook = importBook,
                     onManageCategories = onManageCategories,
+                    saveSearchState = !isUnlocked && !visibleSearch.isPrivate,
+                    exitSearchImmediately = exitSearchImmediately,
+                    privateSearchEpoch = visibleSearch.privateEpoch,
+                    onPrivateSearchQueryChange = { value, epoch -> viewModel.setSearchQuery(value, epoch) },
                 )
             }
         },
@@ -418,74 +441,42 @@ fun LibraryScreen(
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            val onNovelClickWrapped: (NovelEntity) -> Unit = { novel ->
-                // Navigate even when the extension is uninstalled (pkg blank): the
-                // detail screen opens the novel read-only from the DB, keyed by its
-                // sourceId, and flags the missing source.
-                onNovelClick(viewModel.pkgForNovel(novel), novel.url, novel.sourceId)
-            }
-
-            // The pager waits until the saved-category restore resolves, so it is revealed
-            // already on the correct tab instead of painting tab 0 and then visibly
-            // scrolling to the remembered category. One loader covers that wait and the
-            // novels, and stays away while both are quick.
-            val showLoader = rememberDelayedVisibility(!restored || displayedNovels == null)
-            if (restored) {
-                SwipeTabRow(
-                    tabs = tabs,
-                    modifier = Modifier.padding(padding),
-                    pagerState = pagerState,
-                    style = SwipeTabStyle.PrimaryScrollable,
-                    // A lone "All" category shows no tab strip, just its page.
-                    hideTabRowForSingleTab = true,
-                ) { page ->
-                    val tab = displayedTabs.getOrNull(page)
-                    val pageNovels = tab?.novels
-                    when {
-                        pageNovels == null -> Box(Modifier.fillMaxSize())
-                        pageNovels.isEmpty() -> LibraryEmptyState(
-                            kind = libraryEmptyKind(tab, libraryHasNovels = !snapshot?.all.isNullOrEmpty()),
-                            searching = searchQuery.isNotBlank(),
-                            filterActive = isFilterActive,
-                            onClearSearch = { viewModel.setSearchQuery("") },
-                            onClearFilters = { viewModel.clearFilters() },
-                            onBrowse = onBrowse,
-                            onImportBook = importBook,
-                        )
-                        else -> LibraryNovels(
-                            novels = pageNovels,
-                            chapterStats = chapterStats,
-                            badges = badges,
-                            epubSourceIds = epubSourceIds,
-                            cloudBooks = cloudBooks,
-                            displayMode = displayMode,
-                            gridColumns = gridColumns,
-                            selectedIds = selectedIds,
-                            onOpen = onNovelClickWrapped,
-                            onToggleSelection = toggleSelect,
-                            scrollToTopSignal = scrollToTopSignal,
-                        )
-                    }
-                }
-            }
-            if (showLoader) {
-                CircularProgressIndicator(Modifier.align(Alignment.Center))
-            }
-
-            // Floating pill mirroring Browse: Filter + Search anchored bottom-centre.
-            if (!selectionMode && !searchActive) {
-                LibraryBottomToolbar(
-                    onSearch = { searchActive = true },
-                    onFilter = { showFilterSheet = true },
-                    filterActive = isFilterActive,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                        .tourTarget(TourKey.LibraryToolbar),
-                )
-            }
+        val onNovelClickWrapped: (NovelEntity) -> Unit = { novel ->
+            // Navigate even when the extension is uninstalled (pkg blank): the
+            // detail screen opens the novel read-only from the DB, keyed by its
+            // sourceId, and flags the missing source.
+            onNovelClick(viewModel.pkgForNovel(novel), novel.url, novel.sourceId)
         }
+        LibraryContent(
+            padding = padding,
+            restored = restored,
+            favoritesLoaded = snapshot != null,
+            libraryHasNovels = !snapshot?.all.isNullOrEmpty(),
+            tabs = tabs,
+            displayedTabs = displayedTabs,
+            displayedNovels = displayedNovels,
+            pagerState = pagerState,
+            chapterStats = chapterStats,
+            badges = badges,
+            epubSourceIds = epubSourceIds,
+            cloudBooks = cloudBooks,
+            displayMode = displayMode,
+            gridColumns = gridColumns,
+            selectedIds = selectedIds,
+            selectionMode = selectionMode,
+            searchActive = visibleSearch.active,
+            searchQuery = visibleSearch.query,
+            isFilterActive = isFilterActive,
+            scrollToTopSignal = scrollToTopSignal,
+            onOpenNovel = onNovelClickWrapped,
+            onToggleSelection = toggleSelect,
+            onClearSearch = { viewModel.setSearchQuery("") },
+            onClearFilters = { viewModel.clearFilters() },
+            onBrowse = onBrowse,
+            onImportBook = importBook,
+            onOpenSearch = { viewModel.openSearch() },
+            onOpenFilter = { showFilterSheet = true },
+        )
     }
 
     if (showFilterSheet) {
@@ -553,6 +544,11 @@ fun LibraryScreen(
                 showBulkMove = false
                 clearSelection()
             },
+            onCreateCategory = { name ->
+                viewModel.createCategoryAndMoveNovels(selectedIds, name)
+                showBulkMove = false
+                clearSelection()
+            },
             onDismiss = { showBulkMove = false },
             unlock = if (canUnlockHidden) {
                 HiddenCategoriesUnlock(
@@ -565,11 +561,142 @@ fun LibraryScreen(
     }
 }
 
-internal class DownloadSnackbar(override val message: String) : SnackbarVisuals {
+internal fun isLibraryLoading(
+    restored: Boolean,
+    favoritesLoaded: Boolean,
+    displayedNovels: List<NovelEntity>?,
+): Boolean = !restored || !favoritesLoaded || displayedNovels == null
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LibraryContent(
+    padding: PaddingValues,
+    restored: Boolean,
+    favoritesLoaded: Boolean,
+    libraryHasNovels: Boolean,
+    tabs: List<String>,
+    displayedTabs: List<LibraryTab>,
+    displayedNovels: List<NovelEntity>?,
+    pagerState: PagerState,
+    chapterStats: Map<Long, NovelChapterStats>,
+    badges: LibraryBadges,
+    epubSourceIds: Set<Long>,
+    cloudBooks: Map<String, CloudBookState>,
+    displayMode: LibraryDisplayMode,
+    gridColumns: Int,
+    selectedIds: Set<Long>,
+    selectionMode: Boolean,
+    searchActive: Boolean,
+    searchQuery: String,
+    isFilterActive: Boolean,
+    scrollToTopSignal: Int,
+    onOpenNovel: (NovelEntity) -> Unit,
+    onToggleSelection: (Long) -> Unit,
+    onClearSearch: () -> Unit,
+    onClearFilters: () -> Unit,
+    onBrowse: () -> Unit,
+    onImportBook: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenFilter: () -> Unit,
+    loaderDelayMillis: Long = 200L,
+) {
+    Box(Modifier.fillMaxSize()) {
+        // The pager waits until the saved-category restore resolves, so it is revealed
+        // already on the correct tab instead of painting tab 0 and then visibly
+        // scrolling to the remembered category. One loader covers that wait and the
+        // first database answer, and stays away while both are quick.
+        val loading = isLibraryLoading(restored, favoritesLoaded, displayedNovels)
+        val showLoader = rememberDelayedVisibility(loading, delayMillis = loaderDelayMillis)
+        if (restored) {
+            SwipeTabRow(
+                tabs = tabs,
+                modifier = Modifier.padding(padding),
+                pagerState = pagerState,
+                style = SwipeTabStyle.PrimaryScrollable,
+                // A lone "All" category shows no tab strip, just its page.
+                hideTabRowForSingleTab = true,
+            ) { page ->
+                val tab = displayedTabs.getOrNull(page)
+                val pageNovels = tab?.novels
+                when {
+                    !favoritesLoaded || pageNovels == null -> Box(Modifier.fillMaxSize())
+                    pageNovels.isEmpty() -> LibraryEmptyState(
+                        kind = libraryEmptyKind(tab, libraryHasNovels = libraryHasNovels),
+                        searching = searchQuery.isNotBlank(),
+                        filterActive = isFilterActive,
+                        onClearSearch = onClearSearch,
+                        onClearFilters = onClearFilters,
+                        onBrowse = onBrowse,
+                        onImportBook = onImportBook,
+                    )
+                    else -> LibraryNovels(
+                        novels = pageNovels,
+                        chapterStats = chapterStats,
+                        badges = badges,
+                        epubSourceIds = epubSourceIds,
+                        cloudBooks = cloudBooks,
+                        displayMode = displayMode,
+                        gridColumns = gridColumns,
+                        selectedIds = selectedIds,
+                        onOpen = onOpenNovel,
+                        onToggleSelection = onToggleSelection,
+                        scrollToTopSignal = scrollToTopSignal,
+                    )
+                }
+            }
+        }
+        if (showLoader) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+
+        // Floating pill mirroring Browse: Filter + Search anchored bottom-centre.
+        if (!loading && !selectionMode && !searchActive) {
+            LibraryBottomToolbar(
+                onSearch = onOpenSearch,
+                onFilter = onOpenFilter,
+                filterActive = isFilterActive,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                    .tourTarget(TourKey.LibraryToolbar),
+            )
+        }
+    }
+}
+
+internal class PrivateSnackbar(override val message: String) : SnackbarVisuals {
+    override val actionLabel: String? = null
+    override val withDismissAction = false
+    override val duration = SnackbarDuration.Short
+}
+
+internal class DownloadSnackbar(
+    override val message: String,
+    val sensitive: Boolean = false,
+) : SnackbarVisuals {
     override val actionLabel: String? = null
     override val withDismissAction = false
     override val duration = SnackbarDuration.Short
     var shown = false
+}
+
+internal fun SnackbarVisuals.isPrivateSnackbar(): Boolean =
+    this is PrivateSnackbar || (this is DownloadSnackbar && sensitive)
+
+@Composable
+internal fun LibrarySnackbarHost(
+    hostState: SnackbarHostState,
+    isUnlocked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    SnackbarHost(hostState, modifier = modifier) { data ->
+        // Suppress private notices immediately on lock, even during exit fade-out.
+        if (!isUnlocked && data.visuals.isPrivateSnackbar()) return@SnackbarHost
+        val confirmation = data.visuals as? DownloadSnackbar
+        Snackbar(data, Modifier.onPlaced { confirmation?.shown = true })
+    }
 }
 
 /** Wait in the host's queue. A rotation can cancel us before this message reaches the screen. */
@@ -579,7 +706,7 @@ internal suspend fun showBatch(
     batch: DownloadConfirmations.Batch,
     message: String,
 ) {
-    val snackbar = DownloadSnackbar(message)
+    val snackbar = DownloadSnackbar(message, sensitive = batch.sensitive)
     try {
         coroutineScope {
             val remaining = downloads.remainingMillis(batch)

@@ -55,7 +55,7 @@ internal fun bookLockerCardVisible(view: BookFileView): Boolean =
 
 /** Whether the overflow menu offers to upload a book kept on this device only. */
 internal fun canUploadToBookLocker(view: BookFileView): Boolean =
-    !view.source && view.syncing && view.local && view.keptLocal && !view.inCloud && view.transfer == null
+    view.syncing && view.local && view.keptLocal && !view.inCloud && view.transfer == null && view.canUpload
 
 /** Whether the overflow menu offers to delete the Book Locker's copy. */
 internal fun canRemoveFromBookLocker(view: BookFileView): Boolean =

@@ -86,10 +86,11 @@ runtime, so trusted-base dependency preparation also covers the offline head bui
 
 ## CI and evidence
 
-`.github/workflows/android-integration.yml` runs for Android/shared impact on pull
-requests and master. A token-scoped step first builds the trusted base commit to
-resolve authenticated GitHub Packages dependencies, without a persistent
-Gradle/Kotlin daemon or configuration cache. The exact head then builds with both
+`.github/workflows/android-integration.yml` runs for Android/shared impact on `master`
+after a merge, called by `nightly.yml`, and by hand. It does not run on pull requests.
+The beta waits for it. A token-scoped step first builds the trusted base commit (on
+`master`, the commit itself) to resolve authenticated GitHub Packages dependencies,
+without a persistent Gradle/Kotlin daemon or configuration cache. The exact head then builds with both
 token environment variables empty, reusing the cached GitHub Packages artifacts
 while still allowing public Gradle plugins and dependencies to resolve. Credentials
 are never stored in properties or passed to head code. A GitHub Packages pin change
@@ -111,9 +112,10 @@ instrumentation) to verify the process stays up and logcat stays crash-free when
 retain the original instrumentation failure alongside the logcat error.
 The parser has deterministic negative tests in the Python policy job.
 
-The PR job also runs `android_integration.py --verify-unit-tests` after the JVM
-suite. Each method in `UNIT_TESTS` must have exactly one passing result in the
-Gradle XML. Keep the list in sync with the Android regression tests.
+The Android build (`pr-build.yml`, also called by `nightly.yml`) runs
+`android_integration.py --verify-unit-tests` after the JVM suite. Each method in
+`UNIT_TESTS` must have exactly one passing result in the Gradle XML. Keep the list in
+sync with the Android regression tests.
 
 The emulator runs the selected extension offer screens first. The two locked
 offer cases share one fixture across a force-stop. Only then does the runner

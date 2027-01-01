@@ -13,6 +13,8 @@
     <string name="privacy_image_reveal">显示图片</string>
     <string name="reader_error_load">无法加载本章</string>
     <string name="reader_error_offline">没有网络连接</string>
+    <string name="reader_offline_not_downloaded_title">本章尚未下载</string>
+    <string name="reader_offline_not_downloaded_body">需要网络连接才能阅读。</string>
     <string name="reader_error_timeout">网站没有响应</string>
     <string name="reader_exit_unsaved">最新的阅读进度尚未保存</string>
     <string name="reader_leave_without_saving">不保存并离开</string>
@@ -20,6 +22,8 @@
     <string name="reader_offer_finished">您已在另一台设备上读完本章</string>
     <string name="reader_offer_further">您在本章读得更靠后（%1$d%%）</string>
     <string name="reader_offer_go_there">前往该处</string>
+    <string name="reader_return_previous">您之前读到“%1$s”</string>
+    <string name="reader_return_go_back">返回</string>
     <string name="reader_offer_opened">已在另一台设备的阅读位置打开</string>
     <string name="reader_orientation_auto">自动</string>
     <string name="reader_orientation_landscape">横屏</string>

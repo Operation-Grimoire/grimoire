@@ -18,6 +18,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import io.grimoire.app.ui.component.AppSearchField
 import io.grimoire.app.ui.screen.browse.GlobalSearchMessage
 import io.grimoire.app.ui.screen.browse.GlobalSearchResults
+import io.grimoire.app.ui.screen.browse.queryMatchesSubmission
 import io.grimoire.app.ui.screen.browse.searchFoundNothing
 import io.grimoire.app.R
 
@@ -59,8 +60,9 @@ fun MigrateScreen(
             )
         },
     ) { padding ->
+        val matchesSubmission = queryMatchesSubmission(searchQuery, submittedQuery)
         when {
-            isSearching || searchResults.any { !it.isLoading } -> GlobalSearchResults(
+            matchesSubmission && (isSearching || searchResults.any { !it.isLoading }) -> GlobalSearchResults(
                 results = searchResults,
                 searching = isSearching,
                 libraryKeys = emptySet(),

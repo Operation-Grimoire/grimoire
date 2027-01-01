@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.grimoire.app.R
@@ -109,6 +110,7 @@ internal fun EpubDownloadItem(
     primary: Boolean,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
+    note: String? = null,
 ) {
     val downloading = state is BookDownloadState.Downloading
     val label = stringResource(
@@ -136,6 +138,14 @@ internal fun EpubDownloadItem(
             OutlinedButton(onClick = onDownload, enabled = !downloading, content = content)
         } else {
             Button(onClick = onDownload, enabled = !downloading, modifier = Modifier.fillMaxWidth(), content = content)
+        }
+        if (note != null) {
+            Text(
+                note,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall.copy(lineBreak = LineBreak.Heading),
+                textAlign = TextAlign.Center,
+            )
         }
         if (state is BookDownloadState.Error) {
             Text(

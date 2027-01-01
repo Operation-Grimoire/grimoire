@@ -291,7 +291,8 @@ Track each implementation slice as a subissue of #432 before starting it:
 4. Adopt shared opened-history decisions with explicit privacy/clear ordering and
    equivalent adapter tests. Keep existing history/statistics data distinct.
 
-Runtime slices must pass exact-head CI/review and the appropriate named beta gates.
+Runtime slices must pass review, the checks on the merged commit and the appropriate
+named beta gates.
 The pure model does not change schemas, codecs or existing production writers.
 Measured layout realization remains #433, broader reader durability acceptance #435,
 and account identity/conflict/service work #441/#442.

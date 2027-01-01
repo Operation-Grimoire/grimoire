@@ -44,7 +44,7 @@ internal suspend fun searchSources(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                Log.w(TAG, "Search failed [pkg=${target.packageName}]", e)
+                runCatching { Log.w(TAG, "Search failed [pkg=${target.packageName}]", e) }
                 target.pending().copy(isLoading = false, error = errorMessage(e))
             }
             onFinished(finished)
@@ -110,3 +110,33 @@ internal fun sortGlobalSearchResults(
 /** The "with results" tab: only sources that actually returned novels. */
 internal fun withResultsOnly(results: List<GlobalSearchResult>): List<GlobalSearchResult> =
     results.filter { it.novels.isNotEmpty() }
+
+/** Whether the search bar currently holds the query whose results are on screen. */
+internal fun queryMatchesSubmission(query: String, submittedQuery: String?): Boolean =
+    submittedQuery != null && query.trim() == submittedQuery
+
+/** What a tab of [GlobalSearchScreen] shows once a query has been submitted. */
+internal sealed interface GlobalSearchTabContent {
+    data object NoResults : GlobalSearchTabContent
+    data class ListContent(val results: List<GlobalSearchResult>, val searching: Boolean) : GlobalSearchTabContent
+}
+
+/**
+ * Decides what one tab of global search shows. A source that failed or was blocked never turns
+ * into "No results found": on the "With results" tab, when nothing succeeded with hits, failed
+ * sources are listed with their error instead of claiming there were no results.
+ */
+internal fun resolveGlobalSearchTab(
+    tabResults: List<GlobalSearchResult>,
+    allResults: List<GlobalSearchResult>,
+    withResultsTab: Boolean,
+    searching: Boolean,
+): GlobalSearchTabContent {
+    if (searching) return GlobalSearchTabContent.ListContent(tabResults, searching = true)
+    if (tabResults.isNotEmpty()) return GlobalSearchTabContent.ListContent(tabResults, searching = false)
+    if (withResultsTab) {
+        val failed = allResults.filter { it.error != null }
+        if (failed.isNotEmpty()) return GlobalSearchTabContent.ListContent(failed, searching = false)
+    }
+    return GlobalSearchTabContent.NoResults
+}

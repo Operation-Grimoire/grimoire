@@ -235,6 +235,10 @@ private fun QuickViewContent(
                 vm.setCategory(target)
                 showCategorySheet = false
             },
+            onCreateCategory = { name ->
+                vm.createCategoryAndMove(name)
+                showCategorySheet = false
+            },
             onDismiss = { showCategorySheet = false },
             currentCategoryId = categoryId,
             showCurrent = true,

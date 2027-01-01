@@ -14,14 +14,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -54,6 +59,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -169,6 +176,8 @@ private fun NovelDetailContent(
     val effectiveNovel by viewModel.novel.collectAsState()
     val novel = if (locked) sourceNovel else effectiveNovel
     val fileState by bookLocker.view.collectAsState()
+    val fileLookupReady by bookLocker.lookupReady.collectAsState()
+    val canUploadSourceBook by bookLocker.canUploadSourceBook.collectAsState()
     val bookFile = fileState.takeUnless { locked || book == null }
     val showBookLocker = bookFile?.let(::bookLockerCardVisible) == true
     val storedChapters by viewModel.chapters.collectAsState()
@@ -289,8 +298,14 @@ private fun NovelDetailContent(
     var removeEdition by remember { mutableStateOf<BookFileView?>(null) }
     var deleteLocal by remember { mutableStateOf<Pair<BookLockerSync.DeleteWarning, () -> Unit>?>(null) }
     var openJob by remember { mutableStateOf<Job?>(null) }
+    var openingAction by remember { mutableStateOf<SourceBookAction?>(null) }
+    var openingBook by remember { mutableStateOf(false) }
     LifecycleResumeEffect(bookLocker) {
-        onPauseOrDispose { openJob?.cancel() }
+        onPauseOrDispose {
+            openJob?.cancel()
+            openingBook = false
+            openingAction = null
+        }
     }
     var showLinkNovelUpdates by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
@@ -348,6 +363,10 @@ private fun NovelDetailContent(
     } else sortedChapters
 
     val sourceBook = viewModel.isEpubSource || bookFile?.source == true
+    val isBook = viewModel.isLocal || sourceBook
+    val chaptersWithPart = remember(chapters, novel.title, isBook) {
+        if (isBook) chaptersNeedingPartNumber(chapters, novel.title) else emptySet()
+    }
     val savedChapters = chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
     val damagedEdition by viewModel.damagedEdition.collectAsState()
     val action = if (sourceBook) sourceBookAction(
@@ -424,6 +443,10 @@ private fun NovelDetailContent(
             count = 1,
             onSelect = { targetId ->
                 viewModel.setCategory(targetId)
+                showCategoryDialog = false
+            },
+            onCreateCategory = { name ->
+                viewModel.createCategoryAndMove(name)
                 showCategoryDialog = false
             },
             onDismiss = { showCategoryDialog = false },
@@ -608,41 +631,6 @@ private fun NovelDetailContent(
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            val chapter = continueChapter
-            if (canRead && !viewModel.isMigrationTarget && !selectionMode) {
-                val label = when {
-                    cloudBook != null && (cloudBook.hasResume || chapter == null) -> cloudReadLabel(cloudBook)
-                    chapter != null -> readButtonLabel(chapter, showContinueLabel, viewModel.isLocal)
-                    else -> ReadButtonLabel(R.string.novel_continue)
-                }
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        if (locked) askUnlock()
-                        else if (openJob?.isActive != true && cloudBook?.transfer != BookTransfer.Downloading) {
-                            openJob = coroutineScope.launch(Dispatchers.Main.immediate) {
-                                val next = when (action) {
-                                    SourceBookAction.RESTORE -> viewModel.restoreOriginal(bookFile?.localHash)
-                                    SourceBookAction.FETCH -> if (bookLocker.fetchToRead()) viewModel.afterDownload() else null
-                                    else -> chapter
-                                }
-                                if (next != null) onContinue(viewModel.pkg, viewModel.novelUrl, next)
-                            }
-                        }
-                    },
-                    // The same margin on both sides, however long the chapter's name is.
-                    modifier = Modifier.padding(start = 32.dp).tourTarget(TourKey.NovelRead),
-                ) {
-                    Icon(AppIcons.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        if (label.chapter == null) stringResource(label.text) else stringResource(label.text, label.chapter),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        },
         topBar = {
             if (selectionMode) {
                 val displayedIds = displayedChapters.mapTo(mutableSetOf()) { it.id }
@@ -752,6 +740,45 @@ private fun NovelDetailContent(
         },
         bottomBar = {
             Column {
+                val chapter = continueChapter
+                if (canRead && !viewModel.isMigrationTarget && !selectionMode) {
+                    val label = when {
+                        cloudBook != null && (cloudBook.hasResume || chapter == null) -> cloudReadLabel(cloudBook, novel.title)
+                        chapter != null -> readButtonLabel(chapter, showContinueLabel, isBook, novel.title)
+                        else -> ReadButtonLabel(R.string.novel_continue)
+                    }
+                    val continueDownloading = !locked &&
+                        (cloudBook?.transfer == BookTransfer.Downloading || (openingBook && openingAction == SourceBookAction.FETCH))
+                    val continueBusy = !locked && (openingBook || continueDownloading)
+                    val missingSourceTarget = continueNeedsMissingSource(action, viewModel.isLocal, sourceMissing, chapter)
+                    NovelContinueButton(
+                        label = label,
+                        busy = continueBusy,
+                        downloading = continueDownloading,
+                        onClick = {
+                            if (locked) askUnlock()
+                            else if (missingSourceTarget) showMissingSourceDialog = true
+                            else if (!continueBusy && openJob?.isActive != true) {
+                                openingBook = true
+                                openingAction = action
+                                openJob = coroutineScope.launch(Dispatchers.Main.immediate) {
+                                    try {
+                                        val next = when (action) {
+                                            SourceBookAction.RESTORE -> viewModel.restoreOriginal(bookFile?.localHash)
+                                            SourceBookAction.FETCH -> if (bookLocker.fetchToRead()) viewModel.afterDownload() else null
+                                            else -> chapter
+                                        }
+                                        if (next != null) onContinue(viewModel.pkg, viewModel.novelUrl, next)
+                                    } finally {
+                                        openingBook = false
+                                        openingAction = null
+                                    }
+                                }
+                            }
+                        },
+                        buttonModifier = Modifier.tourTarget(TourKey.NovelRead),
+                    )
+                }
                 if (!locked && !selectionMode && viewModel.isMigrationTarget && novelId > 0L &&
                     novelId != viewModel.migrateFromId
                 ) {
@@ -801,7 +828,6 @@ private fun NovelDetailContent(
             }
         },
     ) { padding ->
-        val fabPadding = if (canRead && !selectionMode) 88.dp else 0.dp
         val detailBody = @Composable {
             val showToTop by listState.showScrollToTop()
             Box(Modifier.fillMaxSize()) {
@@ -815,7 +841,7 @@ private fun NovelDetailContent(
                 ) {
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(bottom = fabPadding),
+                        contentPadding = PaddingValues(bottom = 16.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (!hasNovel && isLoadingNovel) {
@@ -913,13 +939,28 @@ private fun NovelDetailContent(
                                     )
                                 }
 
-                                DetailItem.EPUB_DOWNLOAD -> EpubDownloadItem(
-                                    state = bookDownload,
-                                    hasBook = savedChapters || bookFile?.local == true,
-                                    primary = action == SourceBookAction.DOWNLOAD,
-                                    onDownload = { withAccess(viewModel::downloadBook) },
-                                    modifier = Modifier.animateItem(),
-                                )
+                                DetailItem.EPUB_DOWNLOAD -> {
+                                    val hasBook = savedChapters || bookFile?.local == true
+                                    EpubDownloadItem(
+                                        state = bookDownload,
+                                        hasBook = hasBook,
+                                        primary = action == SourceBookAction.DOWNLOAD,
+                                        onDownload = { withAccess(viewModel::downloadBook) },
+                                        note = if (showNotInBookLockerNote(
+                                                canUploadSourceBook = canUploadSourceBook,
+                                                lookupReady = fileLookupReady,
+                                                inLibrary = isFavorite,
+                                                hasBook = hasBook,
+                                                inCloud = bookFile?.inCloud == true,
+                                            )
+                                        ) {
+                                            stringResource(R.string.book_locker_not_uploaded_other_device)
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
 
                                 DetailItem.NOVEL_UPDATES -> NovelUpdatesRow(
                                     state = nuState,
@@ -1037,7 +1078,13 @@ private fun NovelDetailContent(
                             val keptHere = onDevice && (chapter.read || chapter.firstReadAt != null ||
                                 chapter.readProgress > 0 || chapter.readAnchorItemIndex != 0 || chapter.readAnchorItemOffset != 0 ||
                                 chapter.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS)
-                            val note = if (keptHere) stringResource(R.string.chapter_on_device_only) else null
+                            val partNote = if (chapter.id in chaptersWithPart) {
+                                stringResource(R.string.novel_chapter_part, chapter.chapterNumber.toInt())
+                            } else {
+                                null
+                            }
+                            val deviceNote = if (keptHere) stringResource(R.string.chapter_on_device_only) else null
+                            val note = listOfNotNull(partNote, deviceNote).joinToString(" · ").ifEmpty { null }
                             ChapterItem(
                                 chapter = chapter,
                                 note = note,
@@ -1061,8 +1108,7 @@ private fun NovelDetailContent(
                     onClick = { coroutineScope.launch { listState.animateScrollToItem(0) } },
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        // Clear the Continue FAB when it's showing.
-                        .padding(end = 16.dp, bottom = fabPadding.coerceAtLeast(16.dp)),
+                        .padding(16.dp),
                 )
             }
         }
@@ -1075,6 +1121,79 @@ private fun NovelDetailContent(
                 onRefresh = { if (viewModel.canAccess) viewModel.refresh() else askUnlock() },
                 modifier = Modifier.padding(padding),
             ) { detailBody() }
+        }
+    }
+}
+
+internal fun continueNeedsMissingSource(
+    action: SourceBookAction?,
+    isLocal: Boolean,
+    sourceMissing: Boolean,
+    chapter: ChapterEntity?,
+): Boolean = action == null && !isLocal && sourceMissing && chapter != null &&
+    chapter.downloadStatus !in ChapterDownloadStatus.HAS_CONTENT_ORDINALS
+
+/**
+ * Primary read action docked below the book's list so it stays near the bottom for one hand and
+ * never covers the Book Locker card or any row at any scroll position.
+ */
+@Composable
+internal fun NovelContinueButton(
+    label: ReadButtonLabel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    buttonModifier: Modifier = Modifier,
+    busy: Boolean = false,
+    downloading: Boolean = busy,
+) {
+    val labelText = if (label.chapter == null) stringResource(label.text) else stringResource(label.text, label.chapter)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        if (busy) {
+            Surface(
+                shape = FloatingActionButtonDefaults.extendedFabShape,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                modifier = buttonModifier
+                    .heightIn(min = 56.dp)
+                    .semantics(mergeDescendants = true) { disabled() },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        if (downloading) stringResource(R.string.novel_downloading) else labelText,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        } else {
+            ExtendedFloatingActionButton(
+                onClick = onClick,
+                modifier = buttonModifier,
+            ) {
+                Icon(AppIcons.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    labelText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

@@ -1,0 +1,15 @@
+{
+  "android": [
+    {"category": "fix", "text": "On EPUB books from a source, Continue names the chapter as the chapter list does. Chapters that share a name or only repeat the book's title show their part number in the list."},
+    {"category": "fix", "text": "Continue has its own place below the book's page and no longer covers the Book Locker card. It shows when the book is downloading, and says so when a chapter needs a source that is not installed."},
+    {"category": "fix", "text": "If your account can store books from sources, you can upload one to the Book Locker from the book's menu. A book that is not there yet says that you can upload it from another device."},
+    {"category": "fix", "text": "Search says \"No results found\" only after you have searched, asks only your pinned sources until you tap another tab, and lets you retry a source that failed."},
+    {"category": "feature", "text": "When you open an earlier chapter, \"Go back\" at the bottom of the reader returns you to where you were. It leaves once you scroll on."},
+    {"category": "fix", "text": "When you open a chapter, your place in it is usually sent to your account within seconds instead of after a minute."},
+    {"category": "fix", "text": "If you open a chapter offline that is not downloaded, the reader says so and no longer offers to open the website."},
+    {"category": "feature", "text": "Move to category can create a new category and move the book into it in one step."},
+    {"category": "fix", "text": "The library shows that it is loading instead of an empty page. When hidden categories lock, it also clears what you searched for while they were unlocked."},
+    {"category": "feature", "text": "Account & sync shows when your Grimoire Cloud trial ends."}
+  ],
+  "desktop": []
+}

@@ -35,6 +35,8 @@ APP_VERSION_TAG=v0.1.0 ./gradlew :app:assembleRelease
 ```
 
 Run at least `compileDebugKotlin` and `testDebugUnitTest` before opening a PR.
+The checks run on `master` after the merge, not on the PR, so nothing there will
+catch a failure for you.
 Pure projection/logic changes should come with a unit test (see
 `LibraryFilterTest`, `ChapterProjectionTest` for the pattern).
 
@@ -189,7 +191,8 @@ The full rationale lives in [`CLAUDE.md`](./CLAUDE.md); the essentials:
   recompute projections in the composable body or in `derivedStateOf`.
 - **Swipeable tabs everywhere**: use `ui/component/SwipeTabRow.kt`, not a
   hand-rolled `TabRow` that switches content via `when`. Updates and History have
-  their two pages on a switch at the bottom instead (`SwitchPager.kt`).
+  their two pages on a switch at the bottom instead (`SwitchPager.kt`), and global
+  search changes tabs by tap only.
 - **Theme, not literals**: reach for `MaterialTheme.colorScheme.*` /
   `MaterialTheme.shapes.*`; no raw `Color.Black` / hex for surfaces and scrims.
 - **Depend on the extension API, not concrete extensions.** App-side code uses
@@ -209,10 +212,11 @@ unrelated PRs.
   needed when it isn't obvious from the diff.
 ### Beta validation and stable releases
 
-Merging pending Android runtime, resource or build changes to `master` builds a
-signed nightly beta through `.github/workflows/nightly.yml`. Desktop-only,
-test-only and CI/docs changes do not trigger Android publication. Validate that
-exact beta before a stable release.
+Merging pending Android runtime, resource or build changes to `master` starts
+`.github/workflows/nightly.yml`. It runs the checks on the merged commit and builds a
+signed nightly beta only when they all pass. If one fails, fix it or revert the
+merge. Desktop-only, test-only and CI/docs changes do not trigger Android publication.
+Validate that exact beta before a stable release.
 Record its version, commit and APK hash with the checks performed and any skipped
 acceptance steps. Green build checks alone do not establish beta acceptance.
 

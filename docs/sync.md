@@ -1561,7 +1561,7 @@ a time:
 | When | |
 | --- | --- |
 | `start` | At once. The first start on a device installs the mirror, so the whole library goes in that sync. |
-| A change of `novels`, `categories`, `chapters` or `reading_history` | 5 s after the last one, and only if the mirror noted something. Not later than 60 s after the first one. When all it noted is progress, also not within 60 s of the last sync that sent. |
+| A change of `novels`, `categories`, `chapters` or `reading_history` | 5 s after the last one, and only if the mirror noted something. Not later than 60 s after the first one. When all it noted is progress, also not within 60 s of the last sync that sent, but the first place in a chapter whose opening was just sent does not wait for that. |
 | `sendNow` | At once, if anything waits: the app was left, or read-aloud ended in the background. |
 | `latest`, `nudge` | At once, and it only fetches. It does not put off the interval. |
 | Every interval | 15 minutes by default, counted from the last sync. |

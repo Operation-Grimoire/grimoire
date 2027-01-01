@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.browse
 
 import android.content.Context
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -9,8 +10,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.api.model.novel.Novel
 import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.preferences.BrowsePreferences
+import io.grimoire.app.data.preferences.IncognitoManager
 import io.grimoire.app.data.preferences.Preference
 import io.grimoire.app.data.preferences.stateIn
+import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.UninstallPlan
 import io.grimoire.app.extension.repo.ExtensionItem
@@ -79,7 +82,16 @@ class BrowseViewModel @Inject constructor(
     private val extensionManager: ExtensionManager,
     access: LibraryAccess,
     private val browsePreferences: BrowsePreferences,
+    private val privacy: IncognitoManager,
+    private val hiddenAuth: HiddenCategoriesAuthManager,
 ) : ViewModel() {
+
+    /** True whenever searches should stay out of saved state (Incognito or unlocked hidden session). */
+    val isPrivateSearch: StateFlow<Boolean> = combine(
+        privacy.enabled,
+        hiddenAuth.isUnlocked,
+    ) { incognito, unlocked -> incognito || unlocked }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, privacy.enabled.value || hiddenAuth.isUnlocked.value)
 
     /** Resources in the in-app UI language, for error text surfaced to the screen. */
     private val localizedContext = AppLocale.wrap(context)
@@ -220,6 +232,12 @@ class BrowseViewModel @Inject constructor(
     }
 }
 
+internal const val KEY_GLOBAL_SEARCH_SEEDED = "global_search_seeded"
+internal const val KEY_GLOBAL_SEARCH_DRAFT = "global_search_draft"
+
+/** Views over one global search. Pinned is offered only when something is pinned. */
+internal enum class SearchTab { PINNED, WITH_RESULTS, ALL }
+
 internal class GlobalSearch(
     private val viewModelScope: CoroutineScope,
     pins: Preference<Set<String>>,
@@ -245,6 +263,8 @@ internal class GlobalSearch(
 
     private var searchJob: Job? = null
     private var extendJob: Job? = null
+    private val retryJobs = mutableMapOf<String, Job>()
+    private var searchGeneration = 0L
 
     /**
      * True once the current query has been sent to every source, not just the
@@ -254,6 +274,65 @@ internal class GlobalSearch(
      */
     private val _searchedAllSources = MutableStateFlow(false)
     val searchedAllSources: StateFlow<Boolean> = _searchedAllSources.asStateFlow()
+
+    private val _selectedTab = MutableStateFlow(SearchTab.PINNED)
+    val selectedTab: StateFlow<SearchTab> = _selectedTab.asStateFlow()
+
+    /** One scroll state per tab so switching between a long list and a short list keeps each position. */
+    val listStates: Map<SearchTab, LazyListState> = SearchTab.entries.associateWith { LazyListState() }
+
+    private val attachedEntries = HashSet<String>()
+
+    /**
+     * Consumes a route seed at most once per navigation entry, including across Android process
+     * restoration. After process loss, an ordinary edited draft is restored into the field without
+     * auto-submitting; a private search starts blank.
+     */
+    fun attachEntry(
+        entryId: String,
+        savedStateHandle: SavedStateHandle,
+        seedQuery: String?,
+        allowDraftSave: Boolean,
+    ) {
+        if (!attachedEntries.add(entryId)) return
+        val alreadySeeded = savedStateHandle.get<Boolean>(KEY_GLOBAL_SEARCH_SEEDED) == true
+        if (!alreadySeeded && !seedQuery.isNullOrBlank()) {
+            savedStateHandle[KEY_GLOBAL_SEARCH_SEEDED] = true
+            if (allowDraftSave) savedStateHandle[KEY_GLOBAL_SEARCH_DRAFT] = seedQuery
+            else savedStateHandle.remove<String>(KEY_GLOBAL_SEARCH_DRAFT)
+            setQuery(seedQuery)
+            submitSearch(pinnedOnly = true)
+            return
+        }
+        if (allowDraftSave) {
+            val draft = savedStateHandle.get<String>(KEY_GLOBAL_SEARCH_DRAFT).orEmpty()
+            if (draft.isNotEmpty() && _searchQuery.value.isEmpty() && _submittedQuery.value == null) {
+                setQuery(draft)
+            }
+        } else {
+            savedStateHandle.remove<String>(KEY_GLOBAL_SEARCH_DRAFT)
+        }
+    }
+
+    /** Updates the live query and persists ordinary drafts in [savedStateHandle] when allowed. */
+    fun updateDraft(
+        query: String,
+        savedStateHandle: SavedStateHandle?,
+        allowDraftSave: Boolean,
+    ) {
+        setQuery(query)
+        if (savedStateHandle == null) return
+        if (allowDraftSave) savedStateHandle[KEY_GLOBAL_SEARCH_DRAFT] = query
+        else savedStateHandle.remove<String>(KEY_GLOBAL_SEARCH_DRAFT)
+    }
+
+    /** Selects a tab and, if a wider tab was chosen on a pinned-only search, widens once. */
+    fun selectTab(tab: SearchTab) {
+        _selectedTab.value = tab
+        if (tab != SearchTab.PINNED && _submittedQuery.value != null && !_searchedAllSources.value) {
+            extendSearchToAllSources()
+        }
+    }
 
     fun setQuery(q: String) {
         _searchQuery.value = q
@@ -274,21 +353,28 @@ internal class GlobalSearch(
         val q = _searchQuery.value.trim()
         if (q.isBlank()) return
         cancelSearches()
+        if (pinnedOnly) _selectedTab.value = SearchTab.PINNED
         _submittedQuery.value = q
         _searchResults.value = emptyList()
         _isSearching.value = true
         _searchedAllSources.value = false
+        val generation = searchGeneration
         // A wider tab is an explicit choice only after the saved tabs are known.
         val preferPins = pinnedOnly || pinnedPackages.value == null
         searchJob = viewModelScope.launch {
             awaitReady()
             val pinned = pinnedPackages.filterNotNull().first()
+            if (searchGeneration != generation) return@launch
             val scopePinned = preferPins && pinned.isNotEmpty()
             val all = availableTargets()
             val targets = if (scopePinned) all.filter { it.packageName in pinned } else all
             _searchedAllSources.value = !scopePinned
             _searchResults.value = targets.map { it.pending() }
-            runQueries(q, targets)
+            if (targets.isEmpty()) {
+                _isSearching.value = false
+                return@launch
+            }
+            runQueries(q, targets, generation)
         }
     }
 
@@ -298,8 +384,8 @@ internal class GlobalSearch(
      * only the not-yet-queried sources go out.
      */
     fun extendSearchToAllSources() {
-        // No tab can be selected until the initial targets have been chosen.
-        if (_searchedAllSources.value || _searchResults.value.isEmpty()) return
+        // Wait until the initial targets have been chosen before widening.
+        if (_searchedAllSources.value || (_isSearching.value && _searchResults.value.isEmpty())) return
         val q = _submittedQuery.value ?: return
         _searchedAllSources.value = true
 
@@ -307,25 +393,53 @@ internal class GlobalSearch(
         val targets = availableTargets().filter { it.packageName !in queriedPkgs }
         if (targets.isEmpty()) return
 
+        val generation = searchGeneration
         _searchResults.update { it + targets.map { target -> target.pending() } }
         _isSearching.value = true
-        extendJob = viewModelScope.launch { runQueries(q, targets) }
+        extendJob = viewModelScope.launch { runQueries(q, targets, generation) }
+    }
+
+    /**
+     * Retries one failed source for the current submitted query. Loaded sources
+     * stay as they are, other still-running searches keep going, and double taps
+     * while this source is already retrying do nothing.
+     */
+    fun retrySource(packageName: String) {
+        val q = _submittedQuery.value ?: return
+        val current = _searchResults.value.firstOrNull { it.packageName == packageName } ?: return
+        if (current.isLoading || current.error == null) return
+        if (retryJobs[packageName]?.isActive == true) return
+        val target = availableTargets().firstOrNull { it.packageName == packageName } ?: return
+
+        val generation = searchGeneration
+        _searchResults.update { list ->
+            list.map { if (it.packageName == packageName) target.pending() else it }
+        }
+        _isSearching.value = true
+        val job = viewModelScope.launch { runQueries(q, listOf(target), generation) }
+        retryJobs[packageName] = job
+        job.invokeOnCompletion { if (retryJobs[packageName] === job) retryJobs.remove(packageName) }
     }
 
     private fun cancelSearches() {
+        searchGeneration++
         searchJob?.cancel()
         extendJob?.cancel()
+        retryJobs.values.forEach { it.cancel() }
+        retryJobs.clear()
     }
 
     /**
      * Searches [targets] and lists each answer below the ones already shown.
      * Only once nothing is pending are the sources ranked by relevance.
      */
-    private suspend fun runQueries(query: String, targets: List<SearchTarget>) {
+    private suspend fun runQueries(query: String, targets: List<SearchTarget>, generation: Long) {
         searchSources(query, targets, errorMessage) { finished ->
+            if (searchGeneration != generation) return@searchSources
             _searchResults.update { withFinishedSource(it, finished) }
         }
-        // The pinned and the wider search can overlap; the last one to end finishes up.
+        if (searchGeneration != generation) return
+        // The pinned, wider, and retried searches can overlap; the last one to end finishes up.
         if (_searchResults.value.any { it.isLoading }) return
         _searchResults.update { sortGlobalSearchResults(it, query) }
         _isSearching.value = false
@@ -338,5 +452,6 @@ internal class GlobalSearch(
         _submittedQuery.value = null
         _isSearching.value = false
         _searchedAllSources.value = false
+        _selectedTab.value = SearchTab.PINNED
     }
 }

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import io.grimoire.app.ui.screen.browse.BrowseScreen
 import io.grimoire.app.ui.screen.browse.BrowseViewModel
 import io.grimoire.app.ui.screen.browse.GlobalSearchScreen
+import io.grimoire.app.ui.screen.browse.KEY_GLOBAL_SEARCH_DRAFT
 import io.grimoire.app.ui.screen.browse.NovelDetailScreen
 import io.grimoire.app.ui.screen.browse.NovelDetailViewModel
 import io.grimoire.app.ui.screen.browse.SourceBrowseScreen
@@ -160,19 +161,20 @@ internal fun NavGraphBuilder.browseGraph(
         ) { entry ->
             if (!navController.canShowBook(entry)) return@composable
             // A search seeded by a linked series must not overwrite the ordinary Browse query.
-            val searchOwner = remember(entry) {
-                if (navController.bookOwner(entry) != null) entry
+            val isLinkedBook = remember(entry) { navController.bookOwner(entry) != null }
+            val searchOwner = remember(entry, isLinkedBook) {
+                if (isLinkedBook) entry
                 else navController.getBackStackEntry(TopLevelDestination.Browse.route)
             }
             val vm: BrowseViewModel = hiltViewModel(searchOwner)
+            val isPrivateSearch by vm.isPrivateSearch.collectAsState()
+            val allowDraftSave = !isPrivateSearch && !isLinkedBook
             val q = entry.arguments?.getString("q")
-            LaunchedEffect(q) {
-                if (!q.isNullOrBlank() && (searchOwner !== entry || vm.search.submittedQuery.value == null)) {
-                    vm.search.setQuery(q)
-                    // Matches the screen's initial tab: pinned-only when pins
-                    // exist (the VM widens automatically when none do).
-                    vm.search.submitSearch(pinnedOnly = true)
-                }
+            LaunchedEffect(entry.id, q) {
+                vm.search.attachEntry(entry.id, entry.savedStateHandle, q, allowDraftSave)
+            }
+            LaunchedEffect(allowDraftSave) {
+                if (!allowDraftSave) entry.savedStateHandle.remove<String>(KEY_GLOBAL_SEARCH_DRAFT)
             }
             GlobalSearchScreen(
                 onNavigateBack = { navController.back(entry) },
@@ -187,6 +189,8 @@ internal fun NavGraphBuilder.browseGraph(
                 onNavigateToSourceSearch = { pkg, query ->
                     navController.navigate("browse/$pkg?q=${Uri.encode(query)}")
                 },
+                savedStateHandle = entry.savedStateHandle,
+                allowDraftSave = allowDraftSave,
                 viewModel = vm,
             )
         }

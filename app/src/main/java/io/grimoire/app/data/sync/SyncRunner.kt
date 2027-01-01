@@ -297,6 +297,9 @@ class SyncRunner(
         /** When the last sync that could send ended, by [elapsed]. */
         @Volatile var sent: Long? = null
 
+        /** Chapter id opened without sending a place for it yet; lets its first place go after [SETTLE]. */
+        @Volatile var firstPlaceChapterId: String? = null
+
         /** When the first change not sent yet was heard of, by [elapsed]. */
         @Volatile var changed: Long? = null
 
@@ -470,6 +473,11 @@ class SyncRunner(
             }
             reconcilePendingDeferred()
             mirror.seed(store)
+            val queued = store.transaction { sendable(1_000).map { it.edit } }
+            val openedChapterId = queued.filterIsInstance<SyncEdit.PutResume>().lastOrNull()?.chapterId
+            val progressChapterIds = queued.mapNotNullTo(HashSet()) {
+                (it as? SyncEdit.PutChapterState)?.takeIf { edit -> edit.progress != null }?.chapterId
+            }
             if (!offered) engine.retryRejected()
             offered = true
             return try {
@@ -483,6 +491,8 @@ class SyncRunner(
                     }
                     throw failure
                 }
+                val pending = openedChapterId ?: firstPlaceChapterId
+                firstPlaceChapterId = pending?.takeUnless { it in progressChapterIds }
                 reconcilePendingDeferred()
                 learnWriters()
                 val files = books ?: return report
@@ -1563,7 +1573,7 @@ class SyncRunner(
                     session.changed = null
                     return@collectLatest
                 }
-                if (!beyondProgress) delay(session.left(READING, session.sent))
+                if (!beyondProgress && session.firstPlaceChapterId == null) delay(session.left(READING, session.sent))
                 // While the service takes no changes there is nothing to ask it for. They go once it does.
                 val full = session.full ?: return@collectLatest session.request(send = true)
                 _status.update {

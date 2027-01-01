@@ -329,6 +329,99 @@ class SyncRunnerTest {
         assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
     }
 
+    @Test fun firstPlaceAfterOpeningAChapterGoesOutAfterSettleThenWaitsAMinute() = runTest {
+        val novel = addNovel(1)
+        install.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1"))
+        install.save(ChapterEntity(novelId = novel, url = "/c/2", name = "Chapter 2"))
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+        remote.calls.clear()
+
+        // Opening a chapter sends the resume after settle.
+        install.open(novel, "/c/1", at = 1_000L)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertTrue(remote.sent.last().edit is SyncEdit.PutResume)
+
+        // The first reading place after opening goes out after 5 s, not 60 s.
+        remote.calls.clear()
+        advanceTimeBy(10_000)
+        exec("UPDATE chapters SET readProgress = ? WHERE url = '/c/1'", 0.25)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(ChapterProgress(0.25), (remote.sent.last().edit as SyncEdit.PutChapterState).progress)
+
+        // Further places in the same chapter wait the full minute as before.
+        remote.calls.clear()
+        advanceTimeBy(10_000)
+        exec("UPDATE chapters SET readProgress = ? WHERE url = '/c/1'", 0.45)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(emptyList<String>(), remote.calls)
+        advanceTimeBy(SyncRunner.READING)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(ChapterProgress(0.45), (remote.sent.last().edit as SyncEdit.PutChapterState).progress)
+
+        // Opening another chapter lets its first place go out after 5 s again.
+        remote.calls.clear()
+        install.open(novel, "/c/2", at = testScheduler.currentTime)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertTrue(remote.sent.last().edit is SyncEdit.PutResume)
+        remote.calls.clear()
+        advanceTimeBy(5_000)
+        exec("UPDATE chapters SET readProgress = ? WHERE url = '/c/2'", 0.2)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(ChapterProgress(0.2), (remote.sent.last().edit as SyncEdit.PutChapterState).progress)
+    }
+
+    @Test fun mixedBatchWithOldChapterProgressAndNewChapterOpeningStillSendsNewChaptersFirstPlaceAfterSettle() = runTest {
+        val novel = addNovel(1)
+        install.save(ChapterEntity(novelId = novel, url = "/c/1", name = "Chapter 1"))
+        install.save(ChapterEntity(novelId = novel, url = "/c/2", name = "Chapter 2"))
+        val runner = runner()
+        runner.start(connection)
+        runCurrent()
+
+        // Establish chapter 1 as already synced, then scroll ch1 AND immediately open ch2 in one batch.
+        install.open(novel, "/c/1", at = 1_000L)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        remote.calls.clear()
+
+        advanceTimeBy(5_000)
+        exec("UPDATE chapters SET readProgress = ? WHERE url = '/c/1'", 0.8)
+        install.open(novel, "/c/2", at = testScheduler.currentTime)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(listOf("pull", "push 2", "pull"), remote.calls)
+
+        // Chapter 2's first reading place must still go out after 5 s (not blocked by ch1's progress in the batch).
+        remote.calls.clear()
+        advanceTimeBy(5_000)
+        exec("UPDATE chapters SET readProgress = ? WHERE url = '/c/2'", 0.3)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(ChapterProgress(0.3), (remote.sent.last().edit as SyncEdit.PutChapterState).progress)
+
+        // A second place in chapter 2 then waits the full minute.
+        remote.calls.clear()
+        advanceTimeBy(5_000)
+        exec("UPDATE chapters SET readProgress = ? WHERE url = '/c/2'", 0.6)
+        changes.emit(Unit)
+        advanceTimeBy(SETTLE + 1)
+        assertEquals(emptyList<String>(), remote.calls)
+        advanceTimeBy(SyncRunner.READING)
+        assertEquals(listOf("pull", "push 1", "pull"), remote.calls)
+        assertEquals(ChapterProgress(0.6), (remote.sent.last().edit as SyncEdit.PutChapterState).progress)
+    }
+
     @Test fun aRefreshSyncsOnceAndNotSoonAgain() = runTest {
         val runner = runner()
         runner.refresh()

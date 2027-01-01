@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -247,10 +249,35 @@ fun ReaderTextButton(label: String, colors: ReaderColors, onClick: () -> Unit) {
 
 /** A chapter that could not be shown: why, and what the reader can do about it. */
 @Composable
-fun ReaderError(message: String, colors: ReaderColors, modifier: Modifier = Modifier, actions: @Composable () -> Unit) {
+fun ReaderError(
+    message: String,
+    colors: ReaderColors,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    actions: @Composable () -> Unit,
+) {
     Column(modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, color = colors.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        FlowRow(horizontalArrangement = Arrangement.Center, modifier = Modifier.padding(top = 8.dp)) { actions() }
+        if (title != null) {
+            Text(
+                title,
+                color = colors.foreground,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                message,
+                color = colors.foreground.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Text(message, color = colors.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(top = if (title != null) 12.dp else 8.dp),
+        ) { actions() }
     }
 }
 
@@ -266,6 +293,7 @@ fun ReaderNotice(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     Surface(
         color = colors.foreground,
@@ -286,7 +314,13 @@ fun ReaderNotice(
         val below = LocalDensity.current.fontScale > 1.3f
         Column(horizontalAlignment = Alignment.End) {
             Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                )
                 if (!below) action()
                 PlainTooltipIconButton(onClick = onDismiss, tooltip = stringResource(Res.string.action_close)) {
                     Icon(AppIcons.Close, contentDescription = stringResource(Res.string.action_close))

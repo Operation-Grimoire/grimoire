@@ -13,6 +13,8 @@
     <string name="privacy_image_reveal">画像を表示</string>
     <string name="reader_error_load">この章を読み込めませんでした</string>
     <string name="reader_error_offline">インターネットに接続していません</string>
+    <string name="reader_offline_not_downloaded_title">章がダウンロードされていません</string>
+    <string name="reader_offline_not_downloaded_body">読むにはインターネット接続が必要です。</string>
     <string name="reader_error_timeout">ウェブサイトから応答がありませんでした</string>
     <string name="reader_exit_unsaved">最新の読書の進み具合が保存されていません</string>
     <string name="reader_leave_without_saving">保存せずに閉じる</string>
@@ -20,6 +22,8 @@
     <string name="reader_offer_finished">この章は別のデバイスで読み終えています</string>
     <string name="reader_offer_further">この章のもっと先まで読んでいます（%1$d%%）</string>
     <string name="reader_offer_go_there">そこへ移動</string>
+    <string name="reader_return_previous">前に読んでいた場所: 「%1$s」</string>
+    <string name="reader_return_go_back">戻る</string>
     <string name="reader_offer_opened">別のデバイスで読んでいた位置を開きました</string>
     <string name="reader_orientation_auto">自動</string>
     <string name="reader_orientation_landscape">横向き</string>

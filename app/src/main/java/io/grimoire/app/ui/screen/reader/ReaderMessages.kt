@@ -9,8 +9,14 @@ import io.grimoire.reading.ChapterLoadFailure
 import io.grimoire.reading.anchor.CheckpointNotice
 
 /** Why a chapter is not on the page, in words for the reader. The exception goes to the log. */
-internal enum class ReaderLoadError(@StringRes val message: Int) {
-    OFFLINE(R.string.reader_error_offline),
+internal enum class ReaderLoadError(
+    @StringRes val message: Int,
+    @StringRes val title: Int? = null,
+) {
+    OFFLINE(
+        message = R.string.reader_offline_not_downloaded_body,
+        title = R.string.reader_offline_not_downloaded_title,
+    ),
     TIMEOUT(R.string.reader_error_timeout),
     CHAPTER_MISSING(R.string.error_chapter_not_found),
     NO_SAVED_TEXT(R.string.reader_no_saved_text),
@@ -20,6 +26,10 @@ internal enum class ReaderLoadError(@StringRes val message: Int) {
     POSITION_UNSAVED(R.string.reader_position_save_error),
     FAILED(R.string.reader_error_load),
 }
+
+/** Opening the website cannot help when the phone is offline or the chapter no longer exists. */
+internal fun ReaderLoadError.showsWebViewAction(): Boolean =
+    this != ReaderLoadError.CHAPTER_MISSING && this != ReaderLoadError.OFFLINE
 
 internal class PositionUnsavedException : Exception("An earlier reading position is not saved yet")
 

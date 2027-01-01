@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
     <string name="book_locker_trial">%1$s（試用版）</string>
+    <string name="book_locker_trial_ends">試用版（%1$sまで）</string>
+    <string name="book_locker_trial_ended">試用版は終了しました</string>
     <string name="book_locker_manage_files">Book Locker のファイルを管理</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s 中 %1$s を使用しています。</string>
     <string name="cloud_intro_title">前回の続きからすぐ読める</string>

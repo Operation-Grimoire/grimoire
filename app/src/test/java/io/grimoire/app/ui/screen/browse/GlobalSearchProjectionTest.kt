@@ -108,5 +108,41 @@ class GlobalSearchProjectionTest {
         assertFalse(searchFoundNothing("sword", submittedQuery = null, isSearching = false))
         assertFalse(searchFoundNothing("swords", submittedQuery = "sword", isSearching = false))
         assertFalse(searchFoundNothing("sword", submittedQuery = "sword", isSearching = true))
+        assertTrue(queryMatchesSubmission(" sword ", "sword"))
+        assertFalse(queryMatchesSubmission("swords", "sword"))
+        assertFalse(queryMatchesSubmission("sword", null))
+    }
+
+    @Test
+    fun `failed or blocked sources never turn into no results found`() {
+        val failed = result("libgen", error = "This took too long. Try again.")
+        val empty = result("other")
+        assertEquals(
+            GlobalSearchTabContent.ListContent(listOf(failed), searching = false),
+            resolveGlobalSearchTab(
+                tabResults = emptyList(),
+                allResults = listOf(empty, failed),
+                withResultsTab = true,
+                searching = false,
+            ),
+        )
+        assertEquals(
+            GlobalSearchTabContent.ListContent(emptyList(), searching = true),
+            resolveGlobalSearchTab(
+                tabResults = emptyList(),
+                allResults = listOf(empty),
+                withResultsTab = true,
+                searching = true,
+            ),
+        )
+        assertEquals(
+            GlobalSearchTabContent.NoResults,
+            resolveGlobalSearchTab(
+                tabResults = emptyList(),
+                allResults = listOf(empty),
+                withResultsTab = true,
+                searching = false,
+            ),
+        )
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -94,6 +95,7 @@ fun SourceBrowseScreen(
     val cloudflareBlocked by viewModel.cloudflareBlocked.collectAsState()
     val mode by viewModel.mode.collectAsState()
     val query by viewModel.query.collectAsState()
+    val submittedQuery by viewModel.submittedQuery.collectAsState()
     val displayMode by viewModel.displayMode.collectAsState()
     val gridColumns by viewModel.gridColumns.collectAsState()
 
@@ -262,9 +264,10 @@ fun SourceBrowseScreen(
                 hasActiveFilters = activeFilters.isNotEmpty(),
                 hasLoaded = hasLoaded,
                 hasNovels = novels.isNotEmpty(),
+                submittedQuery = submittedQuery,
             )
             when (contentState) {
-                SourceBrowseContent.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                SourceBrowseContent.LOADING -> Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
                 SourceBrowseContent.CLOUDFLARE_BLOCKED -> Box(
@@ -295,6 +298,7 @@ fun SourceBrowseScreen(
                 SourceBrowseContent.SEARCH_PROMPT -> Box(
                     Modifier
                         .fillMaxSize()
+                        .imePadding()
                         .padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -407,14 +411,18 @@ internal fun resolveSourceBrowseContent(
     hasActiveFilters: Boolean,
     hasLoaded: Boolean,
     hasNovels: Boolean,
-): SourceBrowseContent = when {
-    isLoading -> SourceBrowseContent.LOADING
-    cloudflareBlocked && !hasNovels -> SourceBrowseContent.CLOUDFLARE_BLOCKED
-    error != null && !hasNovels -> SourceBrowseContent.ERROR
-    mode == BrowseMode.SEARCH && query.isBlank() && !hasActiveFilters && !hasNovels ->
-        SourceBrowseContent.SEARCH_PROMPT
-    hasLoaded && !hasNovels -> SourceBrowseContent.EMPTY_RESULTS
-    else -> SourceBrowseContent.RESULTS
+    submittedQuery: String? = null,
+): SourceBrowseContent {
+    val matchesSubmission = submittedQuery != null && query.trim() == submittedQuery
+    return when {
+        isLoading -> SourceBrowseContent.LOADING
+        mode == BrowseMode.SEARCH && !matchesSubmission ->
+            SourceBrowseContent.SEARCH_PROMPT
+        cloudflareBlocked && !hasNovels -> SourceBrowseContent.CLOUDFLARE_BLOCKED
+        error != null && !hasNovels -> SourceBrowseContent.ERROR
+        hasLoaded && !hasNovels -> SourceBrowseContent.EMPTY_RESULTS
+        else -> SourceBrowseContent.RESULTS
+    }
 }
 
 @Composable
@@ -425,6 +433,7 @@ private fun EmptySourceResults(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {

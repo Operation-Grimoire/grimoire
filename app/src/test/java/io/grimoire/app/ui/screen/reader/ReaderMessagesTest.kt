@@ -9,6 +9,7 @@ import io.grimoire.ui.reader.ReaderColorTheme
 import io.grimoire.ui.reader.readerColors
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,7 +37,17 @@ class ReaderMessagesTest {
         assertEquals(ReaderLoadError.POSITION_UNSAVED, readerLoadError(PositionUnsavedException()))
         assertEquals(ReaderLoadError.FAILED, readerLoadError(IllegalStateException("HTTP 503")))
         assertEquals(ReaderLoadError.OFFLINE, readerLoadError(ChapterLoadException(ChapterLoadFailure.OFFLINE)))
+        assertEquals(R.string.reader_offline_not_downloaded_title, ReaderLoadError.OFFLINE.title)
+        assertEquals(R.string.reader_offline_not_downloaded_body, ReaderLoadError.OFFLINE.message)
         assertEquals(R.string.reader_error_load, ReaderLoadError.FAILED.message)
+        assertNull(ReaderLoadError.FAILED.title)
+    }
+
+    @Test fun `open website is omitted when offline or when the chapter is missing`() {
+        for (error in ReaderLoadError.entries) {
+            val expected = error != ReaderLoadError.OFFLINE && error != ReaderLoadError.CHAPTER_MISSING
+            assertEquals(error.name, expected, error.showsWebViewAction())
+        }
     }
 
     @Test fun `without a connection that is the reason, whatever failed first`() {
