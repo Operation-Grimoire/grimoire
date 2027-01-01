@@ -3,6 +3,14 @@ package io.grimoire.app.ui.screen.library
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import io.grimoire.app.data.library.LibraryAccess
+import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SYNC_SCHEMA_CALLBACK
+import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.SqlSyncStore
+import io.grimoire.reading.sync.SyncIds
+import io.grimoire.reading.sync.SyncRecord
+import io.grimoire.reading.sync.SyncState
+import io.grimoire.app.data.local.FavoriteSnapshot
 import io.grimoire.app.data.local.RoomLibraryDao
 import io.grimoire.app.ui.screen.browse.catalogChapter
 import io.grimoire.app.ui.screen.browse.shareData
@@ -58,6 +66,18 @@ class HiddenLibraryTest {
         assertEquals(title, publicMediaTitle(title, book.id to visibility.first(), false, false))
     }
 
+    @Test fun favoritesReadTheLockAndDistinguishAnAbsentCategoryInOneQuery() = runBlocking {
+        categories.upsert(hidden)
+        novels.upsert(book)
+        novels.upsert(book.copy(id = 2, url = "/orphan", categoryId = 99))
+        val snapshot = FavoriteSnapshot(novels.libraryFavorites().first())
+        assertEquals(listOf(2L), snapshot.books(false).map { it.id })
+        assertNull(snapshot.books(false).single().categoryId)
+        assertEquals(setOf(1L, 2L), snapshot.books(true).map { it.id }.toSet())
+        categories.setHidden(hidden.id, false)
+        assertEquals(2, FavoriteSnapshot(novels.libraryFavorites().first()).books(false).size)
+    }
+
     @Test fun relockingKeepsPublicSelectionsButRejectsStaleMovesAndRemoval() = runBlocking {
         val unlocked = MutableStateFlow(true)
         val access = LibraryAccess(db, unlocked)
@@ -107,6 +127,45 @@ class HiddenLibraryTest {
         assertEquals(1, chapters.retryDownload(id, unlocked = true))
         assertEquals(0, chapters.countQueuedDownloads(listOf(id), unlocked = false))
         assertEquals(1, chapters.countQueuedDownloads(listOf(id), unlocked = true))
+    }
+
+    @Test fun aPrivateBookWithNoRowIsLockedOnTheFirstBrowseWriteAndOnAddOrUndo() = runBlocking {
+        val sql = db.openHelper.writableDatabase
+        SYNC_SCHEMA_CALLBACK.onCreate(sql)
+        categories.upsert(hidden)
+        sql.execSQL("INSERT INTO sync_category_rows (localId, id) VALUES (1, 'cat_private')")
+        val key = NovelKey(book.sourceId, book.url)
+        SqlSyncStore(RoomSyncDatabase(db)).transaction {
+            saveState(SyncState("owner", "device", fullResync = false))
+            put(SyncRecord.Novel(SyncIds.novelId(key.sourceId, key.url), key.sourceId, key.url, false, 2,
+                categoryId = "cat_private", seq = 1, hlc = Hlc(1, 0, "dev")), 1)
+        }
+        val unlocked = MutableStateFlow(false)
+        val access = LibraryAccess(db, unlocked)
+        val library = LibraryRepository(RoomLibraryDao(db))
+        val cached = access.cache(key) {
+            assertNull(it)
+            book.copy(id = 0, favorite = false, categoryId = null)
+        }
+        assertTrue(cached.locked(false))
+        val id = cached.novel.id
+        assertEquals(hidden.id, novels.getById(id)!!.categoryId)
+        // A stale cache from an older version needs the same protection on lookup and at Add.
+        novels.updateCategory(id, null)
+        assertTrue(access.cachedBook(key.sourceId, key.url)!!.locked(false))
+        novels.updateCategory(id, null)
+        assertEquals(LibraryAccess.AddResult.LOCKED, access.add(key, library))
+        assertFalse(novels.getById(id)!!.favorite)
+        assertEquals(hidden.id, novels.getById(id)!!.categoryId)
+        unlocked.value = true
+        assertEquals(LibraryAccess.AddResult.ADDED, access.add(key, library))
+        assertTrue(FavoriteSnapshot(novels.libraryFavorites().first()).books(false).isEmpty())
+        novels.leaveLibrary(listOf(id), 100L)
+        novels.updateCategory(id, null)
+        val other = novels.upsert(book.copy(id = 0, url = "/other", favorite = false, categoryId = null))
+        access.ifVisible(setOf(id, other), favorite = false) { novels.returnToLibrary(listOf(id, other)) }
+        assertEquals(2, novels.countFavorites())
+        assertEquals(listOf(other), FavoriteSnapshot(novels.libraryFavorites().first()).books(false).map { it.id })
     }
 
     @Test fun catalogHidesOnlyPrivateMembershipAndAddCannotChangeIt() = runBlocking {

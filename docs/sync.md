@@ -146,8 +146,8 @@ novel. Here the label is part of the value, so a newer resume without one clears
 
 **Which place Continue follows.** The same on every app. If a device has no unsent opening
 for a book, Continue follows the account's place, whatever the clocks say. Opening a
-chapter other than the account's place makes a new claim and is sent. Opening the
-account's own chapter sends nothing, unless that chapter is finished and the account's
+chapter other than the account's place makes a new claim and is sent. In a book that is in
+the library of a signed-in device, opening the account's own chapter sends nothing, unless that chapter is finished and the account's
 place is older than the finish (a reread, by `ContinueRule.isBeingReread`).
 
 Reopening the account's own chapter sends nothing by itself. But it counts as an opening of
@@ -166,8 +166,9 @@ On Android:
   be sent, such as one of a shared link, keeps the local place.
 - Signing in, and a book coming into the library, weigh the openings that have not had
   their say: those made while signed out or while the book was outside the library. The
-  newest is sent with its own time when the account's place is older and of another
-  chapter. Removing a book and Undo, with nothing opened in between, send nothing when the
+  newest is sent with its own time when the account's place is older, also when it is of
+  the chapter the account is at, unless that chapter is finished: nothing holds it back as a
+  reopening, because a place that arrives later can be older than it. Removing a book and Undo, with nothing opened in between, send nothing when the
   account has a place. So does a book that another device brings back.
   A claim that waits and is older than a place another device sent is dropped unsent: the
   service would not take it. An opening dated more than two minutes ahead of the clock, as
@@ -309,7 +310,7 @@ and public requests. Legacy private marks stay on the device and in its backups.
 | Table | A row |
 | --- | --- |
 | `kept_places` | The further place of a chapter (`fraction`), or that it was finished elsewhere (`fraction` null), and since when. The mirror writes it in the transaction of the record that arrives; a trigger removes it when the reader gets there. |
-| `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When an older mark arrives that says the opposite, the mirror answers it with an edit and forgets the request. It also forgets one from a time that has not come yet, made while the clock was wrong. |
+| `read_requests` | What someone asked for with "mark read" or "mark unread" on this device, and when, for a chapter that already looked that way. Without it, chapters another device had read, which this one had not heard of yet, came back as read after "Mark all as unread". When a mark arrives that says the opposite, the mirror answers once at the saved tap time and forgets the request. Only the service knows whether the other mark was later. The chapter timestamp can also be that of a scroll. It also forgets one from a time that has not come yet, made while the clock was wrong. |
 
 A website restore writes fresh stamps in the same epoch. It wins over any mark
 stamped at or before the restore. A request to keep a mark as it already looked
@@ -1258,7 +1259,9 @@ old import URL even when signed out. Older versions cannot open a version 44 dat
 | `sync_mark_actions`, `sync_mark_action_chapters` | Pending command, time, epoch, range of covered notes and the chapters it still owns. Each chapter records whether it really changed. |
 | `sync_removed_novels` | The local and sync ids of previously mirrored books that left the library. |
 | `sync_known_read` | For each row of `reading_history`, whether the chapter showed as finished when it was opened. Its triggers (`sync_known_read_noted`, and `sync_known_read_gone` for a deleted row) stay when the device signs out. |
-| `sync_places_outside` | When the reader last moved in a chapter while its book was outside the library. Emptied for a book once it came in. |
+| `sync_places_outside` | When the reader last moved in a chapter while its book was outside the library. Emptied for a book once it came in, and when the library goes to another account. |
+| `sync_taken_back` | For chapters of source EPUBs, when the record of one went from finished to unread without a first-read date, and when from a place in it to its start. Emptied when the library goes to another account. |
+| `sync_unread_here` | When the reader marked a chapter unread that is unread since. Its trigger (`sync_known_read_over`) stays when the device signs out. What sync writes is not in it. Emptied when the library goes to another account. |
 
 `LibraryMirror` is the `SyncMirror`. The app reads and writes `novels`, `categories`,
 `chapters` and `reading_history` as before, and the mirror keeps them and the records in
@@ -1322,12 +1325,10 @@ names the chapter and not a paragraph anchor inside it.
 - The first `install` after an update from a version without the triggers for these notes the
   chapters read by then, and the novels with a history, once.
 - **Filling a gap waits for a full pull.** A label for a chapter sync holds without one,
-  progress sync has none for, and a resume from this device's history (the backfill
-  above, or a novel that enters the library) are sent only once sync holds all the
-  account has: after the first full pull ends. Until then their notes (`backfill`)
-  stay, and the runner syncs once more right after that pull. A newer label, progress
-  or resume from another device is never replaced by one stamped at the time of the
-  update.
+  and a resume from this device's history (the backfill above, or a novel that enters the
+  library) are sent only once sync holds all the account has: after the first full pull
+  ends. Until then their notes (`backfill`) stay, and the runner syncs once more right
+  after that pull. Places do not wait: they go with their own time, see the first sync.
 
 **From the app to sync.** `LibraryMirror.install` adds triggers named
 `sync_capture_*`. Each one appends a note to `sync_changes` when a synced value
@@ -1383,9 +1384,29 @@ starts without that history. Only chapters of a novel in the library on
 this device are written. A category sync has not heard of is sent the moment a
 novel needs its id.
 
-**A refused edit holds nothing back.** A refusal is the service's answer, so the
-row follows the record when it next arrives, and sync does not count the refused
-value as known. The edit stays queued for `SyncEngine.retryRejected`. When its row
+**Before a removal**, sync queues explicit changes to category, rating and custom
+title or author at their own times, then queues the removal. A new category goes
+first. A receiving device applies the category even while the book is out of the
+library, so Undo and History respect the lock. If the category is missing, a new
+or returning book waits for it until the end of the pull. A category still
+absent then counts as deleted. A choice made between two removals goes even
+when the account still has the book as removed. A private category chosen on
+this device before its first sync also protects History outside the library.
+When a removed book has no local row, Browse and file imports check for a
+known hidden category in the transaction that creates the row. This includes
+a missing row after clearing browse data while signed out, even if the saved
+account still lists the book. Undo checks every book before restoring membership.
+A backup keeps a book hidden if it was private in the backup, locally or in
+the account. A missing category rolls back the whole restore before waiting
+for the next page, so even the first committed rows respect the lock.
+
+**A refused edit** stays out of the values sync counts as known. The row follows
+the next record, except that a refused move into hiding protects the private
+category until retry. An incoming hidden category takes effect at once, even if
+a move out still awaits its answer. A category accepted without the initial add
+can leave a record at membership revision zero. It cannot undo that add here
+or clear choices waiting with it. The edit stays queued for
+`SyncEngine.retryRejected`. When its row
 next changes, the edit is dropped and the row is compared with sync afresh, so a
 retry cannot bring back a choice the user has since undone.
 
@@ -1394,8 +1415,8 @@ the user set on it here and takes the rest from sync. A rating set here is sent,
 and so is one the user cleared on the way in; a novel with no rating here, and
 none cleared, shows the rating in sync. The same holds for its chapters: one that
 is read here is sent as read, and an unread one takes the read state sync has. A
-row that sync puts in the library is weighed in the next transaction, and nothing
-is written to it before that.
+row that sync puts in the library is weighed in the next transaction. A hidden
+category can be applied immediately to keep the book private.
 
 **A record the service no longer has** is taken back: the category is deleted, the
 novel leaves the library and keeps its row, and a chapter of a novel in the library
@@ -1416,8 +1437,58 @@ last chapter of a split list.
 **The first sync** sends the library as it is. `install` notes every novel in the
 library and every category the first time it runs. If the account already has
 records, the two are merged by the rule for a novel that enters: this device's
-values win where both have one. Two devices that each had a category of the same
-name end with two categories.
+rating and overrides win where both have one. An open category with no known time
+goes separately at T0, even for a book that enters later with a category of
+its own. For a change from a saved membership, including clearing a
+category, it goes at sign-out. A hidden category goes at sign-in. Equal times and
+counters are resolved by device ID. A removal while signed out stays local. If the account
+brings the book back, a hidden category here or there keeps it private. Two devices that each had a
+category of the same name end with two categories.
+
+What was read goes out as after a long time offline: with the time it was done, never
+with that of the sign-in (`queueAsDone`). So the newest wins in either order of sign-in.
+The same holds for a novel that enters the library later.
+
+| | Its time | When that is not known |
+| --- | --- | --- |
+| Opening (Continue, History) | When the chapter was opened | T0 |
+| Place in a chapter | When the chapter was last opened; at the end of a finished one its first-read date | T0 |
+| "Finished" | The tap, else the first-read date | T0 |
+| "Unread" | The tap | At a first sign-in not sent: a "finished" of the account stands |
+
+- **T0** is the earliest first-read date the service takes (`EARLIEST_FIRST_READ`). All that
+  has a time stands over it, whichever arrives first. A time more than two minutes ahead of
+  the clock counts as not known. An opening at T0 is no line of History.
+- **A time that is not known stays so.** The opening does not date the end of a finished
+  chapter, and a first-read date ahead of the clock is not sent, also not brought down to
+  the stamp.
+- **What is done between the sign-in and the first collection** is a change like any other,
+  with its own time. What that change did not touch, the mark of a chapter that was only
+  moved in or the place in one that was only marked, still goes as above.
+- A mark and a place with different times are two edits. A list of chapters has one time:
+  chapters with another one go by themselves. So do those with another place than sync has.
+- The end of a finished chapter is sent with its mark. Left out, an older place of the account
+  in the middle of the chapter would stand. A book of 10,000 finished chapters is 10,000
+  edits, 250 pushes.
+- Signing in again to the same account starts from what this device last heard of it
+  (`BASELINES`). A chapter with another mark or place than that was marked or read on after the
+  sign-out, so the time is not earlier. When it is not known, without a line in History or by
+  a clock that ran ahead, the sign-out is the time and not T0 (`afterSignOut`). "Unread" goes with the
+  tap (`sync_unread_here`); a chapter with neither that nor a first-read date may only have a
+  new row, and takes what the account says.
+- A place of 0 is sent at a sign-in only when the account had another one at the sign-out and the
+  chapter was opened since. Any other 0 says nothing: a chapter that was only opened looks the same.
+- For another account it is a first sync: openings, sign-out times, moves outside the
+  library and the times kept with the chapters of source EPUBs (`SourceChapters.Decision`)
+  from the last account are forgotten (`forgetAccount`).
+- An EPUB that moves to lasting addresses before its chapters were all collected keeps the
+  times too: a mark and an older place are two edits there as well.
+- "Unread" without a first-read date, and the start as the place, are also in the record of a chapter nobody read. In a
+  source EPUB they count as done by the reader when the record said "finished" or had another place before
+  (`SourceChapters.heard`): then they go along from an old number to the lasting address, and stand over an older finish
+  there. A device that did not sync in between does not know that, and its own "finished" can stand.
+- What an earlier version sent with the time of its sign-in counts as it stands.
+- `continue-sync-vectors-first.json` has the cases, shared with the desktop app.
 
 **The service is reached with the app's HTTP client.** `OkHttpSyncTransport` is the
 `SyncTransport`. It follows no redirect: the service sends none, and one would
@@ -1444,8 +1515,12 @@ Limits to know:
 - A large change made while a sync runs is queued in one transaction.
 - `LibraryMirror.uninstall` drops the triggers and the notes.
   `SyncRunner.leave` also clears the queue and device state.
-- A first sync on a device whose clock is wrong sends the first reads by that clock:
-  there is no service time to correct them with yet.
+- A first sync on a device whose clock is wrong sends first reads, marks and places by that
+  clock: there is no service time to correct them with yet.
+- A sign-out noted by a clock that ran ahead is no time either. What was marked or read on after
+  it, with no time of its own, then goes at T0.
+- A place has the time its chapter was opened, not that of the last move in it. Who opened
+  the chapter later wins, also if another device read on in it for longer.
 
 **When a sync runs.** `SyncRunner` runs `SyncEngine.sync` while sync is on, one at
 a time:

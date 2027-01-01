@@ -1,0 +1,17 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Signing in on another device keeps books in hidden categories even if they were in an ordinary category on that device."
+    },
+    {
+      "category": "fix",
+      "text": "Books you move to hidden categories stay hidden when you remove them before syncing and add them back. Ratings and custom titles and authors are kept too."
+    },
+    {
+      "category": "fix",
+      "text": "Marking all chapters as read now counts even if you read part of a chapter on another device afterwards."
+    }
+  ],
+  "desktop": []
+}

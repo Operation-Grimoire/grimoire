@@ -13,6 +13,7 @@ import io.grimoire.app.data.txt.TxtParser
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.SupportSyncSql
 import io.grimoire.app.data.download.ChapterImageStore
+import io.grimoire.app.data.library.withReturningBook
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -149,11 +150,26 @@ class BookImporter @Inject constructor(
      * A book that is here already is refreshed and keeps its reading state. So does an
      * EPUB imported before books were keyed by their file, when this file gives the
      * same chapters: it takes the new key, and its file is kept from now on.
+     *
+     * It may first have to wait for sync to bring the category that hides the book. Until [writing]
+     * is called, cancelling it leaves nothing behind.
      */
-    suspend fun commit(staged: StagedBook): Result<BookImportResult> =
+    suspend fun commit(staged: StagedBook, writing: () -> Unit = {}): Result<BookImportResult> = try {
         withContext(Dispatchers.IO) {
-            files.changes.withLock { keepAndImport(staged) }
+            // Other books must not wait for that category, so the wait ends before the lock. The write checks once more.
+            importing(BookImportFailure.ADD_FAILED) { database.withReturningBook(LOCAL_SOURCE_ID, staged.url) {} }.onFailure {
+                discard(staged)
+                return@withContext Result.failure(it)
+            }
+            files.changes.withLock {
+                writing()
+                keepAndImport(staged)
+            }
         }
+    } catch (cancelled: CancellationException) {
+        discard(staged)
+        throw cancelled
+    }
 
     private suspend fun keepAndImport(staged: StagedBook): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {
@@ -520,14 +536,16 @@ class BookImporter @Inject constructor(
         var alreadyInLibrary = false
         var replaced = emptyList<BookChapterWriter.Replaced>()
         // One transaction: a book is never seen with its new key and its old chapters.
-        val novelId = database.withTransaction {
+        val novelId = database.withReturningBook(sourceId, url, returning = favorite) { hiddenId ->
             val existing = novelDao.getBySourceUrl(sourceId, url) ?: keyed?.let { unkeyed(it, parsed, wordCounts) }
             if (fromLocker) check(existing?.favorite == true)
             alreadyInLibrary = existing?.favorite == true
-            if (!onlyChapters) novelDao.upsert(
-                mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
-                    System.currentTimeMillis()),
-            )
+            if (!onlyChapters) {
+                val merged = mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
+                    System.currentTimeMillis())
+                val hide = hiddenId != null && (existing == null || novelDao.catalogBook(existing.id)?.hidden != true)
+                novelDao.upsert(if (hide) merged.copy(categoryId = hiddenId) else merged)
+            }
             // @Upsert returns -1 on the update path, so the row is read back.
             val novel = novelDao.getBySourceUrl(sourceId, url) ?: error("Imported novel row not found after upsert")
             val rows = chapterDao.getChaptersOnce(novel.id)

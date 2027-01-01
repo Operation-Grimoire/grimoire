@@ -12,9 +12,11 @@ import androidx.documentfile.provider.DocumentFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.BookImporter
+import io.grimoire.app.data.library.withKnownCategories
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.reading.ContinueResets
 import io.grimoire.app.data.sync.RoomSyncDatabase
+import io.grimoire.app.data.sync.SupportSyncSql
 import io.grimoire.app.data.local.InstalledSourceIdentity
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY
 import io.grimoire.app.data.local.SourceIdMigrator
@@ -28,6 +30,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.NuBookmarkEntity
 import io.grimoire.app.data.local.entity.RepoEntity
 import io.grimoire.reading.epub.NumberingApp
+import io.grimoire.reading.sync.SyncSql
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -232,7 +235,8 @@ class BackupManager @Inject constructor(
             return@withContext RestoreResult.Failure(BackupError.NEWER_VERSION)
         }
         try {
-            applyBackup(backup, digest.digest().joinToString("") { "%02x".format(it) }, recovery)
+            val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            database.withKnownCategories { applyBackup(backup, hash, recovery) }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Log.w(TAG, "Restore failed", e)
@@ -427,14 +431,11 @@ class BackupManager @Inject constructor(
         val repeats = backup.novels.groupBy(::key).filterValues { it.size > 1 }.mapValues { (_, books) ->
             books.asSequence().flatMap { it.chapters }.groupingBy { it.url }.eachCount().filterValues { it > 1 }.keys
         }
+        val sql = SupportSyncSql(database.openHelper.writableDatabase)
         for ((index, savedNovel) in backup.novels.withIndex()) {
             val sourceId = targets[savedNovel.sourceId to savedNovel.url] ?: savedNovel.sourceId
             val novel = savedNovel.copy(sourceId = sourceId)
-            val existing = novelDao.getBySourceUrl(novel.sourceId, novel.url)
-            val categoryId = categories.target(novel, existing?.categoryId)
-            val mergedNovel = mergeBackupNovel(novel, existing, categoryId) ?: continue
-            val novelId = novelDao.upsert(mergedNovel)
-            val effectiveId = if (existing != null && novelId == -1L) existing.id else novelId
+            val effectiveId = novelDao.restoreNovel(novel, categories, sql) ?: continue
             novelCount++
             val repeated = repeats[key(savedNovel)].orEmpty()
             val accepted = if (novel.chapters.isEmpty()) 0 else database.restoreChapters(
@@ -469,6 +470,16 @@ class BackupManager @Inject constructor(
         const val BACKUP_MIME_TYPE = "application/gzip"
         private const val TAG = "BackupManager"
     }
+}
+
+/** Use the resolved source ID and check privacy in the transaction that restores the book. */
+internal suspend fun NovelDao.restoreNovel(novel: BackupNovel, categories: RestoredCategories, sql: SyncSql): Long? {
+    val existing = getBySourceUrl(novel.sourceId, novel.url)
+    if (novel.sourceId == LOCAL_SOURCE_ID && existing == null) return null
+    val categoryId = categories.target(novel, existing?.categoryId, sql)
+    val merged = mergeBackupNovel(novel, existing, categoryId) ?: return null
+    val id = upsert(merged)
+    return if (existing != null && id == -1L) existing.id else id
 }
 
 /**

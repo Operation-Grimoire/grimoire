@@ -37,15 +37,10 @@ internal class SourceChapters(private val sql: SyncSql) {
         override fun toString() = "$DECIDED${mark?.let(::encodeHlc) ?: "-"} ${place?.let(::encodeHlc) ?: "-"} $url"
 
         fun with(later: Decision) = Decision(Hlc.newest(mark, later.mark), Hlc.newest(place, later.place), url)
-
-        companion object {
-            /** The start of a chapter is a place only where the record also says "unread": then the reader went back there. */
-            fun of(record: SyncRecord.ChapterState) = Decision(
-                record.hlc.takeIf { record.isMarked },
-                record.hlc.takeIf { record.progress?.let { it.fraction > 0.0 || record.isMarked && !record.read } == true }, record.chapterUrl,
-            )
-        }
     }
+
+    /** See [heard]: when the record of a chapter went from finished to unread, and when from a place in it to its start. */
+    private class TakenBack(val unread: Hlc?, val start: Hlc?)
 
     private class Known(
         val row: Long, val url: String, val name: String, val titles: List<String>, val others: Set<String>,
@@ -67,6 +62,12 @@ internal class SourceChapters(private val sql: SyncSql) {
     private val doubted by lazy {
         if (!hasNumbers) HashSet() else sql.query("SELECT chapterId FROM numbered_marks WHERE chapterId IN " +
             "(SELECT id FROM chapters WHERE novelId IN (SELECT novelId FROM epub_numbers))") { it.long(0)!! }.toHashSet()
+    }
+    private val takenBack: HashMap<String, TakenBack> by lazy {
+        if (sql.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '$TAKEN_BACK'") { true }.isEmpty()) HashMap() else
+            sql.query("SELECT chapterId, unread, start FROM $TAKEN_BACK") {
+                it.text(0)!! to TakenBack(it.text(1)?.let(::decodeHlc), it.text(2)?.let(::decodeHlc))
+            }.toMap(HashMap())
     }
     private val hasNumbers by lazy { sql.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'epub_numbers'") { true }.isNotEmpty() }
 
@@ -100,6 +101,42 @@ internal class SourceChapters(private val sql: SyncSql) {
         sql.execute("UPDATE source_chapter_identities SET others = ? WHERE chapterId = ?", listOf(lines.joinToString("\n"), chapter))
         keep(novel, known.with(others = lines.toSet()))
     }
+
+    /**
+     * "Unread" without a first-read date, or the start of a chapter as its place, is also what a record says of a chapter
+     * nobody read. It is what a reader did where the [previous] record had the chapter finished, or another place in it.
+     * The [record] alone does not show that later, so it is noted here, until the chapter is finished or read on again.
+     */
+    fun heard(record: SyncRecord.ChapterState, previous: SyncRecord.ChapterState?) {
+        // At an old number another edition can have another chapter.
+        val another = previous != null && !hasLastingAddress(record.chapterUrl) && previous.chapterTitle != null &&
+            record.chapterTitle != null && previous.chapterTitle != record.chapterTitle
+        fun since(before: Hlc?, now: Boolean, changed: Boolean) = if (!now || another) null else if (changed) record.hlc else before
+        val before = takenBack[record.chapterId]
+        val unread = since(before?.unread, !record.read && record.firstReadAt == null, previous?.read == true)
+        val start = since(before?.start, !record.read && record.progress?.fraction == 0.0, (previous?.progress?.fraction ?: 0.0) > 0.0)
+        if (unread == before?.unread && start == before?.start) return
+        forgetHeard(record.chapterId)
+        if (unread == null && start == null) return
+        sql.execute("INSERT INTO $TAKEN_BACK (chapterId, unread, start) VALUES (?, ?, ?)", listOf(record.chapterId, unread?.let(::encodeHlc), start?.let(::encodeHlc)))
+        takenBack[record.chapterId] = TakenBack(unread, start)
+    }
+
+    /** The account has this record no longer. */
+    fun forgetHeard(chapterId: String) {
+        if (takenBack.remove(chapterId) != null) sql.execute("DELETE FROM $TAKEN_BACK WHERE chapterId = ?", listOf(chapterId))
+    }
+
+    /** When the chapter of [record] was marked as it says, or null where nobody ever read it: that it is unread is no decision then. */
+    fun markOf(record: SyncRecord.ChapterState): Hlc? =
+        if (record.read || record.firstReadAt != null) record.hlc else takenBack[record.chapterId]?.unread
+
+    /** Whether the reader was at the place in [record]. At the start of a chapter only where they went back there. */
+    fun hasPlace(record: SyncRecord.ChapterState): Boolean = record.progress?.let {
+        it.fraction > 0.0 || !record.read && (markOf(record) != null || takenBack[record.chapterId]?.start != null)
+    } == true
+
+    fun decisionOf(record: SyncRecord.ChapterState) = Decision(markOf(record), record.hlc.takeIf { hasPlace(record) }, record.chapterUrl)
 
     /** Whether the [novel] is a source EPUB here. */
     fun has(novel: Long): Boolean = of(novel).isNotEmpty()
@@ -251,9 +288,20 @@ internal class SourceChapters(private val sql: SyncSql) {
         fun decisionIn(lines: List<String>): Decision? = lines.firstOrNull { it.startsWith(DECIDED) }?.removePrefix(DECIDED)
             ?.split(' ', limit = 3)?.let { (mark, place, url) -> Decision(stamp(mark), stamp(place), url) }
 
+        /** The library goes to another account: when these were decided is known from History and the first reads, as anywhere else. */
+        fun forgetDecisions(sql: SyncSql) {
+            if (sql.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'source_chapter_identities'") { true }.isEmpty()) return
+            val rows = sql.query("SELECT chapterId, others FROM source_chapter_identities WHERE instr(others, '$DECIDED') > 0") { it.long(0)!! to it.text(1)!! }
+            for ((chapter, others) in rows) sql.execute(
+                "UPDATE source_chapter_identities SET others = ? WHERE chapterId = ?",
+                listOf(others.split('\n').filterNot { it.startsWith(DECIDED) }.joinToString("\n"), chapter),
+            )
+        }
+
         private fun stamp(text: String) = text.takeIf { it != "-" }?.let(::decodeHlc)
 
-        /** Whether somebody ever read the chapter. Without that, "unread" is no decision of theirs. */
-        val SyncRecord.ChapterState.isMarked get() = read || firstReadAt != null
+        /** See [heard]. By the sync id of the chapter. */
+        const val TAKEN_BACK = "sync_taken_back"
+        const val TAKEN_BACK_TABLE = "CREATE TABLE IF NOT EXISTS $TAKEN_BACK (chapterId TEXT PRIMARY KEY NOT NULL, unread TEXT, start TEXT)"
     }
 }

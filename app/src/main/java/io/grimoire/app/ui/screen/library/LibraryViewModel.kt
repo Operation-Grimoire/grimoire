@@ -15,6 +15,7 @@ import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.StagedBook
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
+import io.grimoire.app.data.local.FavoriteSnapshot
 import io.grimoire.app.data.local.LibraryFavorites
 import io.grimoire.app.data.library.CloudBooks
 import io.grimoire.app.data.local.dao.CategoryDao
@@ -62,7 +63,7 @@ private const val KEY_SEARCH_QUERY = "library_search_query"
 
 internal sealed interface LibraryImportMessage {
     /** [url] is the book's key, to open it with. */
-    data class Imported(val title: String, val url: String, val alreadyInLibrary: Boolean) : LibraryImportMessage
+    data class Imported(val title: String?, val url: String, val alreadyInLibrary: Boolean) : LibraryImportMessage
 
     /** [text] is a localized sentence from [BookImporter]; the raw error only goes to the log. */
     data class Failed(val text: String) : LibraryImportMessage
@@ -128,6 +129,10 @@ class LibraryViewModel @Inject constructor(
     private val _importing = MutableStateFlow(false)
     val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
+    // True once that import can no longer be left. Before, it may wait for sync.
+    private val _writingImport = MutableStateFlow(false)
+    val writingImport: StateFlow<Boolean> = _writingImport.asStateFlow()
+
     // The parsed book awaiting the user's "Add to library" confirmation.
     private val _pendingImport = MutableStateFlow<StagedBook?>(null)
     val pendingImport: StateFlow<StagedBook?> = _pendingImport.asStateFlow()
@@ -136,6 +141,7 @@ class LibraryViewModel @Inject constructor(
     internal val importMessage: StateFlow<LibraryImportMessage?> = _importMessage.asStateFlow()
 
     private var stagingJob: Job? = null
+    private var importJob: Job? = null
 
     /** Parse the picked book and surface its metadata for confirmation. */
     fun stageBook(uri: Uri) {
@@ -158,8 +164,9 @@ class LibraryViewModel @Inject constructor(
 
     /** Discard the staged book without adding it to the library. */
     fun cancelImport() {
-        // A book being added still needs its file.
+        // A book being written still needs its file. One that only waits lets go of it when it is cancelled.
         if (!_importing.value) _pendingImport.value?.let(bookImporter::discard)
+        else if (!_writingImport.value) importJob?.cancel()
         _pendingImport.value = null
     }
 
@@ -170,14 +177,22 @@ class LibraryViewModel @Inject constructor(
         val staged = _pendingImport.value ?: return
         if (_importing.value) return
         _importing.value = true
-        viewModelScope.launch {
-            val result = bookImporter.commit(staged)
-            _importMessage.value = result.fold(
-                onSuccess = { LibraryImportMessage.Imported(it.title, staged.url, it.alreadyInLibrary) },
-                onFailure = ::importFailed,
-            )
-            _pendingImport.value = null
-            _importing.value = false
+        importJob = viewModelScope.launch {
+            try {
+                val result = bookImporter.commit(staged) { _writingImport.value = true }
+                _importMessage.value = result.fold(
+                    onSuccess = { result ->
+                        // The message can outlive an unlock. Open goes through the normal PIN prompt.
+                        val title = result.title.takeIf { novelDao.catalogBook(result.novelId)?.hidden == false }
+                        LibraryImportMessage.Imported(title, staged.url, result.alreadyInLibrary)
+                    },
+                    onFailure = ::importFailed,
+                )
+                _pendingImport.value = null
+            } finally {
+                _writingImport.value = false
+                _importing.value = false
+            }
         }
     }
 
@@ -214,6 +229,7 @@ class LibraryViewModel @Inject constructor(
 
     // Shared, app-scoped favorites flow (one Room observer for the whole process, also
     // used by CoverPreloader) — already null-until-loaded, so no extra stateIn here.
+    internal val favoriteSnapshot = libraryFavorites.snapshot
     val novels: StateFlow<List<NovelEntity>?> = libraryFavorites.favorites
 
     // null until the first database emission. The list renders as soon as `novels` is
@@ -335,7 +351,7 @@ class LibraryViewModel @Inject constructor(
     @OptIn(FlowPreview::class)
     private fun libraryDisplayInputs() = combine(
         listOf<kotlinx.coroutines.flow.Flow<Any?>>(
-            novels,
+            favoriteSnapshot,
             allCategories.filterNotNull(),
             chapterStatsOrNull,
             showAllTab,
@@ -367,7 +383,7 @@ class LibraryViewModel @Inject constructor(
         LibraryFilterInputs(
             // The list renders as soon as novels load. It only waits for the chapter-stats
             // aggregation when a filter or the sort reads it.
-            novels = values[0] as List<NovelEntity>?,
+            novels = (values[0] as FavoriteSnapshot?)?.books(unlocked),
             categories = shelves.filter { unlocked || !it.isHidden },
             chapterStats = values[2] as Map<Long, NovelChapterStats>?,
             showAllTab = values[3] as Boolean,

@@ -13,6 +13,9 @@ data class CatalogBook(@Embedded val novel: NovelEntity, val hidden: Boolean) {
     fun locked(unlocked: Boolean) = hidden && !unlocked
 }
 
+/** A null flag means the category is absent in the same snapshot as the book. */
+data class LibraryFavorite(@Embedded val novel: NovelEntity, val categoryHidden: Boolean?)
+
 data class CatalogFavorite(val sourceId: Long, val url: String, val hidden: Boolean)
 
 private const val CATALOG_BOOK = "SELECT n.*, IFNULL(c.isHidden, 0) AS hidden " +
@@ -41,6 +44,12 @@ interface NovelDao {
 
     @Query("SELECT * FROM novels WHERE favorite = 1 ORDER BY title ASC")
     fun getFavorites(): Flow<List<NovelEntity>>
+
+    @Query(
+        "SELECT n.*, c.isHidden AS categoryHidden FROM novels n LEFT JOIN categories c ON c.id = n.categoryId " +
+            "WHERE n.favorite = 1 ORDER BY n.title ASC",
+    )
+    fun libraryFavorites(): Flow<List<LibraryFavorite>>
 
     /** Library books that have no chapter here yet. Imported books (source 0) have theirs in the file. */
     @Query(

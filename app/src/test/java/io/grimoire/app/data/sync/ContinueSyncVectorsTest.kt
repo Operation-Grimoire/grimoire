@@ -9,6 +9,7 @@ import io.grimoire.app.data.book.sourceChapterPlace
 import io.grimoire.app.data.book.story
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.reading.ContinueResets
 import io.grimoire.app.data.reading.resolveResume
 import io.grimoire.app.data.reading.selectContinueChapter
 import io.grimoire.reading.sync.EditResult
@@ -88,6 +89,12 @@ class ContinueSyncVectorsTest(
         private val stamps = HashMap<Pair<RecordRef, String>, Hlc>()
         val pushed = ArrayList<SyncEdit>()
 
+        /** An earlier version sends: all it says carries the time it is sent at. */
+        var stamped = false
+
+        /** What the others sent has not arrived where a device looks. */
+        var apart = false
+
         /** Whether what [edit] says of this [field] is later than what the account has. */
         private fun isLater(edit: SyncEdit, field: String, hlc: Hlc): Boolean {
             val old = stamps[edit.target to field]
@@ -133,11 +140,14 @@ class ContinueSyncVectorsTest(
 
         override suspend fun push(deviceId: String, clientToken: String, edits: List<StampedEdit>): PushResponse {
             pushed += edits.map { it.edit }
-            return PushResponse(edits.map { EditResult.Accepted(EditResult.Outcome.APPLIED, answer(it.edit, it.hlc)) }, clock.now)
+            return PushResponse(edits.mapIndexed { n, it ->
+                EditResult.Accepted(EditResult.Outcome.APPLIED, answer(it.edit, if (stamped) Hlc(clock.now, n, it.hlc.deviceId) else it.hlc))
+            }, clock.now)
         }
 
         override suspend fun pull(deviceId: String, cursor: String?, limit: Int): PullResponse {
             val after = cursor?.toLong() ?: 0
+            if (apart) return PullResponse(emptyList(), after.toString(), true, clock.now)
             val changes = records.values.filter { it.seq > after }.sortedBy { it.seq }
             return PullResponse(changes, (changes.lastOrNull()?.seq ?: after).toString(), true, clock.now)
         }
@@ -145,6 +155,7 @@ class ContinueSyncVectorsTest(
 
     private inner class Device(val name: String, private val test: TestScope, private val chapters: Int) {
         val install = LibraryInstall(service, Random(name.length.toLong()), Random(name.length + 1L), clock = clock)
+        init { ContinueResets.install(install.database.sql) }
         private var runner = runner()
         private var signedIn = false
         var moved = false
@@ -269,6 +280,7 @@ class ContinueSyncVectorsTest(
                         source, url, rows, last?.first, last?.second, target?.resume,
                         preferSyncedResume = target?.preferOverHistory == true,
                         fallbackSyncedChapterUrl = target?.fallbackChapterUrl, fallbackSyncedOpenedAt = target?.fallbackOpenedAt,
+                        timing = ContinueResets.times(install.database.sql, novel, source, url, now = clock.now),
                     )
                     chosen = selectContinueChapter(rows, resume)?.url
                 }
@@ -279,6 +291,16 @@ class ContinueSyncVectorsTest(
         fun history(): List<Int> = install.database.sql.query(
             "SELECT chapterUrl FROM reading_history WHERE novelId = ? ORDER BY openedAt DESC, id DESC", listOf(novel),
         ) { chapterAt(it.text(0)!!) }
+
+        /** As the app does it when the reader marks a chapter unread. It keeps the time of the tap while sync is on. */
+        fun unread(c: Int) {
+            val sql = install.database.sql
+            val chapter = install.long("SELECT id FROM chapters WHERE novelId = ? AND url = ?", novel, address(c))!!
+            install.exec("UPDATE chapters SET read = 0, readProgress = 0 WHERE id = ?", chapter)
+            install.exec("DELETE FROM read_requests WHERE chapterId = ?", chapter)
+            install.exec("INSERT INTO read_requests (chapterId, read, at) SELECT ?, 0, ? WHERE EXISTS (SELECT 1 FROM sync_state)", chapter, clock.now)
+            ContinueResets.remember(sql, novel, clock.now)
+        }
 
         fun finished(c: Int) = install.long("SELECT read FROM chapters WHERE novelId = ? AND url = ?", novel, address(c)) == 1L
 
@@ -335,9 +357,12 @@ class ContinueSyncVectorsTest(
         // `outside` stores it without adding it, and syncs before the account has it.
         val library = vector["library"]?.jsonArray?.map { it.jsonPrimitive.content } ?: listOf("phone", "desktop")
         val outside = vector["outside"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        // One in `signedOut` has the book in its library and has never signed in.
+        val signedOut = vector["signedOut"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
         for ((name, device) in devices.entries.sortedBy { it.key !in outside }) {
             clock.now += 1
             when {
+                name in signedOut -> device.store(inLibrary = true)
                 name in outside -> {
                     device.store(inLibrary = false)
                     device.signIn()
@@ -393,11 +418,11 @@ class ContinueSyncVectorsTest(
                     )
                     device.install.exec(
                         "UPDATE chapters SET read = 1, readProgress = 1, firstReadAt = COALESCE(firstReadAt, ?) WHERE novelId = ? AND url = ?",
-                        clock.now / 1000 * 1000, device.novel, device.address(c.jsonPrimitive.int),
+                        (clock.now / 1000 * 1000).takeIf { step["undated"]?.jsonPrimitive?.boolean != true }, device.novel, device.address(c.jsonPrimitive.int),
                     )
                 }
                 "unread" -> for (c in step.getValue("chapters").jsonArray) {
-                    device!!.install.exec("UPDATE chapters SET read = 0, readProgress = 0 WHERE novelId = ? AND url = ?", device.novel, device.address(c.jsonPrimitive.int))
+                    device!!.unread(c.jsonPrimitive.int)
                 }
                 "scroll" -> device!!.install.exec(
                     "UPDATE chapters SET readProgress = ? WHERE novelId = ? AND url = ?",
@@ -423,9 +448,14 @@ class ContinueSyncVectorsTest(
                 }
                 "signOut" -> device!!.signOut()
                 "signIn" -> {
+                    service.stamped = step["stamped"]?.jsonPrimitive?.boolean == true
+                    service.apart = step["apart"]?.jsonPrimitive?.boolean == true
                     device!!.signIn()
                     device.sync()
+                    service.stamped = false
+                    service.apart = false
                 }
+                "forgetHistory" -> device!!.install.exec("DELETE FROM reading_history")
                 "remove" -> device!!.install.exec("UPDATE novels SET favorite = 0 WHERE id = ?", device.novel)
                 "undo" -> device!!.install.exec("UPDATE novels SET favorite = 1 WHERE id = ?", device.novel)
                 "restart" -> device!!.restart()
@@ -442,7 +472,8 @@ class ContinueSyncVectorsTest(
                     step["continue"]?.jsonObject?.forEach { (name, c) ->
                         if (devices.getValue(name).let { !it.behind && !it.unshown }) expect("Continue on the $name", c.jsonPrimitive.int, devices.getValue(name).continues())
                     }
-                    for ((name, device) in devices) if (!device.behind && !device.unshown) {
+                    val on = step["on"]?.jsonArray?.map { it.jsonPrimitive.content }
+                    for ((name, device) in devices) if ((on == null || name in on) && !device.behind && !device.unshown) {
                         step["finished"]?.jsonObject?.forEach { (c, finished) ->
                             expect("chapter $c finished on the $name", finished.jsonPrimitive.boolean, device.finished(c.toInt()))
                         }
@@ -488,7 +519,7 @@ class ContinueSyncVectorsTest(
 
         @JvmStatic
         @Parameterized.Parameters(name = "{0} {3}")
-        fun vectors(): List<Array<Any>> = listOf("", "-extra", "-reread").map { "continue-sync-vectors$it.json" }.flatMap { file ->
+        fun vectors(): List<Array<Any>> = listOf("", "-extra", "-reread", "-first").map { "continue-sync-vectors$it.json" }.flatMap { file ->
             val root = Json.parseToJsonElement(
                 checkNotNull(ContinueSyncVectorsTest::class.java.getResource("/$file")) { "Missing $file" }.readText(),
             ).jsonObject

@@ -655,6 +655,7 @@ class SyncRunner(
             if (owner != null && owner != connection.account) {
                 sql.execute("DELETE FROM sync_category_rows")
                 BASELINES.forEach { sql.execute("DELETE FROM $it") }
+                LibraryMirror.forgetAccount(sql)
             }
             sql.execute("INSERT OR REPLACE INTO sync_owner (id, account) VALUES (1, ?)", listOf(connection.account))
             mirror.install(sql)

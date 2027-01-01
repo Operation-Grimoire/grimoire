@@ -31,16 +31,20 @@ import io.grimoire.app.R
 import io.grimoire.app.data.book.StagedBook
 import java.nio.ByteBuffer
 
-/** What is about to be added to the library. [staged] is null while the file is still being read. */
+/**
+ * What is about to be added to the library. [staged] is null while the file is still being read.
+ * With [canLeave] an import that waits for sync can be cancelled.
+ */
 @Composable
 internal fun BookImportPreviewDialog(
     staged: StagedBook?,
     importing: Boolean,
+    canLeave: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        onDismissRequest = { if (!importing) onDismiss() },
+        onDismissRequest = { if (canLeave) onDismiss() },
         title = { Text(stringResource(R.string.book_import_title)) },
         text = {
             if (staged != null) BookDetails(staged)
@@ -59,7 +63,7 @@ internal fun BookImportPreviewDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !importing) {
+            TextButton(onClick = onDismiss, enabled = canLeave) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
