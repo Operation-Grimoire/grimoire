@@ -12,6 +12,8 @@ data class BookLockerStatus(
     /** The account's Book Locker limit in bytes, when the service says. */
     val bookStorageLimitBytes: Long? = null,
     val trial: Boolean = false,
+    /** RFC 3339 UTC timestamp when the trial ends, only when [trial] is true and reported by the service. */
+    val trialEndsAt: String? = null,
 ) {
     /** Whether a file of [size] bytes fits under the limit, as far as this status knows. */
     fun fits(size: Long): Boolean {
@@ -23,7 +25,13 @@ data class BookLockerStatus(
 
 /** What `GET /v1/account` says of the Book Locker. A service from before it has none. */
 val AccountSummary.bookLocker: BookLockerStatus
-    get() = BookLockerStatus(bookLockerEnabled == true, bookBytes, bookStorageLimitBytes)
+    get() = BookLockerStatus(
+        enabled = bookLockerEnabled == true,
+        bookBytes = bookBytes,
+        bookStorageLimitBytes = bookStorageLimitBytes,
+        trial = isTrial,
+        trialEndsAt = trialEndsAt,
+    )
 
 /** The answer to `POST /v1/books/upload`. */
 sealed interface BookUpload {

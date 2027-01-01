@@ -193,6 +193,7 @@
     <string name="library_rename_category">श्रेणी का नाम बदलें</string>
     <string name="library_delete_category">श्रेणी मिटाएँ</string>
     <string name="library_add_category">श्रेणी बनाएँ</string>
+    <string name="library_new_category">नई श्रेणी</string>
     <string name="library_category_deleted">“%1$s” मिटाई गई</string>
     <string name="library_category_name">नाम</string>
     <string name="library_pin">PIN</string>
@@ -297,6 +298,7 @@
     <string name="global_search_tab_pinned">पिन किए गए</string>
     <string name="global_search_tab_results">नतीजों वाले</string>
     <string name="global_search_see_all">सभी देखें</string>
+    <string name="global_search_retry_source_a11y">%1$s फिर से आज़माएँ</string>
     <string name="global_search_no_results">कोई नतीजा नहीं</string>
     <string name="source_browse_search_placeholder">%1$s में खोजें…</string>
     <string name="source_browse_popular">लोकप्रिय</string>
@@ -632,6 +634,7 @@
     <string name="book_locker_saved">आपके Book Locker में सहेजी गई</string>
     <string name="book_locker_waiting">आपके Book Locker पर अपलोड होने की प्रतीक्षा में</string>
     <string name="book_locker_not_uploaded">आपके Book Locker में नहीं है</string>
+    <string name="book_locker_not_uploaded_other_device">अगर यह किसी दूसरे डिवाइस पर है, तो वहाँ से अपलोड करें।</string>
     <string name="book_locker_kept_local">केवल इस डिवाइस पर</string>
     <string name="chapter_on_device_only">केवल इस डिवाइस पर</string>
     <string name="book_locker_upload">Book Locker पर अपलोड करें</string>
@@ -694,6 +697,7 @@
     <string name="novel_start_chapter">अध्याय %1$s शुरू करें</string>
     <string name="novel_continue_named">%1$s जारी रखें</string>
     <string name="novel_start_named">%1$s शुरू करें</string>
+    <string name="novel_chapter_part">भाग %1$d</string>
     <string name="novel_chapters_offline">अध्याय सूची के लिए कनेक्शन चाहिए।</string>
     <string name="hidden_pin_changed">यहाँ पिछली बार इस्तेमाल करने के बाद से PIN बदल गया है।</string>
     <string name="hidden_pin_removed">PIN किसी दूसरे डिवाइस पर हटा दिया गया था।</string>

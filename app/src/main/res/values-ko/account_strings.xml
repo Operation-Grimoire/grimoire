@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
     <string name="book_locker_trial">%1$s(체험판)</string>
+    <string name="book_locker_trial_ends">체험판, %1$s 종료</string>
+    <string name="book_locker_trial_ended">체험판 종료됨</string>
     <string name="book_locker_manage_files">Book Locker 파일 관리</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s 중 %1$s 사용 중입니다.</string>
     <string name="cloud_intro_title">읽던 곳에서 바로 이어 읽기</string>

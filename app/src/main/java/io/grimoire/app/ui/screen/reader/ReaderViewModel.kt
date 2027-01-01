@@ -249,6 +249,7 @@ class ReaderViewModel @Inject constructor(
     /** The open chapter opened at a place from another device, and the reader has not moved since. */
     private val openedElsewhere = MutableStateFlow(false)
     private val otherChapter = MutableStateFlow<ReaderOffer.OtherChapter?>(null)
+    private val returnChapter = MutableStateFlow<ReaderOffer.ReturnChapter?>(null)
     private val _jump = MutableStateFlow<ReaderJump?>(null)
     /** Where the reader asked the page to go. */
     internal val jump: StateFlow<ReaderJump?> = _jump.asStateFlow()
@@ -333,16 +334,25 @@ class ReaderViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
-    /** What there is to say of the account's other devices. */
+    private val hiddenLocked = combine(hiddenShelf, hiddenCategories.isUnlocked) { hidden, unlocked ->
+        hidden == true && !unlocked
+    }
+
+    /** What there is to say of the account's other devices, or a lookback to an earlier chapter. */
     internal val offer: StateFlow<ReaderOffer?> = combine(
         // Only of a chapter whose page shows.
         shownChapter,
         keptPlace,
         combine(hasNext, finishedIsImmediateNext, ::Pair),
-        incognitoManager.enabled,
-        combine(finishedElsewhere, openedElsewhere, otherChapter, ::Triple),
-    ) { chapter, kept, (next, immediateNext), incognito, (finished, opened, other) ->
-        if (_readOnlyChapter.value != null) null else readerOffer(chapter, kept, finished, opened, other, next, incognito, System.currentTimeMillis(), immediateNext)
+        combine(incognitoManager.enabled, hiddenLocked, ::Pair),
+        combine(finishedElsewhere, openedElsewhere, otherChapter, returnChapter) { finished, opened, other, back ->
+            OfferSignals(finished, opened, other, back)
+        },
+    ) { chapter, kept, (next, immediateNext), (incognito, locked), signals ->
+        if (_readOnlyChapter.value != null) null else readerOffer(
+            chapter, kept, signals.finished, signals.opened, signals.other, next, incognito,
+            System.currentTimeMillis(), immediateNext, signals.returnTo, locked,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // Per-novel text alignment + the novel's language (for AUTO direction).
@@ -458,6 +468,7 @@ class ReaderViewModel @Inject constructor(
                 // Finish public input already accepted by the debouncer. Private input never enters it.
                 flushProgress()
                 privatePosition.value = null
+                returnChapter.value = null
                 shownWhole.answer()
                 continued?.leftForOther()
                 continued = null
@@ -584,6 +595,18 @@ class ReaderViewModel @Inject constructor(
                 }
             }
             if (!local) {
+                val fromContinue = savedStateHandle.get<Boolean>(CONTINUED) == true
+                returnChapter.value = if (!fromContinue && !period.incognito) {
+                    val previous = readingHistoryDao.latestForNovel(novel.id).first()
+                    lookbackReturnChapter(
+                        chapters = chapters,
+                        openedIndex = index,
+                        previousId = previous?.chapterId,
+                        previousUrl = previous?.chapterUrl,
+                        fromContinue = false,
+                        incognito = period.incognito,
+                    )
+                } else null
                 _chapters.value = chapters
                 _currentIndex.value = index
             }
@@ -690,6 +713,17 @@ class ReaderViewModel @Inject constructor(
                 savedStateHandle[CONTINUED] = false
                 continued?.leftForOther()
                 continued = null
+                returnChapter.value = null
+                leaveShownWhole()
+                flushProgress()
+                _currentIndex.value = index
+                onChapterChanged(_chapters.value[index])
+                loadPages()
+            }
+            is ReaderOffer.ReturnChapter -> {
+                val index = _chapters.value.indexOfFirst { it.id == offer.chapterId }
+                returnChapter.value = null
+                if (index < 0) return
                 leaveShownWhole()
                 flushProgress()
                 _currentIndex.value = index
@@ -710,6 +744,7 @@ class ReaderViewModel @Inject constructor(
                 otherChapter.value = null
                 continued?.chosen()
             }
+            is ReaderOffer.ReturnChapter -> returnChapter.value = null
             else -> forgetOffer()
         }
     }
@@ -961,9 +996,24 @@ class ReaderViewModel @Inject constructor(
     fun navigatePrev() {
         if (leaving) return
         if (_currentIndex.value > 0) {
+            val previous = _chapters.value.getOrNull(_currentIndex.value)
+            val nextIndex = _currentIndex.value - 1
+            if (!period.incognito && previous != null) {
+                val existingIndex = returnChapter.value?.let { back -> _chapters.value.indexOfFirst { it.id == back.chapterId } } ?: -1
+                if (existingIndex <= _currentIndex.value) {
+                    returnChapter.value = lookbackReturnChapter(
+                        chapters = _chapters.value,
+                        openedIndex = nextIndex,
+                        previousId = previous.id,
+                        previousUrl = previous.url,
+                        fromContinue = false,
+                        incognito = false,
+                    )
+                }
+            }
             leaveShownWhole()
             flushProgress()
-            _currentIndex.value--
+            _currentIndex.value = nextIndex
             _chapters.value.getOrNull(_currentIndex.value)?.let(::onChapterChanged)
             loadPages()
         }
@@ -985,6 +1035,8 @@ class ReaderViewModel @Inject constructor(
                 }
             }
             _currentIndex.value++
+            val target = returnChapter.value?.let { back -> _chapters.value.indexOfFirst { it.id == back.chapterId } } ?: -1
+            if (target in 0.._currentIndex.value) returnChapter.value = null
             _chapters.value.getOrNull(_currentIndex.value)?.let(::onChapterChanged)
             loadPages()
         }
@@ -1020,6 +1072,7 @@ class ReaderViewModel @Inject constructor(
             if (_positionMessage.value == ReaderPositionMessage.LOST) _positionMessage.value = null
         }
         livePosition.value = position
+        returnChapter.value = null
         progressWriter.submit(position)
     }
 
@@ -1113,6 +1166,7 @@ class ReaderViewModel @Inject constructor(
             return
         }
         openedElsewhere.value = false
+        returnChapter.value = null
         if (!leaving) continued?.moved()
         if (!leaving && _content.value?.projection === projection) _content.value?.checkpoint?.let(checkpoints::userPosition)
     }
@@ -1378,6 +1432,13 @@ class ReaderViewModel @Inject constructor(
         ttsPreferences.autoAdvance.set(value)
     }
 }
+
+private class OfferSignals(
+    val finished: Boolean,
+    val opened: Boolean,
+    val other: ReaderOffer.OtherChapter?,
+    val returnTo: ReaderOffer.ReturnChapter?,
+)
 
 private fun ChapterEntity.toChapter() = Chapter(
     url = url,

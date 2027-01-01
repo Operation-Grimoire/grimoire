@@ -156,6 +156,10 @@ class SourceBrowseViewModel @Inject constructor(
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    /** The query currently submitted to [pager], or null before a search has been sent. */
+    private val _submittedQuery = MutableStateFlow<String?>(null)
+    val submittedQuery: StateFlow<String?> = _submittedQuery.asStateFlow()
+
     /**
      * True when the screen was opened with a preset search query (e.g. a deep
      * link from the NovelUpdates browser's "Read with"). The screen uses this to
@@ -171,6 +175,7 @@ class SourceBrowseViewModel @Inject constructor(
         val initialQuery: String? = savedStateHandle["q"]
         if (!initialQuery.isNullOrBlank()) {
             _query.value = initialQuery
+            _submittedQuery.value = initialQuery.trim()
             _mode.value = BrowseMode.SEARCH
         }
         // Jump to the top only when the user actually switches Popular/Latest/
@@ -247,6 +252,7 @@ class SourceBrowseViewModel @Inject constructor(
         // Filters chip doesn't stay highlighted alongside the active mode.
         if (newMode != BrowseMode.SEARCH) {
             _query.value = ""
+            _submittedQuery.value = null
             _activeFilters.value = emptyList()
         }
         pager.reload()
@@ -257,10 +263,12 @@ class SourceBrowseViewModel @Inject constructor(
     }
 
     fun submitSearch() {
-        if (_query.value.isBlank()) return
+        val trimmed = _query.value.trim()
+        if (trimmed.isEmpty()) return
         // Plain top-bar search: filters are reset to source defaults so search
         // and filter remain conceptually separate operations.
         _activeFilters.value = emptyList()
+        _submittedQuery.value = trimmed
         _mode.value = BrowseMode.SEARCH
         pager.reload()
     }
@@ -274,7 +282,9 @@ class SourceBrowseViewModel @Inject constructor(
     fun applyFilters(applied: List<Filter<*>>, sheetQuery: String = "") {
         if (!canApplyFilters()) return
         _activeFilters.value = applied
-        _query.value = if (supportsSearchWithFilters) sheetQuery else ""
+        val nextQuery = if (supportsSearchWithFilters) sheetQuery else ""
+        _query.value = nextQuery
+        _submittedQuery.value = nextQuery.trim()
         _mode.value = BrowseMode.SEARCH
         pager.reload()
     }
@@ -285,12 +295,15 @@ class SourceBrowseViewModel @Inject constructor(
 
     /** Hides the search: drops the query and goes back to what was browsed before it. */
     fun closeSearch() {
-        val hadQuery = _query.value.isNotBlank()
+        val hadQuery = _query.value.isNotBlank() || !_submittedQuery.value.isNullOrEmpty()
         _query.value = ""
         when {
-            _mode.value != BrowseMode.SEARCH -> Unit
+            _mode.value != BrowseMode.SEARCH -> _submittedQuery.value = null
             _activeFilters.value.isEmpty() -> setMode(defaultMode())
-            hadQuery -> pager.reload()
+            hadQuery -> {
+                _submittedQuery.value = ""
+                pager.reload()
+            }
         }
     }
 
@@ -312,17 +325,24 @@ class SourceBrowseViewModel @Inject constructor(
         if (loaded?.source == null) {
             return SourcePageRequest.Unavailable(localizedContext.getString(R.string.error_source_not_available))
         }
-        val query = _query.value
+        val submitted = _submittedQuery.value
         val filters = _activeFilters.value
         return when (_mode.value) {
             BrowseMode.POPULAR -> SourcePageRequest.Fetch { popularSource?.getPopularNovels(it).orEmpty() }
             BrowseMode.LATEST -> SourcePageRequest.Fetch { latestSource?.getLatestUpdates(it).orEmpty() }
+            // Always page and retry from the submitted query, never an unsubmitted draft.
             // A blank, unfiltered search has nothing to browse: wait for the user to
             // type instead of auto-firing an empty query (which some sources answer
             // with a seeded browse).
-            BrowseMode.SEARCH ->
-                if (query.isBlank() && filters.isEmpty()) SourcePageRequest.Nothing
+            BrowseMode.SEARCH -> {
+                val query = submittedSearchPageQuery(submitted, filters.isNotEmpty())
+                if (query == null) SourcePageRequest.Nothing
                 else SourcePageRequest.Fetch { searchSource?.searchNovels(query, it, filters).orEmpty() }
+            }
         }
     }
 }
+
+/** Query string sent by search pagination and retry, derived solely from the submitted search. */
+internal fun submittedSearchPageQuery(submitted: String?, hasActiveFilters: Boolean): String? =
+    submitted?.takeIf { it.isNotBlank() || hasActiveFilters }

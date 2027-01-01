@@ -468,18 +468,24 @@ fun ReaderScreen(
         ) {
             when {
                 isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = colors.foreground)
-                error != null -> ReaderError(
-                    message = stringResource(error!!.message),
-                    colors = colors,
-                    modifier = Modifier.align(Alignment.Center),
-                ) {
-                    ReaderTextButton(stringResource(R.string.action_retry), colors, viewModel::retryLoad)
-                    if (error == ReaderLoadError.CHAPTER_MISSING) {
-                        ReaderTextButton(stringResource(R.string.novel_quick_open), colors) {
-                            onOpenBook(viewModel.pkg, viewModel.bookUrl, viewModel.bookSourceId)
+                error != null -> {
+                    val loadError = error!!
+                    ReaderError(
+                        message = stringResource(loadError.message),
+                        colors = colors,
+                        modifier = Modifier.align(Alignment.Center),
+                        title = loadError.title?.let { stringResource(it) },
+                    ) {
+                        ReaderTextButton(stringResource(R.string.action_retry), colors, viewModel::retryLoad)
+                        if (loadError == ReaderLoadError.CHAPTER_MISSING) {
+                            ReaderTextButton(stringResource(R.string.novel_quick_open), colors) {
+                                onOpenBook(viewModel.pkg, viewModel.bookUrl, viewModel.bookSourceId)
+                            }
+                        } else if (loadError.showsWebViewAction()) {
+                            chapterWebUrl?.let { url ->
+                                ReaderTextButton(stringResource(R.string.action_open_in_webview), colors) { onOpenWebView(url) }
+                            }
                         }
-                    } else chapterWebUrl?.let { url ->
-                        ReaderTextButton(stringResource(R.string.action_open_in_webview), colors) { onOpenWebView(url) }
                     }
                 }
                 else -> SelectionContainer {
@@ -778,6 +784,7 @@ private fun ReaderNotices(
                     is ReaderOffer.Further -> stringResource(R.string.reader_offer_further, it.percent)
                     is ReaderOffer.Finished -> stringResource(R.string.reader_offer_finished)
                     is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_chapter, it.name)
+                    is ReaderOffer.ReturnChapter -> stringResource(R.string.reader_return_previous, it.name)
                     ReaderOffer.Opened -> stringResource(R.string.reader_offer_opened)
                 },
                 colors = colors,
@@ -786,12 +793,14 @@ private fun ReaderNotices(
                 modifier = modifier.onSizeChanged { size -> onOfferHeight(size.height) },
                 actionLabel = when (it) {
                     is ReaderOffer.Further, is ReaderOffer.OtherChapter -> stringResource(R.string.reader_offer_go_there)
+                    is ReaderOffer.ReturnChapter -> stringResource(R.string.reader_return_go_back)
                     is ReaderOffer.Finished -> stringResource(
                         if (it.isImmediateNext) R.string.reader_next_chapter else R.string.novel_continue,
                     )
                     ReaderOffer.Opened -> null
                 },
                 onAction = viewModel::acceptOffer,
+                maxLines = if (it is ReaderOffer.ReturnChapter) 2 else Int.MAX_VALUE,
             )
         }
     }

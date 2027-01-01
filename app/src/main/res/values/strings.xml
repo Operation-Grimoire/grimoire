@@ -193,6 +193,7 @@
     <string name="library_rename_category">Rename category</string>
     <string name="library_delete_category">Delete category</string>
     <string name="library_add_category">Create category</string>
+    <string name="library_new_category">New category</string>
     <string name="library_category_deleted">Deleted “%1$s”</string>
     <string name="library_category_name">Name</string>
     <string name="library_pin">PIN</string>
@@ -297,6 +298,7 @@
     <string name="global_search_tab_pinned">Pinned</string>
     <string name="global_search_tab_results">With results</string>
     <string name="global_search_see_all">See all</string>
+    <string name="global_search_retry_source_a11y">Retry %1$s</string>
     <string name="global_search_no_results">No results</string>
     <string name="source_browse_search_placeholder">Search %1$s…</string>
     <string name="source_browse_popular">Popular</string>
@@ -632,6 +634,7 @@
     <string name="book_locker_saved">Saved in your Book Locker</string>
     <string name="book_locker_waiting">Waiting to upload to your Book Locker</string>
     <string name="book_locker_not_uploaded">Not in your Book Locker</string>
+    <string name="book_locker_not_uploaded_other_device">If you have it on another device, upload it there.</string>
     <string name="book_locker_kept_local">Kept on this device only</string>
     <string name="chapter_on_device_only">On this device only</string>
     <string name="book_locker_upload">Upload to Book Locker</string>
@@ -694,6 +697,7 @@
     <string name="novel_start_chapter">Start chapter %1$s</string>
     <string name="novel_continue_named">Continue %1$s</string>
     <string name="novel_start_named">Start %1$s</string>
+    <string name="novel_chapter_part">Part %1$d</string>
     <string name="novel_chapters_offline">The chapter list needs a connection.</string>
     <string name="hidden_pin_changed">The PIN has changed since you last used it here.</string>
     <string name="hidden_pin_removed">The PIN was removed on another device.</string>

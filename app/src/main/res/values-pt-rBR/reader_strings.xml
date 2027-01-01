@@ -13,6 +13,8 @@
     <string name="privacy_image_reveal">Mostrar imagem</string>
     <string name="reader_error_load">Não foi possível carregar este capítulo</string>
     <string name="reader_error_offline">Sem conexão com a internet</string>
+    <string name="reader_offline_not_downloaded_title">Capítulo não baixado</string>
+    <string name="reader_offline_not_downloaded_body">Conecte-se à internet para lê-lo.</string>
     <string name="reader_error_timeout">O site não respondeu</string>
     <string name="reader_exit_unsaved">Seu progresso de leitura mais recente não foi salvo</string>
     <string name="reader_leave_without_saving">Sair sem salvar</string>
@@ -20,6 +22,8 @@
     <string name="reader_offer_finished">Você terminou este capítulo em outro dispositivo</string>
     <string name="reader_offer_further">Você estava mais à frente neste capítulo (%1$d%%)</string>
     <string name="reader_offer_go_there">Ir para lá</string>
+    <string name="reader_return_previous">Você estava em “%1$s”</string>
+    <string name="reader_return_go_back">Voltar</string>
     <string name="reader_offer_opened">Aberto onde você parou em outro dispositivo</string>
     <string name="reader_orientation_auto">Automática</string>
     <string name="reader_orientation_landscape">Paisagem</string>

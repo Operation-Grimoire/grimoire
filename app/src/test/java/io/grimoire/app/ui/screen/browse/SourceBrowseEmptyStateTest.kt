@@ -53,7 +53,7 @@ class SourceBrowseEmptyStateTest {
     }
 
     @Test
-    fun `completed empty search shows no results, while blank unsubmitted search prompts to type`() {
+    fun `completed empty search shows no results, while blank or unsubmitted search prompts to type`() {
         assertEquals(
             SourceBrowseContent.EMPTY_RESULTS,
             resolveSourceBrowseContent(
@@ -65,6 +65,35 @@ class SourceBrowseEmptyStateTest {
                 hasActiveFilters = false,
                 hasLoaded = true,
                 hasNovels = false,
+                submittedQuery = "nonexistent",
+            ),
+        )
+        assertEquals(
+            SourceBrowseContent.SEARCH_PROMPT,
+            resolveSourceBrowseContent(
+                isLoading = false,
+                cloudflareBlocked = false,
+                error = null,
+                mode = BrowseMode.SEARCH,
+                query = "Dracula",
+                hasActiveFilters = false,
+                hasLoaded = true,
+                hasNovels = false,
+                submittedQuery = "TTh",
+            ),
+        )
+        assertEquals(
+            SourceBrowseContent.SEARCH_PROMPT,
+            resolveSourceBrowseContent(
+                isLoading = false,
+                cloudflareBlocked = false,
+                error = null,
+                mode = BrowseMode.SEARCH,
+                query = "Dracula",
+                hasActiveFilters = false,
+                hasLoaded = false,
+                hasNovels = false,
+                submittedQuery = null,
             ),
         )
         assertEquals(
@@ -78,6 +107,22 @@ class SourceBrowseEmptyStateTest {
                 hasActiveFilters = true,
                 hasLoaded = true,
                 hasNovels = false,
+                submittedQuery = "",
+            ),
+        )
+        // Typing a new draft query while filters are active hides stale empty results until submitted.
+        assertEquals(
+            SourceBrowseContent.SEARCH_PROMPT,
+            resolveSourceBrowseContent(
+                isLoading = false,
+                cloudflareBlocked = false,
+                error = null,
+                mode = BrowseMode.SEARCH,
+                query = "Harbor",
+                hasActiveFilters = true,
+                hasLoaded = true,
+                hasNovels = false,
+                submittedQuery = "",
             ),
         )
         assertEquals(
@@ -91,6 +136,7 @@ class SourceBrowseEmptyStateTest {
                 hasActiveFilters = false,
                 hasLoaded = false,
                 hasNovels = false,
+                submittedQuery = null,
             ),
         )
     }
@@ -111,6 +157,20 @@ class SourceBrowseEmptyStateTest {
             ),
         )
         assertEquals(
+            SourceBrowseContent.CLOUDFLARE_BLOCKED,
+            resolveSourceBrowseContent(
+                isLoading = false,
+                cloudflareBlocked = true,
+                error = null,
+                mode = BrowseMode.SEARCH,
+                query = "Dracula",
+                hasActiveFilters = false,
+                hasLoaded = false,
+                hasNovels = false,
+                submittedQuery = "Dracula",
+            ),
+        )
+        assertEquals(
             SourceBrowseContent.ERROR,
             resolveSourceBrowseContent(
                 isLoading = false,
@@ -123,5 +183,15 @@ class SourceBrowseEmptyStateTest {
                 hasNovels = false,
             ),
         )
+    }
+
+    @Test
+    fun `search page query uses only the submitted search and allows empty query with active filters`() {
+        assertEquals(null, submittedSearchPageQuery(submitted = null, hasActiveFilters = false))
+        assertEquals(null, submittedSearchPageQuery(submitted = null, hasActiveFilters = true))
+        assertEquals(null, submittedSearchPageQuery(submitted = "   ", hasActiveFilters = false))
+        assertEquals("", submittedSearchPageQuery(submitted = "", hasActiveFilters = true))
+        assertEquals("Harbor", submittedSearchPageQuery(submitted = "Harbor", hasActiveFilters = false))
+        assertEquals("Harbor", submittedSearchPageQuery(submitted = "Harbor", hasActiveFilters = true))
     }
 }

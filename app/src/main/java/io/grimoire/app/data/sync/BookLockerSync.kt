@@ -92,7 +92,12 @@ sealed interface BookTransfer {
 }
 
 /** Account Book Locker storage usage reported by the service, in bytes. */
-data class BookLockerUsage(val usedBytes: Long, val limitBytes: Long, val trial: Boolean = false)
+data class BookLockerUsage(
+    val usedBytes: Long,
+    val limitBytes: Long,
+    val trial: Boolean = false,
+    val trialEndsAt: String? = null,
+)
 
 /** Account-scoped Book Locker availability and storage usage as last reported by the service. */
 data class AccountBookLocker(
@@ -254,7 +259,11 @@ class BookLockerSync(
         // A refusal belongs to the old allowance. Even a full new plan can link bytes it already holds.
         val previous = storageUsage
         val renewed = _accountStorage.value?.paused == true && limit != null && limit > 0
-        val changed = previous != null && (previous.trial != status.trial || limit != null && previous.limitBytes != limit)
+        val changed = previous != null && (
+            previous.trial != status.trial ||
+                previous.trialEndsAt != status.trialEndsAt ||
+                limit != null && previous.limitBytes != limit
+            )
         if (limit == 0L || renewed || changed) {
             storageFull = false
             val before = _transfers.getAndUpdate { transfers ->
@@ -272,7 +281,7 @@ class BookLockerSync(
             touched()
         }
         if (usage != null) {
-            updateUsage(usage.usedBytes, usage.limitBytes, account, status.trial)
+            updateUsage(usage.usedBytes, usage.limitBytes, account, status.trial, status.trialEndsAt)
         } else {
             if (storageUsage != null) {
                 storageUsage = null
@@ -288,9 +297,10 @@ class BookLockerSync(
         limitBytes: Long?,
         account: String? = lastAccount ?: session()?.accountId,
         trial: Boolean = _accountStorage.value?.takeIf { it.account == account }?.usage?.trial == true,
+        trialEndsAt: String? = _accountStorage.value?.takeIf { it.account == account }?.usage?.trialEndsAt,
     ) {
         if (usedBytes != null && limitBytes != null && usedBytes >= 0 && limitBytes > 0) {
-            val next = BookLockerUsage(usedBytes, limitBytes, trial)
+            val next = BookLockerUsage(usedBytes, limitBytes, trial, trialEndsAt.takeIf { trial })
             if (storageUsage != next) {
                 storageUsage = next
                 touched()

@@ -1144,6 +1144,12 @@ class NovelDetailViewModel @Inject constructor(
         }
     }
 
+    fun createCategoryAndMove(name: String) {
+        if (cachedNovelId > 0L) viewModelScope.launch {
+            access.createCategoryAndMove(setOf(cachedNovelId), name)
+        }
+    }
+
     fun downloadChapter(chapter: ChapterEntity) = downloadManager.enqueue(listOf(chapter))
     fun downloadAll() = downloadManager.enqueue(chapters.value.filter { !it.locked })
     fun downloadUnread() = downloadManager.enqueue(chapters.value.filter { !it.read && !it.locked })

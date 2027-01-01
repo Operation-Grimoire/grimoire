@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s / %2$s</string>
     <string name="book_locker_trial">%1$s (Deneme)</string>
+    <string name="book_locker_trial_ends">Deneme, %1$s tarihinde sona erer</string>
+    <string name="book_locker_trial_ended">Deneme sona erdi</string>
     <string name="book_locker_manage_files">Book Locker dosyalarını yönet</string>
     <string name="book_locker_storage_a11y">Book Locker: %2$s üzerinden %1$s kullanıldı.</string>
     <string name="cloud_intro_title">Kaldığın yerden devam et</string>

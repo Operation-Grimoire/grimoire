@@ -29,6 +29,33 @@ internal sealed interface ReaderOffer {
 
     /** The reader asked to continue, and another device had opened this chapter since. */
     data class OtherChapter(val chapterId: Long, val name: String) : ReaderOffer
+
+    /** The reader opened an earlier chapter than the one they were at before. */
+    data class ReturnChapter(val chapterId: Long, val name: String) : ReaderOffer
+}
+
+/**
+ * When [openedIndex] is strictly earlier than the chapter opened before it ([previousId] or
+ * [previousUrl]), returns a [ReaderOffer.ReturnChapter] pointing back to that chapter if it is
+ * listed, unlocked, and named. Never offered for Continue openings or in Incognito.
+ */
+internal fun lookbackReturnChapter(
+    chapters: List<ChapterEntity>,
+    openedIndex: Int,
+    previousId: Long?,
+    previousUrl: String?,
+    fromContinue: Boolean,
+    incognito: Boolean,
+): ReaderOffer.ReturnChapter? {
+    if (fromContinue || incognito || openedIndex !in chapters.indices) return null
+    val previousIndex = previousId?.let { id -> chapters.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+        ?: previousUrl?.let { url -> chapters.indexOfFirst { it.url == url } }
+        ?: return null
+    if (previousIndex <= openedIndex) return null
+    val previous = chapters[previousIndex]
+    val name = previous.name.trim()
+    if (previous.locked || name.isEmpty()) return null
+    return ReaderOffer.ReturnChapter(previous.id, name)
 }
 
 /** Asks for what other devices changed when a chapter opens, and says how long that is worth waiting for. */
@@ -196,6 +223,8 @@ internal fun readerOffer(
     incognito: Boolean,
     now: Long,
     finishedIsImmediateNext: Boolean = true,
+    returnTo: ReaderOffer.ReturnChapter? = null,
+    hiddenLocked: Boolean = false,
 ): ReaderOffer? {
     if (chapter == null || incognito) return null
     val standing = standing(chapter, kept, finished, now)
@@ -204,6 +233,7 @@ internal fun readerOffer(
         standing is PlaceOffer.Further -> ReaderOffer.Further(standing.fraction)
         other != null && other.chapterId != chapter.id -> other
         opened -> ReaderOffer.Opened
+        !hiddenLocked && returnTo != null && returnTo.chapterId != chapter.id -> returnTo
         else -> null
     }
 }

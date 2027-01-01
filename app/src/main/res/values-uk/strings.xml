@@ -205,6 +205,7 @@
     <string name="library_rename_category">Перейменувати категорію</string>
     <string name="library_delete_category">Видалити категорію</string>
     <string name="library_add_category">Створити категорію</string>
+    <string name="library_new_category">Нова категорія</string>
     <string name="library_category_deleted">Категорію «%1$s» видалено</string>
     <string name="library_category_name">Назва</string>
     <string name="library_pin">PIN-код</string>
@@ -315,6 +316,7 @@
     <string name="global_search_tab_pinned">Закріплені</string>
     <string name="global_search_tab_results">З результатами</string>
     <string name="global_search_see_all">Усі</string>
+    <string name="global_search_retry_source_a11y">Повторити %1$s</string>
     <string name="global_search_no_results">Немає результатів</string>
     <string name="source_browse_search_placeholder">Пошук у %1$s…</string>
     <string name="source_browse_popular">Популярне</string>
@@ -665,6 +667,7 @@
     <string name="book_locker_saved">Збережено в Book Locker</string>
     <string name="book_locker_waiting">Очікує надсилання до Book Locker</string>
     <string name="book_locker_not_uploaded">Немає в Book Locker</string>
+    <string name="book_locker_not_uploaded_other_device">Якщо книжка є на іншому пристрої, завантажте її звідти.</string>
     <string name="book_locker_kept_local">Лише на цьому пристрої</string>
     <string name="chapter_on_device_only">Лише на цьому пристрої</string>
     <string name="book_locker_upload">Надіслати до Book Locker</string>
@@ -727,6 +730,7 @@
     <string name="novel_start_chapter">Почати розділ %1$s</string>
     <string name="novel_continue_named">Продовжити: %1$s</string>
     <string name="novel_start_named">Почати: %1$s</string>
+    <string name="novel_chapter_part">Частина %1$d</string>
     <string name="novel_chapters_offline">Для списку розділів потрібне з’єднання.</string>
     <string name="hidden_pin_changed">PIN-код змінився відтоді, як ви використовували його тут.</string>
     <string name="hidden_pin_removed">PIN-код видалено на іншому пристрої.</string>

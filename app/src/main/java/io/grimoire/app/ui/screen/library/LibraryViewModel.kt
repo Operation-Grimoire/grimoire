@@ -40,6 +40,7 @@ import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.ui.component.sheet.FilterTriState
 import io.grimoire.reading.state.NovelReadingCompletionFacade
 import io.grimoire.ui.library.CloudBookState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -110,6 +111,10 @@ class LibraryViewModel @Inject constructor(
     internal val bulkCompletion = BulkReadingCompletion(viewModelScope, readingCompletionFacade)
     private var completionNovelIds: Set<Long> = emptySet()
 
+    private val searchStore = LibrarySearchStore(savedStateHandle, authManager.isUnlocked, viewModelScope)
+
+    internal val downloads = DownloadConfirmations(android.os.SystemClock::elapsedRealtime)
+
     init {
         viewModelScope.launch {
             bulkCompletion.notice.collectLatest { notice ->
@@ -117,6 +122,13 @@ class LibraryViewModel @Inject constructor(
                     access.watch(completionNovelIds, requireFavorite = true).first { !it }
                     bulkCompletion.dismiss()
                 }
+            }
+        }
+        // Clear session-local unlocked search text and sensitive download notices on any lock,
+        // including screen-off relock.
+        viewModelScope.launch {
+            authManager.isUnlocked.collect { unlocked ->
+                if (!unlocked) clearPrivateOnLock()
             }
         }
     }
@@ -329,11 +341,18 @@ class LibraryViewModel @Inject constructor(
     val persistedCategoryId: StateFlow<Long?> = libraryPreferences.selectedCategoryId.changes()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    // Backed by SavedStateHandle so the in-progress search survives process death.
-    val searchQuery: StateFlow<String> = savedStateHandle.getStateFlow(KEY_SEARCH_QUERY, "")
+    internal val searchState: StateFlow<LibrarySearchState> = searchStore.state
+    val searchQuery: StateFlow<String> = searchStore.query
 
-    fun setSearchQuery(value: String) {
-        savedStateHandle[KEY_SEARCH_QUERY] = value
+    fun openSearch() = searchStore.open()
+
+    fun setSearchQuery(value: String, fromPrivateEpoch: Long? = null) = searchStore.set(value, fromPrivateEpoch)
+
+    fun closeSearch() = searchStore.close()
+
+    private fun clearPrivateOnLock() {
+        searchStore.clearPrivateOnLock()
+        downloads.clearSensitive()
     }
 
     /**
@@ -364,7 +383,8 @@ class LibraryViewModel @Inject constructor(
             isUnlocked,
             includeHiddenInAll,
             includeLockedInTotals,
-            searchQuery.debounce(120L),
+            // An empty query (cold start or cleared search) needs no debounce wait.
+            searchQuery.debounce { if (it.isEmpty()) 0L else 120L },
             filterNotifyEnabled,
             filterAutoDownloadEnabled,
             filterType,
@@ -421,6 +441,10 @@ class LibraryViewModel @Inject constructor(
         access.move(ids, categoryId)
     }
 
+    fun createCategoryAndMoveNovels(ids: Set<Long>, name: String) = viewModelScope.launch {
+        access.createCategoryAndMove(ids, name)
+    }
+
     fun setNovelsRead(ids: Set<Long>, read: Boolean) {
         if (ids.isEmpty() || bulkCompletion.saving.value || bulkCompletion.notice.value != null) return
         viewModelScope.launch {
@@ -447,8 +471,6 @@ class LibraryViewModel @Inject constructor(
         _cloudProblem.value = null
     }
 
-    internal val downloads = DownloadConfirmations(android.os.SystemClock::elapsedRealtime)
-
     fun downloadNovels(ids: Set<Long>) = viewModelScope.launch {
         val visible = access.visibleIds(ids)
         val inCloud = novels.value.orEmpty().filter { it.id in visible && it.cloudKey in cloudBooks.value }
@@ -456,7 +478,9 @@ class LibraryViewModel @Inject constructor(
         val queued = bulkDownloads(visible, cloudIds) { id ->
             novelDao.original(id) != null || novelDao.getById(id)?.sourceId in epubSourceIds.value
         }
-        if (queued.isNotEmpty()) downloads.add(queued.size)
+        val hiddenIds = hiddenCategoryIds.value
+        val includesHidden = novels.value.orEmpty().any { it.id in queued && it.categoryId in hiddenIds }
+        if (queued.isNotEmpty()) downloads.add(queued.size, sensitive = includesHidden)
         if (inCloud.isNotEmpty()) launch {
             val books = inCloud.associate { it.cloudKey to it.id }
             val library = access
@@ -574,6 +598,7 @@ class LibraryViewModel @Inject constructor(
     fun updateCategory(categoryId: Long) = libraryUpdateScheduler.triggerOneOff(categoryId)
 
     fun lock() {
+        clearPrivateOnLock()
         authManager.lock()
     }
 
@@ -588,14 +613,121 @@ class LibraryViewModel @Inject constructor(
     }
 }
 
+/** Atomic search text, open state, and privacy flag so lock masking never sees a half-updated pair. */
+internal data class LibrarySearchState(
+    val query: String = "",
+    val active: Boolean = false,
+    val isPrivate: Boolean = false,
+    val privateEpoch: Long? = null,
+) {
+    /** Masks any search opened or typed while unlocked immediately whenever locked. */
+    fun visible(isUnlocked: Boolean): LibrarySearchState =
+        if (!isUnlocked && isPrivate) LibrarySearchState() else this
+}
+
+/**
+ * Keeps public library searches in [SavedStateHandle] while keeping searches opened or typed
+ * during an unlocked hidden-categories session strictly in memory and clearing them on lock.
+ */
+internal class LibrarySearchStore(
+    private val savedStateHandle: SavedStateHandle,
+    private val isUnlocked: StateFlow<Boolean>,
+    scope: CoroutineScope,
+) {
+    private val saved: StateFlow<String> = savedStateHandle.getStateFlow(KEY_SEARCH_QUERY, "")
+    private val privateQuery = MutableStateFlow<String?>(null)
+    private val publicActive = MutableStateFlow(saved.value.isNotBlank())
+    private val privateActive = MutableStateFlow(false)
+    @Volatile private var lockEpoch = 0L
+
+    val state: StateFlow<LibrarySearchState> = combine(
+        isUnlocked,
+        saved,
+        privateQuery,
+        publicActive,
+        privateActive,
+    ) { unlocked, publicQuery, unlockedQuery, pubActive, privActive ->
+        if (unlocked && (privActive || unlockedQuery != null)) {
+            LibrarySearchState(
+                query = unlockedQuery ?: publicQuery,
+                active = true,
+                isPrivate = true,
+                privateEpoch = lockEpoch,
+            )
+        } else {
+            LibrarySearchState(
+                query = publicQuery,
+                active = pubActive || publicQuery.isNotBlank(),
+                isPrivate = false,
+                privateEpoch = null,
+            )
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, LibrarySearchState())
+
+    val query: StateFlow<String> = state
+        .map { it.query }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, "")
+
+    fun open() {
+        if (isUnlocked.value) privateActive.value = true
+        else publicActive.value = true
+    }
+
+    fun set(value: String, fromPrivateEpoch: Long? = null) {
+        if (fromPrivateEpoch != null) {
+            // Refuse late IME commits from an unlocked search once locked or superseded by a relock.
+            if (!isUnlocked.value || fromPrivateEpoch != lockEpoch) return
+            privateActive.value = true
+            privateQuery.value = value
+            if (value.isEmpty()) savedStateHandle[KEY_SEARCH_QUERY] = ""
+            return
+        }
+        if (isUnlocked.value) {
+            privateActive.value = true
+            if (value.isEmpty()) {
+                privateQuery.value = ""
+                savedStateHandle[KEY_SEARCH_QUERY] = ""
+            } else {
+                privateQuery.value = value
+            }
+        } else {
+            publicActive.value = true
+            savedStateHandle[KEY_SEARCH_QUERY] = value
+        }
+    }
+
+    fun close() {
+        privateActive.value = false
+        privateQuery.value = null
+        publicActive.value = false
+        savedStateHandle[KEY_SEARCH_QUERY] = ""
+    }
+
+    fun clearPrivateOnLock() {
+        lockEpoch++
+        if (privateActive.value || privateQuery.value != null) {
+            privateActive.value = false
+            if (privateQuery.value != null) {
+                privateQuery.value = null
+                savedStateHandle[KEY_SEARCH_QUERY] = ""
+                publicActive.value = false
+            }
+        }
+    }
+}
+
 /** Each action has its own identity, even when two batches have the same size. */
 internal class DownloadConfirmations(private val now: () -> Long) {
-    class Batch(val count: Int, val expiresAt: Long)
+    class Batch(val count: Int, val expiresAt: Long, val sensitive: Boolean = false)
 
     private val queue = MutableStateFlow<List<Batch>>(emptyList())
     val pending = queue.asStateFlow()
 
-    fun add(count: Int) = queue.update { it + Batch(count, now() + 30_000) }
+    fun add(count: Int, sensitive: Boolean = false) =
+        queue.update { it + Batch(count, now() + 30_000, sensitive) }
+
+    fun clearSensitive() = queue.update { batches -> batches.filterNot { it.sensitive } }
 
     fun remainingMillis(batch: Batch) = batch.expiresAt - now()
 

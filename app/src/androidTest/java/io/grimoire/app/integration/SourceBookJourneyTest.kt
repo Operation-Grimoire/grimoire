@@ -301,7 +301,7 @@ class SourceBookJourneyTest {
         assertEquals(if (checkOld) 9 else 8, row.userRating)
         assertEquals(if (checkOld) "Favorites" else "Fiction", db.categoryDao().getAllOnce().single { it.id == row.categoryId }.name)
         val number = if (checkOld || review) 16 else 15
-        val button = if (review) "Continue" else "Continue chapter $number"
+        val button = if (review) "Continue" else "Continue Chapter $number"
         detail(false).use {
             waitFor("This book is in your Book Locker.")
             waitFor(button)
@@ -337,14 +337,14 @@ class SourceBookJourneyTest {
 
     private suspend fun leaveWhileFetching() {
         detail(false).use { activity ->
-            tap("Continue chapter 15")
+            tap("Continue Chapter 15")
             until("downloading") { locker.transfers.value[key] == BookTransfer.Downloading }
             activity.moveToState(Lifecycle.State.CREATED)
             until("download completes in background") { locker.view(url, id)?.local == true }
             activity.moveToState(Lifecycle.State.RESUMED)
             waitFor("Saved in your Book Locker")
             compose.onAllNodesWithText("The light", substring = true).assertCountEquals(0)
-            tap("Continue chapter 15")
+            tap("Continue Chapter 15")
             delay(1200)
             waitFor("The light")
         }
@@ -439,9 +439,9 @@ class SourceBookJourneyTest {
         val rows = db.chapterDao().getChapterMetadataOnce(novel)
         assertEquals(listOf("Preface", "One", "Two", "Notes", "Notes", "Harbor"), rows.map { it.name })
         assertTrue(rows.all { hasLastingAddress(it.url) })
-        // Continue finds the chapter by its name, and says its number in this file.
+        // Continue finds the chapter by its name, and the button names it.
         assertEquals(SyncIds.chapterId(key, rows.last().url), runner.resumeFor(id, url)?.chapterId)
-        detail(false).use { waitFor("Continue chapter 6") }
+        detail(false).use { waitFor("Continue Harbor") }
         db.chapterDao().setRead(rows[0].id, true)
         sync()
         until("winner in the cloud") { locker.refreshStatus(); locker.view(url, id)?.inCloud == true }
@@ -456,7 +456,7 @@ class SourceBookJourneyTest {
         for (read in listOf("Preface", "One", "Notes/b")) assertTrue(marks.getValue(read).startsWith("true"))
         assertEquals("false 0.4 0", marks["Two"])
         assertEquals("Harbor", runner.resumeFor(id, url)?.chapterTitle)
-        detail(false).use { waitFor("Continue chapter 6") }
+        detail(false).use { waitFor("Continue Harbor") }
     }
 
     /** The first install again, with all it had. It deletes its own file and gets the winning one. */
@@ -491,8 +491,8 @@ class SourceBookJourneyTest {
         assertEquals(listOf(null, before[0].id, before[1].id, before[3].id, before[2].id, before[4].id), listed.map { row -> row.id.takeIf { before.any { old -> old.id == row.id } } })
         assertEquals("Harbor", runner.resumeFor(id, url)?.chapterTitle)
         detail(false).use {
-            waitFor("Continue chapter 6")
-            tap("Continue chapter 6")
+            waitFor("Continue Harbor")
+            tap("Continue Harbor")
             delay(1200)
             waitFor("The light of Harbor.")
         }
@@ -619,11 +619,11 @@ class SourceBookJourneyTest {
 
     private suspend fun filmSecond() {
         detail(false).use {
-            waitFor("Continue chapter 15")
+            waitFor("Continue Chapter 15")
             delay(1500)
             record("film-second") {
                 delay(2000)
-                touch("Continue chapter 15")
+                touch("Continue Chapter 15")
                 // Only a wait of the rule draws the page, so nothing else may wait here.
                 waitFor("The light")
                 delay(4500)

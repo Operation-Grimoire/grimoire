@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s dari %2$s</string>
     <string name="book_locker_trial">%1$s (Uji coba)</string>
+    <string name="book_locker_trial_ends">Uji coba, berakhir %1$s</string>
+    <string name="book_locker_trial_ended">Uji coba berakhir</string>
     <string name="book_locker_manage_files">Kelola file Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s dari %2$s terpakai.</string>
     <string name="cloud_intro_title">Lanjutkan dari tempat terakhir Anda</string>

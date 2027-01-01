@@ -13,6 +13,8 @@
     <string name="privacy_image_reveal">Afficher l’image</string>
     <string name="reader_error_load">Impossible de charger ce chapitre</string>
     <string name="reader_error_offline">Pas de connexion Internet</string>
+    <string name="reader_offline_not_downloaded_title">Chapitre non téléchargé</string>
+    <string name="reader_offline_not_downloaded_body">Connectez-vous à Internet pour le lire.</string>
     <string name="reader_error_timeout">Le site web n’a pas répondu</string>
     <string name="reader_exit_unsaved">Votre dernière progression de lecture n’est pas enregistrée</string>
     <string name="reader_leave_without_saving">Quitter sans enregistrer</string>
@@ -20,6 +22,8 @@
     <string name="reader_offer_finished">Vous avez terminé ce chapitre sur un autre appareil</string>
     <string name="reader_offer_further">Vous étiez plus loin dans ce chapitre (%1$d %%)</string>
     <string name="reader_offer_go_there">Y aller</string>
+    <string name="reader_return_previous">Vous étiez à « %1$s »</string>
+    <string name="reader_return_go_back">Y retourner</string>
     <string name="reader_offer_opened">Ouvert là où vous étiez sur un autre appareil</string>
     <string name="reader_orientation_auto">Auto</string>
     <string name="reader_orientation_landscape">Paysage</string>

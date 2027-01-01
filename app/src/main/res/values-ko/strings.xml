@@ -187,6 +187,7 @@
     <string name="library_rename_category">카테고리 이름 변경</string>
     <string name="library_delete_category">카테고리 삭제</string>
     <string name="library_add_category">카테고리 만들기</string>
+    <string name="library_new_category">새 카테고리</string>
     <string name="library_category_deleted">“%1$s” 삭제됨</string>
     <string name="library_category_name">이름</string>
     <string name="library_pin">PIN</string>
@@ -288,6 +289,7 @@
     <string name="global_search_tab_pinned">고정됨</string>
     <string name="global_search_tab_results">결과 있음</string>
     <string name="global_search_see_all">모두 보기</string>
+    <string name="global_search_retry_source_a11y">%1$s 다시 시도</string>
     <string name="global_search_no_results">결과 없음</string>
     <string name="source_browse_search_placeholder">%1$s 검색…</string>
     <string name="source_browse_popular">인기</string>
@@ -618,6 +620,7 @@
     <string name="book_locker_saved">Book Locker에 저장됨</string>
     <string name="book_locker_waiting">Book Locker 업로드 대기 중</string>
     <string name="book_locker_not_uploaded">Book Locker에 없음</string>
+    <string name="book_locker_not_uploaded_other_device">다른 기기에 있다면 그 기기에서 업로드해 주세요.</string>
     <string name="book_locker_kept_local">이 기기에만 보관</string>
     <string name="chapter_on_device_only">이 기기에만</string>
     <string name="book_locker_upload">Book Locker에 업로드</string>
@@ -680,6 +683,7 @@
     <string name="novel_start_chapter">챕터 %1$s 시작</string>
     <string name="novel_continue_named">%1$s 이어 읽기</string>
     <string name="novel_start_named">%1$s 시작</string>
+    <string name="novel_chapter_part">파트 %1$d</string>
     <string name="novel_chapters_offline">챕터 목록을 받으려면 연결이 필요해요.</string>
     <string name="hidden_pin_changed">여기서 마지막으로 사용한 뒤 PIN이 변경되었어요.</string>
     <string name="hidden_pin_removed">다른 기기에서 PIN이 삭제되었어요.</string>

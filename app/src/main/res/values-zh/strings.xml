@@ -186,6 +186,7 @@
     <string name="library_rename_category">重命名分类</string>
     <string name="library_delete_category">删除分类</string>
     <string name="library_add_category">新建分类</string>
+    <string name="library_new_category">新建分类</string>
     <string name="library_category_deleted">已删除“%1$s”</string>
     <string name="library_category_name">名称</string>
     <string name="library_pin">PIN</string>
@@ -287,6 +288,7 @@
     <string name="global_search_tab_pinned">置顶</string>
     <string name="global_search_tab_results">有结果</string>
     <string name="global_search_see_all">查看全部</string>
+    <string name="global_search_retry_source_a11y">重试 %1$s</string>
     <string name="global_search_no_results">无结果</string>
     <string name="source_browse_search_placeholder">搜索 %1$s…</string>
     <string name="source_browse_popular">热门</string>
@@ -617,6 +619,7 @@
     <string name="book_locker_saved">已保存到 Book Locker</string>
     <string name="book_locker_waiting">等待上传到 Book Locker</string>
     <string name="book_locker_not_uploaded">不在 Book Locker 中</string>
+    <string name="book_locker_not_uploaded_other_device">如果另一台设备上有这本书，请从那里上传。</string>
     <string name="book_locker_kept_local">仅保存在此设备上</string>
     <string name="chapter_on_device_only">仅在此设备上</string>
     <string name="book_locker_upload">上传到 Book Locker</string>
@@ -679,6 +682,7 @@
     <string name="novel_start_chapter">开始阅读第 %1$s 章</string>
     <string name="novel_continue_named">继续阅读 %1$s</string>
     <string name="novel_start_named">开始阅读 %1$s</string>
+    <string name="novel_chapter_part">第 %1$d 部分</string>
     <string name="novel_chapters_offline">获取章节列表需要网络连接。</string>
     <string name="hidden_pin_changed">自你上次在此使用后，PIN 码已更改。</string>
     <string name="hidden_pin_removed">PIN 码已在另一台设备上移除。</string>

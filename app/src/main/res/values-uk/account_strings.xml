@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s із %2$s</string>
     <string name="book_locker_trial">%1$s (Пробний період)</string>
+    <string name="book_locker_trial_ends">Пробний період, до %1$s</string>
+    <string name="book_locker_trial_ended">Пробний період завершено</string>
     <string name="book_locker_manage_files">Керувати файлами Book Locker</string>
     <string name="book_locker_storage_a11y">Book Locker: використано %1$s із %2$s.</string>
     <string name="cloud_intro_title">Продовжуйте з того ж місця</string>

@@ -170,6 +170,8 @@ class BookLockerCardTest {
 
     @Test fun theMenuOffersUploadOrRemoveWhenTheCardIsGone() {
         assertTrue(canUploadToBookLocker(view(keptLocal = true)))
+        assertTrue(canUploadToBookLocker(view(keptLocal = true).copy(source = true, canUpload = true)))
+        assertFalse(canUploadToBookLocker(view(keptLocal = true).copy(source = true, canUpload = false)))
         assertFalse(canUploadToBookLocker(view(keptLocal = true, syncing = false)))
         assertFalse(canUploadToBookLocker(view(keptLocal = true, transfer = BookTransfer.Uploading)))
         assertFalse(canUploadToBookLocker(view(inCloud = true)))

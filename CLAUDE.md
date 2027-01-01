@@ -59,7 +59,7 @@ util/                  ContentLanguages, LanguageLabels
 - **Filter / sort / search projections belong in the ViewModel.** Use a pure top-level function (`computeTabNovels` in `screen/library/LibraryFilter.kt`, `projectChapters` in `screen/browse/ChapterProjection.kt`) and back it with a derived `StateFlow` via `combine(...).flowOn(Dispatchers.Default).stateIn(...)`. Don't recompute the projection in the screen body on every recomposition.
 - **Search input is debounced 120 ms at the VM** (`MutableStateFlow<String>.debounce(120L)`) so each keystroke doesn't refire the projection.
 - **Pager pages read precomputed tabs** by index. Never run the per-page filter inside `HorizontalPager`'s page lambda — that triples the work on adjacent-page preload.
-- **Tabs are always swipeable.** Any tabbed surface (screens *and* bottom sheets) uses `ui/component/SwipeTabRow.kt` — a `TabRow` + `HorizontalPager` so tabs change on swipe as well as tap. Don't hand-roll a `TabRow` whose content switches via `when`/`if`; reach for `SwipeTabRow` with the matching `SwipeTabStyle` (`Primary` / `PrimaryScrollable` / `Secondary`) and pass `fillHeight = false` inside a sheet. Pass your own `PagerState` when the selection must persist/restore (the library remembers its category). The exception is Updates and History, whose two short choices are a switch in the pill at the bottom: `ui/component/SwitchPager.kt`, which swipes too.
+- **Tabs are always swipeable.** Any tabbed surface (screens *and* bottom sheets) uses `ui/component/SwipeTabRow.kt` — a `TabRow` + `HorizontalPager` so tabs change on swipe as well as tap. Don't hand-roll a `TabRow` whose content switches via `when`/`if`; reach for `SwipeTabRow` with the matching `SwipeTabStyle` (`Primary` / `PrimaryScrollable` / `Secondary`) and pass `fillHeight = false` inside a sheet. Pass your own `PagerState` when the selection must persist/restore (the library remembers its category). The exception is Updates and History, whose two short choices are a switch in the pill at the bottom: `ui/component/SwitchPager.kt`, which swipes too. Global search changes its tabs by tap only (`GlobalSearchScreen.kt`): a wider tab asks every source, and a swipe must not start that.
 - **Hidden categories / locked chapters**: the *locked* visibility state hides hidden-category novels from the All tab regardless of `includeHiddenInAll`; the *unlocked* state honours the pref. Tests in `LibraryFilterTest` cover both.
 - **Book import intent**: the `pendingBookUri: StateFlow<Uri?>` is plumbed through `AppNavigation` → `libraryDestination` → `LibraryScreen` so the EPUB/TXT import-preview dialog renders inside the Library tab.
 
@@ -131,8 +131,10 @@ it over `adb`. See [`docs/sync.md`](docs/sync.md).
 APP_VERSION_TAG=v0.1.0 ./gradlew :app:assembleRelease
 ```
 
-Merging pending Android runtime changes to `master` produces a signed nightly beta through
-`.github/workflows/nightly.yml`; desktop-only, tests and CI/docs changes do not.
+Checks do not run on pull requests, so there is nothing to wait for there. Merging to
+`master` starts `.github/workflows/nightly.yml`, which checks the merged commit and, with
+pending Android runtime changes, publishes a signed nightly beta once every check is green;
+desktop-only, tests and CI/docs changes publish none.
 Add an immutable platform-audience fragment for runtime changes; see
 [`docs/releases.md`](docs/releases.md). Validate that exact beta before proposing a
 stable release. Create stable tags or dispatch `.github/workflows/release.yml`

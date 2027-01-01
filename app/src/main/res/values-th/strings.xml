@@ -186,6 +186,7 @@
     <string name="library_rename_category">เปลี่ยนชื่อหมวดหมู่</string>
     <string name="library_delete_category">ลบหมวดหมู่</string>
     <string name="library_add_category">สร้างหมวดหมู่</string>
+    <string name="library_new_category">หมวดหมู่ใหม่</string>
     <string name="library_category_deleted">ลบ “%1$s” แล้ว</string>
     <string name="library_category_name">ชื่อ</string>
     <string name="library_pin">PIN</string>
@@ -287,6 +288,7 @@
     <string name="global_search_tab_pinned">ปักหมุดแล้ว</string>
     <string name="global_search_tab_results">มีผลลัพธ์</string>
     <string name="global_search_see_all">ดูทั้งหมด</string>
+    <string name="global_search_retry_source_a11y">ลอง %1$s อีกครั้ง</string>
     <string name="global_search_no_results">ไม่มีผลลัพธ์</string>
     <string name="source_browse_search_placeholder">ค้นหาใน %1$s…</string>
     <string name="source_browse_popular">ยอดนิยม</string>
@@ -617,6 +619,7 @@
     <string name="book_locker_saved">บันทึกใน Book Locker แล้ว</string>
     <string name="book_locker_waiting">รออัปโหลดไปยัง Book Locker</string>
     <string name="book_locker_not_uploaded">ไม่อยู่ใน Book Locker</string>
+    <string name="book_locker_not_uploaded_other_device">หากมีอยู่ในอุปกรณ์อื่น ให้อัปโหลดจากเครื่องนั้น</string>
     <string name="book_locker_kept_local">เก็บไว้บนอุปกรณ์นี้เท่านั้น</string>
     <string name="chapter_on_device_only">บนอุปกรณ์นี้เท่านั้น</string>
     <string name="book_locker_upload">อัปโหลดไปยัง Book Locker</string>
@@ -679,6 +682,7 @@
     <string name="novel_start_chapter">เริ่มอ่านตอนที่ %1$s</string>
     <string name="novel_continue_named">อ่านต่อ %1$s</string>
     <string name="novel_start_named">เริ่มอ่าน %1$s</string>
+    <string name="novel_chapter_part">ส่วนที่ %1$d</string>
     <string name="novel_chapters_offline">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อรับรายการตอน</string>
     <string name="hidden_pin_changed">PIN ถูกเปลี่ยนหลังจากที่คุณใช้ที่นี่ครั้งล่าสุด</string>
     <string name="hidden_pin_removed">PIN ถูกนำออกบนอุปกรณ์อื่น</string>

@@ -179,11 +179,21 @@ class ReaderIntegrationTest {
     private fun openDetail() {
         val route = "novel?pkg=$LOCAL_PKG&url=${Uri.encode(novelUrl)}&sourceId=$LOCAL_SOURCE_ID"
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route))
-        waitText(firstName)
+        waitText("Integration book")
+    }
+    /** Waits for the book page's chapter list and scrolls the lazy list to [name] (needed on small/large-text displays). */
+    private fun scrollToChapter(name: String) {
+        compose.waitUntil(30_000) {
+            runCatching {
+                compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(name))
+                true
+            }.getOrDefault(false)
+        }
+        compose.waitForIdle()
     }
     /**
-     * Scrolls the novel page to its end. A row that was only just scrolled into view is under the main button on
-     * a small screen, and that opens a chapter. The list has room below its last row.
+     * Scrolls the novel page to its end so the final chapter rows sit cleanly in the viewport.
+     * The Continue button docks in its own bottom strip below the list rather than floating over rows.
      */
     private fun clearMainButton() {
         compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
@@ -191,7 +201,8 @@ class ReaderIntegrationTest {
     }
     private fun openFirst() {
         openDetail()
-        compose.onNodeWithText(firstName).performScrollTo().performClick()
+        scrollToChapter(firstName)
+        compose.onNodeWithText(firstName).performClick()
         waitText("Integration paragraph", true)
         compose.waitForIdle()
     }
@@ -505,7 +516,8 @@ class ReaderIntegrationTest {
         checkStart()
         back()
         waitText(label)
-        compose.onNodeWithText(firstName).performScrollTo().performClick()
+        scrollToChapter(firstName)
+        compose.onNodeWithText(firstName).performClick()
         checkStart()
         back()
         activity?.close()
@@ -783,7 +795,7 @@ class ReaderIntegrationTest {
         val nav = navigation()
         compose.runOnIdle { nav.navigate("browse/missing.source") }
         compose.runOnIdle { nav.navigate("novel?pkg=$LOCAL_PKG&url=${Uri.encode(novelUrl)}&sourceId=$LOCAL_SOURCE_ID") }
-        waitText(firstName)
+        waitText("Integration book")
         swipeBack(cancel = true)
         compose.runOnIdle { assertEquals(ROUTE_NOVEL_DETAIL, nav.currentDestination?.route) }
         swipeBack(cancel = false)
@@ -847,10 +859,10 @@ class ReaderIntegrationTest {
             field.performClick()
             waitForKeyboard()
             compose.onNodeWithText("Integration book").performClick()
-            waitText(firstName)
+            scrollToChapter(firstName)
             if (recreateOnBook) {
                 screen.recreate()
-                waitText(firstName)
+                scrollToChapter(firstName)
             }
             back()
             waitFor(hasSetTextAction())
@@ -1546,8 +1558,7 @@ class ReaderIntegrationTest {
         val text = "Second chapter saved offline."
         fun second() = io { requireNotNull(db.chapterDao().getByUrl(1, "/integration/second")) }
         fun open() {
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(secondName))
-            compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) }
+            scrollToChapter(secondName)
             compose.onNodeWithText(secondName).performClick()
             waitText(text)
         }
@@ -1595,7 +1606,8 @@ class ReaderIntegrationTest {
         val formatted = listOf(NovelPage(8, PageContent.Text("", "<b>Moon &amp; stars</b>")))
         io { db.chapterDao().upsertContent(ChapterContentEntity(1, encodeChapterContent(formatted))) }
         openDetail()
-        compose.onNodeWithText(firstName).performScrollTo().performClick()
+        scrollToChapter(firstName)
+        compose.onNodeWithText(firstName).performClick()
         waitText("Moon & stars")
         snapshot("formatted-offline")
         val history = bindings.openedHistory()
@@ -1616,7 +1628,9 @@ class ReaderIntegrationTest {
         // End restore intentionally has no first paragraph to wait for.
         val route = "novel?pkg=$LOCAL_PKG&url=${Uri.encode(novelUrl)}&sourceId=$LOCAL_SOURCE_ID"
         activity = ActivityScenario.launch(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_NAV_TARGET, route))
-        waitText(firstName); compose.onNodeWithText(firstName).performScrollTo().performClick()
+        waitText("Integration book")
+        scrollToChapter(firstName)
+        compose.onNodeWithText(firstName).performClick()
         val next = context.getString(R.string.reader_next_chapter)
         waitText(next); compose.waitForIdle()
         assertFalse(first().read); assertNull(first().firstReadAt); assertEquals(0f, first().readProgress, 0f)
@@ -1856,7 +1870,7 @@ class ReaderIntegrationTest {
         val before = chapterRows()
         val expected = before.map { if (it.id == 2L) it.copy(read = false) else it }
 
-        compose.onNodeWithText(firstName).performScrollTo()
+        scrollToChapter(firstName)
         clearMainButton()
         compose.onNodeWithText(firstName).performTouchInput { longClick() }
         compose.onNodeWithText(context.getString(R.string.action_select_all)).assertExists()
@@ -1901,6 +1915,7 @@ class ReaderIntegrationTest {
             compose.onNodeWithText(context.getString(action)).performClick()
         }
         openDetail()
+        scrollToChapter(firstName)
         val before = selectedRows()
         io { sql.execSQL("CREATE TRIGGER integration_write_fault BEFORE UPDATE OF read ON chapters WHEN NEW.id=2 BEGIN SELECT RAISE(ABORT,'atomic bulk failure'); END") }
         menuAction(R.string.novel_mark_all_read)
@@ -2626,8 +2641,8 @@ class ReaderIntegrationTest {
         try {
             io { privacy.set(true).join() }
             openDetail()
-            clearMainButton()
-            compose.onNodeWithText(secondName).performScrollTo().performClick()
+            scrollToChapter(secondName)
+            compose.onNodeWithText(secondName).performClick()
             waitFor(hasText("Second chapter saved offline.") or hasText("Integration paragraph", substring = true))
             compose.onNodeWithText("Second chapter saved offline.").assertIsDisplayed()
             io { privacy.set(false).join() }
@@ -2895,7 +2910,7 @@ class ReaderIntegrationTest {
         // A later lock still closes the reader, even at its new address.
         io { db.chapterDao().updateChapterMeta(2, "/now-unique", secondName, 0, 2f, null, locked = true) }
         waitGone(text)
-        waitText(firstName)
+        waitText("Integration book")
     }
 
     @Test fun readAloudStopsBeforeLoadingASharedLink() = journey("shared-speech") {

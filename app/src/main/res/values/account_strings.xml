@@ -76,6 +76,8 @@
     <string name="book_locker_title">Book Locker</string>
     <string name="book_locker_storage_usage">%1$s of %2$s</string>
     <string name="book_locker_trial">%1$s (Trial)</string>
+    <string name="book_locker_trial_ends">Trial, ends %1$s</string>
+    <string name="book_locker_trial_ended">Trial ended</string>
     <string name="book_locker_manage_files">Manage Book Locker files</string>
     <string name="book_locker_storage_a11y">Book Locker: %1$s of %2$s used.</string>
     <string name="cloud_intro_title">Pick up where you left off</string>

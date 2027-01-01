@@ -187,6 +187,7 @@
     <string name="library_rename_category">Ganti nama kategori</string>
     <string name="library_delete_category">Hapus kategori</string>
     <string name="library_add_category">Buat kategori</string>
+    <string name="library_new_category">Kategori baru</string>
     <string name="library_category_deleted">“%1$s” dihapus</string>
     <string name="library_category_name">Nama</string>
     <string name="library_pin">PIN</string>
@@ -288,6 +289,7 @@
     <string name="global_search_tab_pinned">Disematkan</string>
     <string name="global_search_tab_results">Ada hasil</string>
     <string name="global_search_see_all">Lihat semua</string>
+    <string name="global_search_retry_source_a11y">Coba lagi %1$s</string>
     <string name="global_search_no_results">Tidak ada hasil</string>
     <string name="source_browse_search_placeholder">Cari di %1$s…</string>
     <string name="source_browse_popular">Populer</string>
@@ -618,6 +620,7 @@
     <string name="book_locker_saved">Tersimpan di Book Locker Anda</string>
     <string name="book_locker_waiting">Menunggu diunggah ke Book Locker</string>
     <string name="book_locker_not_uploaded">Tidak ada di Book Locker Anda</string>
+    <string name="book_locker_not_uploaded_other_device">Jika ada di perangkat lain, unggah dari perangkat tersebut.</string>
     <string name="book_locker_kept_local">Hanya di perangkat ini</string>
     <string name="chapter_on_device_only">Hanya di perangkat ini</string>
     <string name="book_locker_upload">Unggah ke Book Locker</string>
@@ -680,6 +683,7 @@
     <string name="novel_start_chapter">Mulai bab %1$s</string>
     <string name="novel_continue_named">Lanjutkan %1$s</string>
     <string name="novel_start_named">Mulai %1$s</string>
+    <string name="novel_chapter_part">Bagian %1$d</string>
     <string name="novel_chapters_offline">Daftar bab memerlukan koneksi.</string>
     <string name="hidden_pin_changed">PIN telah berubah sejak terakhir Anda gunakan di sini.</string>
     <string name="hidden_pin_removed">PIN dihapus di perangkat lain.</string>

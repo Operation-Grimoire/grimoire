@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.grimoire.app.auth.account.AccountState
+import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerSync
@@ -20,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -32,7 +35,24 @@ class BookLockerViewModel @Inject constructor(
     private val books: BookLockerSync,
     private val runner: SyncRunner,
     hidden: HiddenCategoriesAuthManager,
+    account: AccountSync,
 ) : ViewModel() {
+    private sealed interface BookFileLookup {
+        data object Loading : BookFileLookup
+        data class Ready(val view: BookFileView?) : BookFileLookup
+    }
+
+    /** True only when the signed-in, online, unpaused account is confirmed to store source books. */
+    val canUploadSourceBook: StateFlow<Boolean> = combine(
+        account.state, books.version, books.accountStorage, runner.status,
+    ) { acc, _, storage, status ->
+        val subject = (acc.account as? AccountState.SignedIn)?.account?.subject ?: return@combine false
+        if (status is SyncStatus.Off || status is SyncStatus.Offline || (status as? SyncStatus.Failed)?.pause != null) return@combine false
+        val locker = storage?.takeIf { it.account == subject }
+        if (locker != null && !locker.enabled) return@combine false
+        books.takesSourceBooks(subject)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     private val novelUrl: String = checkNotNull(savedStateHandle["url"])
     private val pkg: String = checkNotNull(savedStateHandle["pkg"])
     private val sourceId = if (pkg == LOCAL_PKG) LOCAL_SOURCE_ID else
@@ -40,9 +60,17 @@ class BookLockerViewModel @Inject constructor(
     private val key = if (sourceId == LOCAL_SOURCE_ID) novelUrl else SyncIds.novelId(sourceId, novelUrl)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val view: StateFlow<BookFileView?> = combine(books.version, runner.status, hidden.isUnlocked) { _, status, _ -> status }
-        .mapLatest { status -> books.view(novelUrl, sourceId)?.withSyncStatus(status) }
+    private val lookup: StateFlow<BookFileLookup> = combine(books.version, runner.status, hidden.isUnlocked) { _, status, _ -> status }
+        .mapLatest { status -> BookFileLookup.Ready(books.view(novelUrl, sourceId)?.withSyncStatus(status)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookFileLookup.Loading)
+
+    val view: StateFlow<BookFileView?> = lookup
+        .map { (it as? BookFileLookup.Ready)?.view }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val lookupReady: StateFlow<Boolean> = lookup
+        .map { it is BookFileLookup.Ready }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun download() {
         viewModelScope.launch { books.download(key) }

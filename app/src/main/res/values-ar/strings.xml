@@ -217,6 +217,7 @@
     <string name="library_rename_category">إعادة تسمية الفئة</string>
     <string name="library_delete_category">حذف الفئة</string>
     <string name="library_add_category">إنشاء فئة</string>
+    <string name="library_new_category">فئة جديدة</string>
     <string name="library_category_deleted">تم حذف «%1$s»</string>
     <string name="library_category_name">الاسم</string>
     <string name="library_pin">رمز PIN</string>
@@ -333,6 +334,7 @@
     <string name="global_search_tab_pinned">المثبّتة</string>
     <string name="global_search_tab_results">ذات نتائج</string>
     <string name="global_search_see_all">عرض الكل</string>
+    <string name="global_search_retry_source_a11y">إعادة محاولة %1$s</string>
     <string name="global_search_no_results">لا توجد نتائج</string>
     <string name="source_browse_search_placeholder">ابحث في %1$s…</string>
     <string name="source_browse_popular">الشائعة</string>
@@ -695,6 +697,7 @@
     <string name="book_locker_saved">محفوظ في Book Locker</string>
     <string name="book_locker_waiting">في انتظار الرفع إلى Book Locker</string>
     <string name="book_locker_not_uploaded">ليس في Book Locker</string>
+    <string name="book_locker_not_uploaded_other_device">إذا كان لديك على جهاز آخر، فارفعه من هناك.</string>
     <string name="book_locker_kept_local">على هذا الجهاز فقط</string>
     <string name="chapter_on_device_only">على هذا الجهاز فقط</string>
     <string name="book_locker_upload">رفع إلى Book Locker</string>
@@ -757,6 +760,7 @@
     <string name="novel_start_chapter">بدء الفصل %1$s</string>
     <string name="novel_continue_named">متابعة %1$s</string>
     <string name="novel_start_named">بدء %1$s</string>
+    <string name="novel_chapter_part">الجزء %1$d</string>
     <string name="novel_chapters_offline">تحتاج قائمة الفصول إلى اتصال.</string>
     <string name="hidden_pin_changed">تغيّر رمز PIN منذ آخر مرة استخدمته هنا.</string>
     <string name="hidden_pin_removed">أُزيل رمز PIN على جهاز آخر.</string>

@@ -290,7 +290,43 @@ class ReaderOffersTest {
     }
 
     @Test fun incognitoShowsNothing() {
-        assertNull(offer(kept = further, finished = true, opened = true, other = ReaderOffer.OtherChapter(7, "Chapter 7"), incognito = true))
+        assertNull(
+            readerOffer(
+                chapter = chapter(0.44f), kept = further, finished = true, opened = true,
+                other = ReaderOffer.OtherChapter(7, "Chapter 7"), hasNext = true, incognito = true,
+                now = NOW, returnTo = ReaderOffer.ReturnChapter(5, "V. In the Golden Age"),
+            ),
+        )
+    }
+
+    @Test fun openingAnEarlierChapterOffersReturnExceptInContinueIncognitoOrWhenHiddenLocked() {
+        val chapters = (1..5).map { i ->
+            ChapterEntity(id = i.toLong(), novelId = 1, url = "/c/$i", name = "Chapter $i", chapterNumber = i.toFloat())
+        }
+        val expected = ReaderOffer.ReturnChapter(5L, "Chapter 5")
+        assertEquals(
+            expected,
+            lookbackReturnChapter(chapters, openedIndex = 1, previousId = 5L, previousUrl = "/c/5", fromContinue = false, incognito = false),
+        )
+        assertNull(
+            lookbackReturnChapter(chapters, openedIndex = 4, previousId = 5L, previousUrl = "/c/5", fromContinue = false, incognito = false),
+        )
+        assertNull(
+            lookbackReturnChapter(chapters, openedIndex = 1, previousId = 5L, previousUrl = "/c/5", fromContinue = true, incognito = false),
+        )
+        assertNull(
+            lookbackReturnChapter(chapters, openedIndex = 1, previousId = 5L, previousUrl = "/c/5", fromContinue = false, incognito = true),
+        )
+        val lockedChapters = chapters.map { if (it.id == 5L) it.copy(locked = true) else it }
+        assertNull(
+            lookbackReturnChapter(lockedChapters, openedIndex = 1, previousId = 5L, previousUrl = "/c/5", fromContinue = false, incognito = false),
+        )
+
+        // Shown below sync offers, hidden when hidden-shelf is locked or already on that chapter.
+        assertEquals(expected, readerOffer(chapter(0.1f), null, false, false, null, true, false, NOW, returnTo = expected, hiddenLocked = false))
+        assertNull(readerOffer(chapter(0.1f), null, false, false, null, true, false, NOW, returnTo = expected, hiddenLocked = true))
+        assertEquals(ReaderOffer.Further(0.8), readerOffer(chapter(0.1f), further, false, false, null, true, false, NOW, returnTo = expected))
+        assertNull(readerOffer(chapter(0.1f).copy(id = 5L), null, false, false, null, true, false, NOW, returnTo = expected))
     }
 
     @Test fun finishedElsewhereSignalStillFiresWhenCachedChapterProgressIsStaleAfterUnreadAndScrollUp() {

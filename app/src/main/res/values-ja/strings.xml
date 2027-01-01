@@ -187,6 +187,7 @@
     <string name="library_rename_category">カテゴリ名を変更</string>
     <string name="library_delete_category">カテゴリを削除</string>
     <string name="library_add_category">カテゴリを作成</string>
+    <string name="library_new_category">新しいカテゴリ</string>
     <string name="library_category_deleted">「%1$s」を削除しました</string>
     <string name="library_category_name">名前</string>
     <string name="library_pin">PIN</string>
@@ -288,6 +289,7 @@
     <string name="global_search_tab_pinned">ピン留め</string>
     <string name="global_search_tab_results">結果あり</string>
     <string name="global_search_see_all">すべて表示</string>
+    <string name="global_search_retry_source_a11y">%1$sを再試行</string>
     <string name="global_search_no_results">結果なし</string>
     <string name="source_browse_search_placeholder">%1$s を検索…</string>
     <string name="source_browse_popular">人気</string>
@@ -618,6 +620,7 @@
     <string name="book_locker_saved">Book Locker に保存済み</string>
     <string name="book_locker_waiting">Book Locker へのアップロード待ち</string>
     <string name="book_locker_not_uploaded">Book Locker にありません</string>
+    <string name="book_locker_not_uploaded_other_device">別の端末にある場合は、そちらからアップロードしてください。</string>
     <string name="book_locker_kept_local">このデバイスのみに保存</string>
     <string name="chapter_on_device_only">このデバイスのみ</string>
     <string name="book_locker_upload">Book Locker にアップロード</string>
@@ -680,6 +683,7 @@
     <string name="novel_start_chapter">第%1$s章を読み始める</string>
     <string name="novel_continue_named">%1$sの続きを読む</string>
     <string name="novel_start_named">%1$sを読み始める</string>
+    <string name="novel_chapter_part">パート %1$d</string>
     <string name="novel_chapters_offline">章の一覧の取得には接続が必要です。</string>
     <string name="hidden_pin_changed">ここで最後に使ったあと、PIN が変更されました。</string>
     <string name="hidden_pin_removed">PIN は別のデバイスで削除されました。</string>
