@@ -136,7 +136,8 @@ fun LibraryScreen(
     val projection by viewModel.displayedTabs.collectAsState()
     val displayedTabs = projection.second.takeIf { isUnlocked || !projection.first }.orEmpty()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val favorites by viewModel.novels.collectAsState()
+    val snapshot by viewModel.favoriteSnapshot.collectAsState()
+    val favorites = snapshot?.books(isUnlocked)
 
     var showFilterSheet by remember { mutableStateOf(false) }
     var showUnlock by remember { mutableStateOf(false) }
@@ -219,8 +220,11 @@ fun LibraryScreen(
         when (val message = importMessage) {
             is LibraryImportMessage.Imported -> {
                 val result = snackbarHostState.showSnackbar(
-                    if (message.alreadyInLibrary) resources.getString(R.string.library_import_already_added)
-                    else resources.getString(R.string.library_import_added, message.title),
+                    when {
+                        message.alreadyInLibrary -> resources.getString(R.string.library_import_already_added)
+                        message.title == null -> resources.getString(R.string.content_description_in_library)
+                        else -> resources.getString(R.string.library_import_added, message.title)
+                    },
                     actionLabel = resources.getString(R.string.action_open),
                     duration = SnackbarDuration.Short,
                 )
@@ -440,7 +444,7 @@ fun LibraryScreen(
                     when {
                         pageNovels == null -> Box(Modifier.fillMaxSize())
                         pageNovels.isEmpty() -> LibraryEmptyState(
-                            kind = libraryEmptyKind(tab, libraryHasNovels = !favorites.isNullOrEmpty()),
+                            kind = libraryEmptyKind(tab, libraryHasNovels = !snapshot?.all.isNullOrEmpty()),
                             searching = searchQuery.isNotBlank(),
                             filterActive = isFilterActive,
                             onClearSearch = { viewModel.setSearchQuery("") },

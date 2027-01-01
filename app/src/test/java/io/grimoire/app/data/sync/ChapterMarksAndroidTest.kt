@@ -1004,7 +1004,9 @@ class ChapterMarksAndroidTest {
             val ch2001 = singles.firstOrNull { it.chapterUrl == "/c/2001" }
             assertNotNull("viaSeed=$viaSeed must not drop chapter 2,001", ch2001)
             assertEquals(true, ch2001?.read?.read)
-            assertEquals(0.33, ch2001?.progress?.fraction ?: -1.0, 1e-3)
+            // The place has its own time, and so its own edit.
+            val place = singles.firstNotNullOfOrNull { edit -> edit.progress?.takeIf { edit.chapterUrl == "/c/2001" } }
+            assertEquals(0.33, place?.fraction ?: -1.0, 1e-3)
             assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_changes"))
         }
     }
@@ -1691,16 +1693,17 @@ class ChapterMarksAndroidTest {
         a.mark(false, 1..10, account.nowMillis)
         a.mark(true, 1..1, account.nowMillis + 100)
         val edits = a.edits()
-        val marked = edits.sumOf {
-            when (it) {
-                is SyncEdit.PutChapterState -> if (it.read != null) 1 else 0
-                is SyncEdit.PutChapterMarks -> it.chapters.size
-                else -> 0
+        val marked = edits.flatMap { edit ->
+            when (edit) {
+                is SyncEdit.PutChapterState -> listOfNotNull(edit.read?.let { edit.chapterUrl to it.read })
+                is SyncEdit.PutChapterMarks -> edit.chapters.map { it.chapterUrl to edit.read }
+                else -> emptyList()
             }
         }
-        assertEquals("All 10 chapters must be named despite 1-chapter overlap", 10, marked)
-        assertEquals(0L, a.long("SELECT COUNT(*) FROM read_requests WHERE chapterId BETWEEN 2 AND 10"))
-        assertEquals(1L, a.long("SELECT COUNT(*) FROM read_requests WHERE chapterId = 1"))
+        // The changed single owns chapter 1 now. Keeping its request too could send it twice.
+        assertEquals(10, marked.size)
+        assertEquals((1..10).associate { "/c/$it" to (it == 1) }, marked.toMap())
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM read_requests WHERE chapterId BETWEEN 1 AND 10"))
     }
 
     @Test fun wholeListRecoversIdempotentlyFromCrashAtEveryCommitBoundary() = runBlocking {

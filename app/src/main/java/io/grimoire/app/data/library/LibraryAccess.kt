@@ -5,8 +5,11 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.classifyChapters
 import io.grimoire.app.data.local.dao.CatalogBook
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.app.data.sync.LibraryMirror
+import io.grimoire.app.data.sync.SupportSyncSql
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -17,6 +20,44 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import io.grimoire.reading.NovelKey
 import io.grimoire.reading.storage.LibraryRepository
+import io.grimoire.reading.sync.SyncSql
+
+private class WaitingForCategory(val sourceId: Long, val url: String, val restoring: Boolean) : Exception()
+
+/** Called inside the same transaction as the first write, including a whole backup or bulk Undo. */
+internal fun SyncSql.hiddenOnReturn(sourceId: Long, url: String, restoring: Boolean = false): Long? {
+    val category = LibraryMirror.returningCategory(this, sourceId, url, restoring)
+    if (category.waiting) throw WaitingForCategory(sourceId, url, restoring)
+    return category.hiddenId
+}
+
+/** Roll back before waiting so sync can finish. Check only the missing book between attempts. */
+internal suspend fun <T> AppDatabase.withKnownCategories(block: suspend () -> T): T {
+    while (true) {
+        try {
+            return block()
+        } catch (pending: WaitingForCategory) {
+            // Sync tables are outside Room's invalidation tracker.
+            var retry = 250L
+            do {
+                delay(retry)
+                retry = (retry * 2).coerceAtMost(5_000L)
+            } while (withTransaction {
+                LibraryMirror.returningCategory(
+                    SupportSyncSql(openHelper.writableDatabase), pending.sourceId, pending.url, pending.restoring,
+                ).waiting
+            })
+        }
+    }
+}
+
+internal suspend fun <T> AppDatabase.withReturningBook(
+    sourceId: Long, url: String, returning: Boolean = true, block: suspend (hiddenId: Long?) -> T,
+): T = withKnownCategories {
+    withTransaction {
+        block(if (returning) SupportSyncSql(openHelper.writableDatabase).hiddenOnReturn(sourceId, url) else null)
+    }
+}
 
 /** Re-read membership and shelves in the same Room transaction as a library action. */
 class LibraryAccess internal constructor(
@@ -39,26 +80,40 @@ class LibraryAccess internal constructor(
 
     enum class AddResult { ADDED, LOCKED, UNCHANGED }
 
-    /** A hidden row already has an identity and a shelf. Add must never change either. */
-    suspend fun add(key: NovelKey, library: LibraryRepository): AddResult = db.withTransaction {
-        val book = db.novelDao().catalogBook(key.sourceId, key.url) ?: return@withTransaction AddResult.UNCHANGED
-        when {
-            book.locked(unlocked.value) -> AddResult.LOCKED
-            book.novel.favorite -> AddResult.UNCHANGED
-            library.setMembership(key, true) != null -> AddResult.ADDED
-            else -> AddResult.UNCHANGED
-        }
+    /** A previous version can already have cached the book without its category. */
+    private suspend fun restoredBook(sourceId: Long, url: String, hiddenId: Long?): CatalogBook? {
+        val dao = db.novelDao()
+        val book = dao.catalogBook(sourceId, url) ?: return null
+        if (hiddenId == null || book.hidden) return book
+        dao.updateCategory(book.novel.id, hiddenId)
+        return CatalogBook(book.novel.copy(categoryId = hiddenId), hidden = true)
     }
 
-    /** A late source response must not put back a shelf or overwrite a concurrent edit. */
-    suspend fun cache(key: NovelKey, merge: (NovelEntity?) -> NovelEntity): CatalogBook = db.withTransaction {
-        val dao = db.novelDao()
-        val previous = dao.catalogBook(key.sourceId, key.url)
-        if (previous?.locked(unlocked.value) == true) return@withTransaction previous
-        val next = merge(previous?.novel)
-        val id = dao.upsert(next)
-        CatalogBook(next.copy(id = previous?.novel?.id ?: id), previous?.hidden == true)
-    }
+    internal suspend fun cachedBook(sourceId: Long, url: String): CatalogBook? =
+        db.withReturningBook(sourceId, url) { restoredBook(sourceId, url, it) }
+
+    /** A hidden row already has an identity and a category. Add must never change either. */
+    suspend fun add(key: NovelKey, library: LibraryRepository): AddResult =
+        db.withReturningBook(key.sourceId, key.url) { hiddenId ->
+            val book = restoredBook(key.sourceId, key.url, hiddenId) ?: return@withReturningBook AddResult.UNCHANGED
+            when {
+                book.locked(unlocked.value) -> AddResult.LOCKED
+                book.novel.favorite -> AddResult.UNCHANGED
+                library.setMembership(key, true) != null -> AddResult.ADDED
+                else -> AddResult.UNCHANGED
+            }
+        }
+
+    /** A late source response must not put back a category or overwrite a concurrent edit. */
+    suspend fun cache(key: NovelKey, merge: (NovelEntity?) -> NovelEntity): CatalogBook =
+        db.withReturningBook(key.sourceId, key.url) { hiddenId ->
+            val previous = restoredBook(key.sourceId, key.url, hiddenId)
+            if (previous?.locked(unlocked.value) == true) return@withReturningBook previous
+            val merged = merge(previous?.novel)
+            val next = if (previous == null && hiddenId != null) merged.copy(categoryId = hiddenId) else merged
+            val id = db.novelDao().upsert(next)
+            CatalogBook(next.copy(id = previous?.novel?.id ?: id), previous?.hidden == true || hiddenId != null)
+        }
 
     private suspend fun shelves(ids: Set<Long>, favorite: Boolean?) = db.withTransaction {
         val rows = ids.chunked(900).flatMap { db.novelDao().getByIds(it) }
@@ -73,8 +128,19 @@ class LibraryAccess internal constructor(
 
     /** A confirmation concerns exactly the books that were shown. */
     suspend fun ifVisible(ids: Set<Long>, favorite: Boolean = true, action: suspend () -> Unit) {
-        db.withTransaction {
-            if (visibleIds(ids, favorite) == ids) action()
+        db.withKnownCategories {
+            db.withTransaction {
+                // Undo can return several books together between two pages of a pull.
+                if (!favorite) {
+                    val sql = SupportSyncSql(db.openHelper.writableDatabase)
+                    val dao = db.novelDao()
+                    for (chunk in ids.chunked(900)) for (row in dao.getByIds(chunk)) {
+                        val hidden = sql.hiddenOnReturn(row.sourceId, row.url) ?: continue
+                        restoredBook(row.sourceId, row.url, hidden)
+                    }
+                }
+                if (visibleIds(ids, favorite) == ids) action()
+            }
         }
     }
 

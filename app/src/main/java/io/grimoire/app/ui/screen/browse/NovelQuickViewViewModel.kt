@@ -176,7 +176,7 @@ class NovelQuickViewViewModel @AssistedInject constructor(
             return
         }
 
-        val book = novelDao.catalogBook(canonicalSourceId, novelUrl)
+        val book = access.cachedBook(canonicalSourceId, novelUrl)
         val existing = book?.novel
         if (book != null && existing != null && (existing.lastUpdated > 0L || book.hidden)) {
             val age = System.currentTimeMillis() - existing.lastUpdated
@@ -198,13 +198,13 @@ class NovelQuickViewViewModel @AssistedInject constructor(
         runCatching {
             val novel = src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
             val key = NovelKey(canonicalSourceId, novelUrl)
-            val saved = chapterLists.saveDetails(request) {
+            val saved = request.ifCurrent {
                 access.cache(key) { existing ->
                     val shown = if (src is EpubSource) novel else novel.awaitingChapters(existing)
                     shown.catalogEntry(key, existing, viewing.accessTime(privacy.period.value, existing?.lastAccessedAt))
                 }
             }
-            val current = saved ?: novelDao.catalogBook(canonicalSourceId, novelUrl)
+            val current = saved ?: access.cachedBook(canonicalSourceId, novelUrl)
             if (current != null) {
                 cachedNovelId = current.novel.id
                 _liveNovelId.value = cachedNovelId

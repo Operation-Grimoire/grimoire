@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "When you sign in on a device you already read on, the newest place in each book wins, whichever device signed in first. A chapter you marked unread elsewhere stays unread."}
+  ],
+  "desktop": []
+}

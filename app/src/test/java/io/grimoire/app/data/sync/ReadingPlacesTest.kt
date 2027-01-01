@@ -733,6 +733,40 @@ class ReadingPlacesTest {
         assertEquals(emptyList<Long>(), phone.readChapters())
     }
 
+    @Test fun aLaterScrollDoesNotDecideWhichMarkWins() = scrollAfterMarks(unreadLater = false)
+
+    @Test fun aLaterUnreadStillWinsWhenBothMarksAreFollowedByAScroll() = scrollAfterMarks(unreadLater = true)
+
+    private fun scrollAfterMarks(unreadLater: Boolean) {
+        val phone = Device(chapters = 3)
+        val desktop = Device(chapters = 3)
+        phone.mark(true, listOf(1))
+        phone.sync()
+        desktop.sync()
+        fun unread() {
+            desktop.mark(false, listOf(1))
+            desktop.queue()
+        }
+        if (!unreadLater) unread()
+        phone.mark(true, 1..3)
+        phone.sync()
+        if (unreadLater) unread()
+        desktop.read(0.8)
+        desktop.restart()
+        desktop.sync()
+        phone.sync()
+        desktop.sync()
+        assertEquals(!unreadLater, account.chapter(1)!!.read)
+        val sent = account.edits
+        for (device in listOf(phone, desktop)) {
+            assertEquals(!unreadLater, 1L in device.readChapters())
+            assertPlace(0.8, device.place())
+            device.sync()
+            device.database.close()
+        }
+        assertEquals(sent, account.edits)
+    }
+
     @Test fun aMarkMadeLaterElsewhereWins() {
         val phone = Device(chapters = 3)
         val desktop = Device(chapters = 3)
@@ -851,7 +885,9 @@ class ReadingPlacesTest {
             val expected = (1..6).filter { (it in restored) == read }.map { it.toLong() }
             assertEquals("$scope to $read, here", expected, phone.readChapters())
             assertEquals("$scope to $read, elsewhere", expected, desktop.readChapters())
-            assertEquals("$scope to $read: nothing is sent against it", sent, account.edits)
+            // A same-epoch restore looks like any conflicting record. Only the service
+            // knows the mark time. Each unchanged request goes once and loses.
+            assertEquals("$scope to $read", sent + restored.count(), account.edits)
         }
     }
 

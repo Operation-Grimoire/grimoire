@@ -13,6 +13,7 @@ import io.grimoire.app.data.txt.TxtParser
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.SupportSyncSql
 import io.grimoire.app.data.download.ChapterImageStore
+import io.grimoire.app.data.library.withReturningBook
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -520,14 +521,16 @@ class BookImporter @Inject constructor(
         var alreadyInLibrary = false
         var replaced = emptyList<BookChapterWriter.Replaced>()
         // One transaction: a book is never seen with its new key and its old chapters.
-        val novelId = database.withTransaction {
+        val novelId = database.withReturningBook(sourceId, url, returning = favorite) { hiddenId ->
             val existing = novelDao.getBySourceUrl(sourceId, url) ?: keyed?.let { unkeyed(it, parsed, wordCounts) }
             if (fromLocker) check(existing?.favorite == true)
             alreadyInLibrary = existing?.favorite == true
-            if (!onlyChapters) novelDao.upsert(
-                mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
-                    System.currentTimeMillis()),
-            )
+            if (!onlyChapters) {
+                val merged = mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
+                    System.currentTimeMillis())
+                val hide = hiddenId != null && (existing == null || novelDao.catalogBook(existing.id)?.hidden != true)
+                novelDao.upsert(if (hide) merged.copy(categoryId = hiddenId) else merged)
+            }
             // @Upsert returns -1 on the update path, so the row is read back.
             val novel = novelDao.getBySourceUrl(sourceId, url) ?: error("Imported novel row not found after upsert")
             val rows = chapterDao.getChaptersOnce(novel.id)

@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.library
 
+import io.grimoire.app.data.local.FavoriteSnapshot
+import io.grimoire.app.data.local.dao.LibraryFavorite
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.NovelChapterStats
 import io.grimoire.app.data.local.entity.NovelEntity
@@ -226,6 +228,38 @@ class LibraryFilterTest {
         // hidden category is filtered out of `categories` list by VM before this point in real code,
         // but the all tab still must hide its novels even if the category leaked through here.
         assertEquals(listOf("Shown"), tabs[0].novels!!.map { it.title })
+    }
+
+    @Test
+    fun `a returning book is hidden in either order of the category and favorite queries`() {
+        val visible = novel(1, "Visible")
+        val secret = novel(2, "Secret", categoryId = 20)
+        val public = LibraryFavorite(visible, null)
+        val before = FavoriteSnapshot(listOf(public))
+        val after = FavoriteSnapshot(listOf(public, LibraryFavorite(secret, true)))
+        val old = listOf(category(1, "Default", isDefault = true))
+        val fresh = old + category(20, "Private", isHidden = true)
+        for ((books, categories) in listOf(before to old, before to fresh, after to old, after to fresh)) {
+            val inputs = baseInputs(
+                novels = books.books(false), categories = categories.filterNot { it.isHidden },
+                isUnlocked = false, hiddenCategoryIds = categories.filter { it.isHidden }.map { it.id }.toSet(),
+            )
+            assertEquals(listOf(visible), buildLibraryTabs(inputs).first().novels)
+            assertTrue(buildLibraryTabs(inputs.copy(searchQuery = "Secret")).first().novels!!.isEmpty())
+            assertEquals(setOf(1L), visibleSelection(setOf(1L, 2L), inputs.novels, categories, false))
+        }
+        assertEquals(listOf(visible, secret), after.books(true))
+    }
+
+    @Test
+    fun `a missing category is uncategorized on the first complete query`() {
+        val book = novel(1, categoryId = 42)
+        val snapshot = FavoriteSnapshot(listOf(LibraryFavorite(book, null)))
+        val inputs = baseInputs(
+            novels = snapshot.books(false), categories = listOf(category(1, "Default", isDefault = true)),
+            isUnlocked = false,
+        )
+        for (tab in buildLibraryTabs(inputs)) assertEquals(listOf(book.copy(categoryId = null)), tab.novels)
     }
 
     @Test

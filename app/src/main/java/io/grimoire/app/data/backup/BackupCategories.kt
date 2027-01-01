@@ -1,7 +1,9 @@
 package io.grimoire.app.data.backup
 
+import io.grimoire.app.data.library.hiddenOnReturn
 import io.grimoire.app.data.local.dao.CategoryDao
 import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.reading.sync.SyncSql
 
 /** References have meaning only inside this file. Older files only have names. */
 internal class RestoredCategories(
@@ -11,12 +13,14 @@ internal class RestoredCategories(
     private val byName = categories.groupBy { it.first.name }
     private val byRef = categories.groupBy { it.first.ref }
 
-    fun target(book: BackupNovel, current: Long?): Long? {
+    fun target(book: BackupNovel, current: Long?, sql: SyncSql? = null): Long? {
         val named = byName[book.categoryName].orEmpty()
         val exact = book.categoryRef?.let { byRef[it]?.singleOrNull() }?.second
         val target = exact ?: named.firstOrNull { it.second.isHidden }?.second ?: named.firstOrNull()?.second
-        if (current in hiddenHere && target?.isHidden != true) return current
-        return target?.takeUnless { it.isDefault }?.id
+        if (target?.isHidden == true) return target.id
+        if (current in hiddenHere) return current
+        return sql?.hiddenOnReturn(book.sourceId, book.url, restoring = true)
+            ?: target?.takeUnless { it.isDefault }?.id
     }
 }
 
@@ -39,5 +43,9 @@ internal suspend fun CategoryDao.restoreCategories(saved: List<BackupCategory>):
         if (isDefault) default = stored
         category to stored
     }
-    return RestoredCategories(categories, local.filter { it.isHidden }.mapTo(mutableSetOf()) { it.id })
+    // Two old source IDs can resolve to one book. A second entry cannot undo
+    // a hidden category created earlier in this same restore.
+    val hidden = local.filter { it.isHidden }.mapTo(mutableSetOf()) { it.id }
+    categories.filter { it.second.isHidden }.mapTo(hidden) { it.second.id }
+    return RestoredCategories(categories, hidden)
 }

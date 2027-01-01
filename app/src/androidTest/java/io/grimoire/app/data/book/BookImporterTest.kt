@@ -10,6 +10,7 @@ import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.local.DOWNLOAD_SCHEMA_CALLBACK
 import io.grimoire.app.data.local.entity.BrowsingHistoryEntity
+import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
@@ -24,6 +25,7 @@ import io.grimoire.reading.sync.BookLockerStatus
 import io.grimoire.reading.sync.BookUpload
 import io.grimoire.reading.sync.DeletedBookFile
 import io.grimoire.reading.sync.Hlc
+import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.NovelFile
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncIds
@@ -103,6 +105,28 @@ class BookImporterTest {
     }
 
     private fun staged(): List<File> = File(root, "books/staging").listFiles().orEmpty().toList()
+
+    @Test fun aNewImportUsesTheHiddenCategoryOfARemovedBookBeforeAnySync() = runBlocking {
+        val sql = database.openHelper.writableDatabase
+        SYNC_SCHEMA_CALLBACK.onCreate(sql)
+        val hidden = database.categoryDao().upsert(CategoryEntity(name = "Private", isHidden = true))
+        sql.execSQL("INSERT INTO sync_category_rows (localId, id) VALUES ($hidden, 'cat_private')")
+        val store = SqlSyncStore(RoomSyncDatabase(database))
+        for (file in listOf(epub(), txt())) {
+            val staged = importer.stage(Uri.fromFile(file)).getOrThrow()
+            val key = SyncIds.novelId(LocalBooks.SOURCE_ID, staged.url)
+            store.transaction {
+                saveState(SyncState("owner", "device", fullResync = false))
+                put(SyncRecord.Novel(key, LocalBooks.SOURCE_ID, staged.url, false, 2,
+                    categoryId = "cat_private", seq = 1, hlc = Hlc(1, 0, "dev")), 1)
+            }
+            val result = importer.commit(staged).getOrThrow()
+            val row = database.novelDao().catalogBook(result.novelId)!!
+            assertTrue(row.novel.favorite)
+            assertTrue(row.locked(false))
+            assertEquals(hidden, row.novel.categoryId)
+        }
+    }
 
     @Test fun restoringChaptersDistinguishesMissingChangedAndUnreadableFiles() = runBlocking {
         val source = 44L

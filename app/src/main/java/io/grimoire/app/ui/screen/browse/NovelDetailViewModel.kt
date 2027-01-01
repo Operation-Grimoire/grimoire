@@ -695,7 +695,7 @@ class NovelDetailViewModel @Inject constructor(
      * source-dependent actions and flags the source as missing.
      */
     private suspend fun loadCachedNovel() {
-        val book = novelDao.catalogBook(canonicalSourceId, novelUrl) ?: run {
+        val book = access.cachedBook(canonicalSourceId, novelUrl) ?: run {
             failWithoutSource()
             _isLoadingNovel.value = false
             return
@@ -714,7 +714,7 @@ class NovelDetailViewModel @Inject constructor(
     }
 
     private suspend fun loadLocalNovel() {
-        val book = novelDao.catalogBook(LOCAL_SOURCE_ID, novelUrl) ?: run {
+        val book = access.cachedBook(LOCAL_SOURCE_ID, novelUrl) ?: run {
             _novelError.value = localizedContext.getString(R.string.error_imported_book_not_found)
             _isLoadingNovel.value = false
             return
@@ -940,7 +940,7 @@ class NovelDetailViewModel @Inject constructor(
         }
 
         if (!forceRefresh) {
-            val book = novelDao.catalogBook(canonicalSourceId, novelUrl)
+            val book = access.cachedBook(canonicalSourceId, novelUrl)
             val existing = book?.novel
             if (book != null && existing != null && (existing.lastUpdated > 0L || book.hidden || src is EpubSource && existing.favorite)) {
                 val age = System.currentTimeMillis() - existing.lastUpdated
@@ -962,7 +962,7 @@ class NovelDetailViewModel @Inject constructor(
         }
 
         // A book that is here already, say one sync brought, shows at once and whatever the source says.
-        novelDao.catalogBook(canonicalSourceId, novelUrl)?.takeIf { it.novel.title.isNotBlank() }?.let { book ->
+        access.cachedBook(canonicalSourceId, novelUrl)?.takeIf { it.novel.title.isNotBlank() }?.let { book ->
             cachedNovelId = book.novel.id
             _liveNovelId.value = cachedNovelId
             show(book, details = true)
@@ -1011,13 +1011,13 @@ class NovelDetailViewModel @Inject constructor(
         val full = runCatching {
             val novel = src.getNovelDetails(Novel(url = novelUrl, title = "", language = Language.UNKNOWN))
             val key = NovelKey(canonicalSourceId, novelUrl)
-            val saved = chapterLists.saveDetails(request) {
+            val saved = request.ifCurrent {
                 access.cache(key) { existing ->
                     val shown = if (src is EpubSource) novel else novel.awaitingChapters(existing)
                     shown.catalogEntry(key, existing, viewing.accessTime(incognitoManager.period.value, existing?.lastAccessedAt))
                 }
             }
-            val current = saved ?: novelDao.catalogBook(canonicalSourceId, novelUrl)
+            val current = saved ?: access.cachedBook(canonicalSourceId, novelUrl)
             if (current != null) {
                 cachedNovelId = current.novel.id
                 _liveNovelId.value = cachedNovelId

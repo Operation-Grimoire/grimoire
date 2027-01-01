@@ -3,12 +3,15 @@ package io.grimoire.app.data.sync
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.DEFAULT_SEED_CHUNK_SIZE
 import io.grimoire.reading.sync.ExtensionPlatform
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.HttpSyncRemote
+import io.grimoire.reading.sync.Membership
 import io.grimoire.reading.sync.MonotonicAnchor
+import io.grimoire.reading.sync.NovelSnapshot
 import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.StampedEdit
@@ -98,6 +101,27 @@ class SyncRunnerAccountTest {
         assertEquals(0L, count("sync_removed_novels"))
     }
 
+    @Test fun removingWhileSignedOutSendsOnlyThePrivateMoveAtSignIn() = runTest {
+        val runner = runner(clock = SyncClock.SYSTEM)
+        val novel = SyncIds.novelId(17L, "/n/1")
+        remote.serverTime = System.currentTimeMillis()
+        remote.changes += SyncRecord.Novel(novel, 17L, "/n/1", true, 7, seq = 1, hlc = Hlc(1, 0, "dev_other"))
+        runner.start(connection)
+        runCurrent()
+        runner.leave()
+        val hidden = install.save(CategoryEntity(name = "Private", isHidden = true))
+        install.exec("UPDATE novels SET categoryId = ?", hidden)
+        install.exec("UPDATE novels SET favorite = 0")
+        runner.start(connection)
+        val edits = install.edits()
+        val category = edits.first() as SyncEdit.PutCategory
+        assertEquals(true, category.hidden)
+        val move = edits.filterIsInstance<SyncEdit.PutNovel>().single()
+        assertNull(move.membership)
+        assertEquals(Choice.Set(category.categoryId), move.category)
+        runner.leave()
+    }
+
     @Test fun changingOwnerForgetsRemovedBooksAndPendingMarksButKeepsPrivateDates() = runTest {
         val id = addNovel(1)
         val chapter = install.save(ChapterEntity(novelId = id, url = "/c/1", name = "C1", chapterNumber = 1f))
@@ -122,6 +146,32 @@ class SyncRunnerAccountTest {
         assertEquals(0L, count("sync_chapter_states WHERE firstReadAt = 1234567"))
         assertTrue(remote.sent.none { "1234567" in it.toString() })
         runner.leave()
+    }
+
+    @Test fun anotherAccountGetsWhatWasReadForTheLastOneWithItsOwnTime() = runTest {
+        val start = 1_700_000_000_000L
+        // The new account's place is from before or after the opening here.
+        for ((n, theirs) in listOf(1 to start + 1_000, 2 to start + 20_000)) {
+            val id = addNovel(n)
+            val novelId = SyncIds.novelId(17L, "/n/$n")
+            for (c in listOf(2, 5)) install.save(ChapterEntity(novelId = id, url = "/c/$c", name = "Chapter $c", chapterNumber = c.toFloat()))
+            val runner = runner(clock = SyncClock.wallOnly { start + 30_000 + testScheduler.currentTime })
+            remote.serverTime = start + 30_000 + testScheduler.currentTime
+            install.open(id, "/c/2", start + 10_000)
+            runner.start(connection("before $n"), takeLibrary = true)
+            runCurrent()
+            advanceTimeBy(5_000)
+            runner.leave()
+            remote.sent.clear()
+            remote.serverTime = start + 30_000 + testScheduler.currentTime
+            remote.changes += SyncRecord.Resume(novelId, SyncIds.chapterId(novelId, "/c/5"), seq = 1, hlc = Hlc(theirs, 0, "dev_other"), chapterTitle = "Chapter 5", chapterNumber = 5.0)
+            runner.start(connection("after $n"), takeLibrary = true)
+            runCurrent()
+            val sent = remote.sent.filter { (it.edit as? SyncEdit.PutResume)?.novelId == novelId }.map { (it.edit as SyncEdit.PutResume).chapterId to it.hlc.wallMillis }
+            val expected = if (theirs < start + 10_000) listOf(SyncIds.chapterId(novelId, "/c/2") to start + 10_000) else emptyList()
+            assertEquals("place of the account at $theirs", expected, sent.distinct())
+            runner.leave()
+        }
     }
 
     @Test fun returningPrunesUnmappedCategoriesThenRemovesUnconfirmedOnes() = runTest {
@@ -236,10 +286,26 @@ class SyncRunnerAccountTest {
         runner.assertAsksBeforeTaking(connection)
     }
 
-    @Test fun nothingQueuedForOneAccountIsSentForTheNext() = runTest {
+    @Test fun nothingQueuedForOneAccountIsSentForTheNext() = accountTransfer(hidden = false)
+
+    @Test fun aHiddenBookEntersEachAccountWithItsCategoryInTheSameEdit() = accountTransfer(hidden = true)
+
+    private fun accountTransfer(hidden: Boolean) = runTest {
+        fun novel(n: Int) = SyncEdit.PutNovel(SyncIds.novelId(17L, "/n/$n"), 17L, "/n/$n")
+        fun membership(n: Int) = novel(n).copy(membership = Membership(true, 0), snapshot = NovelSnapshot("Novel $n"))
+        fun transferred(id: String) = buildList {
+            add(SyncEdit.PutCategory(id, "Mine", 1, hidden))
+            val choice = Choice.Set(id)
+            if (hidden) {
+                add(membership(1).copy(category = choice))
+            } else {
+                add(membership(1))
+                add(novel(1).copy(category = choice))
+            }
+        }
         val kept = addNovel(1)
         val removed = addNovel(2)
-        val category = install.save(CategoryEntity(name = "Mine", order = 1))
+        val category = install.save(CategoryEntity(name = "Mine", order = 1, isHidden = hidden))
         install.exec("UPDATE novels SET categoryId = ? WHERE id = ?", category, kept)
         val runner = runner()
         // The first account never gets through: everything it did stays queued.
@@ -250,7 +316,15 @@ class SyncRunnerAccountTest {
         runner.syncNow()
         runCurrent()
         val first = remote.sent.toList()
-        assertEquals(4L, count("sync_outbox"))
+        val firstCategory = checkNotNull(install.categoryId(category))
+        val outbox = install.queue()
+        assertEquals(
+            transferred(firstCategory) + listOf(membership(2), novel(2).copy(membership = Membership(false, 0))),
+            outbox.map { it.edit },
+        )
+        val firstDevice = first.map { it.hlc.deviceId }.distinct().single()
+        assertTrue(outbox.all { it.hlc.deviceId == firstDevice })
+        if (!hidden) assertEquals(1_577_836_800_000L, outbox[2].hlc.wallMillis)
         val library = install.library()
         runner.leave()
         assertEquals(0L, count("sync_outbox"))
@@ -266,13 +340,13 @@ class SyncRunnerAccountTest {
         // One that takes it gets the library as it is, in edits of its own.
         runner.start(other, takeLibrary = true)
         runCurrent()
-        val edits = remote.sent.map { it.edit }
-        assertEquals(2, edits.size)
-        assertEquals(listOf("/n/1" to true), edits.filterIsInstance<SyncEdit.PutNovel>().map { it.novelUrl to it.membership?.inLibrary })
-        assertFalse(remote.sent.single { it.edit is SyncEdit.PutCategory } in first)
-        assertEquals(emptySet<SyncEdit>(), edits.toSet() intersect first.map { it.edit }.toSet())
-        assertEquals(1, first.map { it.hlc.deviceId }.toSet().size)
-        assertFalse(remote.sent.any { it.hlc.deviceId == first.first().hlc.deviceId })
+        val secondCategory = checkNotNull(install.categoryId(category))
+        assertFalse(firstCategory == secondCategory)
+        assertEquals(transferred(secondCategory), remote.sent.map { it.edit })
+        val secondDevice = remote.sent.map { it.hlc.deviceId }.distinct().single()
+        assertFalse(firstDevice == secondDevice)
+        assertTrue(remote.sent.none { it in first })
+        if (!hidden) assertEquals(1_577_836_800_000L, remote.sent[2].hlc.wallMillis)
     }
 
     @Test fun anAccountThatTakesNoSyncHaltsItAndKeepsTheQueue() = runTest {

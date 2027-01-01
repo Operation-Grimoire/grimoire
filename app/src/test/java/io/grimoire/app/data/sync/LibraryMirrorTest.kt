@@ -80,13 +80,16 @@ class LibraryMirrorTest {
                 val old = service[edit.target] as? SyncRecord.Novel
                     ?: SyncRecord.Novel(edit.novelId, edit.sourceId, edit.novelUrl, false, 0, seq = 0, hlc = hlc)
                 val moved = edit.membership != null && edit.membership!!.inLibrary != old.inLibrary
+                val category = edit.category?.takeIf { isLater(edit, "category", hlc) }
+                val rating = edit.rating?.takeIf { isLater(edit, "rating", hlc) }
                 old.copy(
                     inLibrary = edit.membership?.inLibrary ?: old.inLibrary,
                     membershipRevision = old.membershipRevision + if (moved) 1 else 0,
-                    snapshot = edit.snapshot ?: old.snapshot, overrides = edit.overrides ?: old.overrides,
-                    categoryId = edit.category?.let { (it as? Choice.Set)?.value } ?: old.categoryId.takeIf { edit.category == null },
-                    rating = edit.rating?.let { (it as? Choice.Set)?.value } ?: old.rating.takeIf { edit.rating == null },
-                    seq = ++seq, hlc = hlc,
+                    snapshot = edit.snapshot?.takeIf { isLater(edit, "snapshot", hlc) } ?: old.snapshot,
+                    overrides = edit.overrides?.takeIf { isLater(edit, "overrides", hlc) } ?: old.overrides,
+                    categoryId = if (category == null) old.categoryId else (category as? Choice.Set)?.value,
+                    rating = if (rating == null) old.rating else (rating as? Choice.Set)?.value,
+                    seq = ++seq, hlc = maxOf(old.hlc, hlc),
                 )
             }
             is SyncEdit.PutCategory -> {
@@ -94,8 +97,11 @@ class LibraryMirrorTest {
                 (service[edit.target] as? SyncRecord.Deleted)?.let { return it }
                 val old = service[edit.target] as? SyncRecord.Category
                 SyncRecord.Category(
-                    edit.categoryId, edit.name ?: old!!.name, edit.order ?: old?.order ?: 0, edit.hidden ?: old?.hidden ?: false,
-                    ++seq, hlc,
+                    edit.categoryId,
+                    edit.name?.takeIf { isLater(edit, "name", hlc) } ?: old!!.name,
+                    edit.order?.takeIf { isLater(edit, "order", hlc) } ?: old?.order ?: 0,
+                    edit.hidden?.takeIf { isLater(edit, "hidden", hlc) } ?: old?.hidden ?: false,
+                    ++seq, maxOf(hlc, old?.hlc ?: hlc),
                 )
             }
             is SyncEdit.DeleteCategory -> SyncRecord.Deleted(edit.target, ++seq, hlc)
@@ -229,8 +235,8 @@ class LibraryMirrorTest {
 
         a.install()
         assertEquals(
-            LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "sync_known_read_noted" + "sync_known_read_gone" + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_known_read" + "table sync_places_outside" + "table sync_devices" + "index index_sync_changes_row",
+            LibraryMirror.TRIGGERS.keys + LibraryMirror.PRIVATE_TRIGGERS.keys + "sync_known_read_noted" + "sync_known_read_gone" + "sync_known_read_over" + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_open_moves" + "table sync_known_read" + "table sync_places_outside" + "table sync_unread_here" + "table sync_taken_back" + "index sqlite_autoindex_sync_taken_back_1" + "table sync_devices" + "index index_sync_changes_row",
             (a.database.schema().keys - schema.keys).map { it.removePrefix("trigger ") }.toSet(),
         )
         change()
@@ -244,7 +250,8 @@ class LibraryMirrorTest {
         // Whether incognito is on, and what notes what is made in it, outlasts a sign-out.
         assertEquals(
             schema.keys + LibraryMirror.PRIVATE_TRIGGERS.keys.map { "trigger $it" } + "table ${LibraryMirror.INCOGNITO}" + "table ${LibraryMirror.INCOGNITO_PROGRESS}" +
-                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_known_read" + "table sync_places_outside" + "trigger sync_known_read_noted" + "trigger sync_known_read_gone",
+                "table ${LibraryMirror.MIRRORED_RESUMES}" + "table sync_openings" + "table sync_signed_out" + "table sync_known_read" + "table sync_places_outside" + "table sync_unread_here" + "table sync_taken_back" + "index sqlite_autoindex_sync_taken_back_1" +
+                "trigger sync_known_read_noted" + "trigger sync_known_read_gone" + "trigger sync_known_read_over",
             a.database.schema().keys,
         )
         assertEquals(emptyList<String>(), a.notes())
@@ -281,7 +288,8 @@ class LibraryMirrorTest {
                 SyncEdit.PutCategory(fantasyId, "Fantasy", 2, false),
                 // The service takes an order up to 10000.
                 SyncEdit.PutCategory(laterId, "Later", 10_000, true),
-                entered(1).copy(overrides = NovelOverrides("Mine"), category = Choice.Set(fantasyId), rating = Choice.Set(8)),
+                entered(1).copy(overrides = NovelOverrides("Mine"), rating = Choice.Set(8)),
+                put(1).copy(category = Choice.Set(fantasyId)),
                 state(1, 1).copy(read = read(ReadCause.BULK), firstReadAt = T),
                 // Read once and marked unread since: the first read still counts.
                 state(1, 3).copy(firstReadAt = T + 1),
@@ -300,6 +308,23 @@ class LibraryMirrorTest {
         assertEquals(version, a.long("PRAGMA schema_version"))
         assertEquals(emptyList<String>(), a.notes())
         assertEquals(edits, a.edits())
+    }
+
+    @Test fun aPullBeforeInstallingTheNewMirrorNeedsNoOpenMovesTable() = runBlocking {
+        val a = Device()
+        try {
+            // As on beta 428, the mirror is installed but has no table for signed-out open moves.
+            a.exec("DROP TABLE sync_open_moves")
+            val book = novelRecord(1)
+            service[book.ref] = book
+            assertEquals(SyncReport(pulled = 1, fullResync = true, completedPull = true), a.engine.sync())
+            assertEquals(1L, a.long("SELECT favorite FROM novels WHERE url = '/n/1'"))
+            assertFalse("table sync_open_moves" in a.database.schema())
+            a.install()
+            assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_open_moves"))
+        } finally {
+            a.database.close()
+        }
     }
 
     @Test fun installReplacesTheTriggersOfAnotherVersion() {
@@ -698,6 +723,282 @@ class LibraryMirrorTest {
         assertEquals(1L, a.long("SELECT COUNT(*) FROM novels"))
     }
 
+    @Test fun severalBooksLeaveWithTheirChoicesAtTheTimeEachWasMade() {
+        val a = Device()
+        val hidden = a.save(CategoryEntity(name = "Private", isHidden = true))
+        a.save(novel(1).copy(categoryId = hidden, userRating = 8, overrideTitle = "Old"))
+        a.save(novel(2))
+        a.exec("UPDATE sync_changes SET at = ?", System.currentTimeMillis() - 5_000)
+        a.sent()
+        val normal = a.save(CategoryEntity(name = "Later"))
+        a.exec("UPDATE novels SET categoryId = ?, userRating = NULL, overrideTitle = NULL WHERE id = 1", normal)
+        a.exec("UPDATE novels SET categoryId = ? WHERE id = 2", hidden)
+        a.exec("UPDATE novels SET favorite = 0")
+        val at = System.currentTimeMillis()
+        a.exec("UPDATE sync_changes SET at = ? WHERE field = ?", at - 2000, "rating")
+        a.exec("UPDATE sync_changes SET at = ? WHERE field = ?", at - 1000, "category")
+        a.install()
+        val queue = a.queue()
+        val first = queue.filter { it.edit.target == put(1).target }
+        assertEquals(listOf(
+            put(1).copy(rating = Choice.Clear),
+            put(1).copy(category = Choice.Set(a.categoryId(normal)!!)),
+            put(1).copy(overrides = NovelOverrides()),
+            put(1).copy(membership = Membership(false, 1)),
+        ), first.map { it.edit })
+        assertEquals(listOf(at - 2000, at - 1000), first.take(2).map { it.hlc.wallMillis })
+        assertTrue(first.zipWithNext().all { (earlier, later) -> earlier.hlc < later.hlc })
+        assertEquals(listOf(
+            put(2).copy(category = Choice.Set(a.categoryId(hidden)!!)),
+            put(2).copy(membership = Membership(false, 1)),
+        ), queue.map { it.edit }.filter { it.target == put(2).target })
+        a.sent()
+        a.exec("UPDATE novels SET favorite = 1")
+        a.sent()
+        assertEquals(listOf("1|1|$normal|null|null|null", "2|1|$hidden|null|null|null"), a.novels())
+        a.assertQuiet()
+    }
+
+    @Test fun aPrivateMoveBeatsAnOpenChoiceAlreadyQueuedInTheSameMillisecond() {
+        val a = LibraryInstall(remote, Random(++seed), Random(++seed), clock = TestClock())
+        a.install()
+        a.sync { saveState(SyncState("owner", DEVICE)) }
+        val open = a.save(CategoryEntity(name = "Open"))
+        val hidden = a.save(CategoryEntity(name = "Private", isHidden = true))
+        a.save(novel(1).copy(categoryId = open))
+        val first = a.queue().last().hlc
+        a.exec("UPDATE novels SET categoryId = ?", hidden)
+        a.exec("UPDATE novels SET favorite = 0")
+        val (move, removal) = a.queue().takeLast(2)
+        assertEquals(put(1).copy(category = Choice.Set(a.categoryId(hidden)!!)), move.edit)
+        assertEquals(first.wallMillis, move.hlc.wallMillis)
+        assertTrue(first < move.hlc && move.hlc < removal.hlc)
+        a.database.close()
+    }
+
+    @Test fun undoBeforeSyncKeepsTheMoveWithOrWithoutCollectingTheRemoval() {
+        for (collect in listOf(false, true)) {
+            service.clear()
+            val a = Device()
+            a.save(novel(1))
+            a.save(novel(2))
+            a.sent()
+            val hidden = a.save(CategoryEntity(name = "Private", isHidden = true))
+            a.exec("UPDATE novels SET categoryId = ?", hidden)
+            a.exec("UPDATE novels SET favorite = 0")
+            if (collect) a.queue()
+            a.install()
+            a.exec("UPDATE novels SET favorite = 1")
+            a.sent()
+            for (n in 1..2) {
+                assertEquals(hidden, a.long("SELECT categoryId FROM novels WHERE id = ?", n.toLong()))
+                val stored = service[put(n).target] as SyncRecord.Novel
+                assertTrue(stored.inLibrary)
+                assertEquals(a.categoryId(hidden), stored.categoryId)
+            }
+            a.assertQuiet()
+            a.database.close()
+        }
+    }
+
+    @Test fun aLongHiddenBookStaysHiddenAcrossOfflineRemovalAndSignIn() = runBlocking {
+        val a = Device()
+        val hidden = a.save(CategoryEntity(name = "Private", isHidden = true))
+        a.save(novel(1).copy(categoryId = hidden))
+        a.syncs()
+        for (signedOut in listOf(false, true)) {
+            if (signedOut) a.signOut()
+            a.exec("UPDATE novels SET favorite = 0")
+            a.exec("UPDATE novels SET favorite = 1")
+            assertEquals(hidden, a.long("SELECT categoryId FROM novels"))
+            if (signedOut) a.signIn() else a.syncs()
+            assertEquals(hidden, a.long("SELECT categoryId FROM novels"))
+            assertEquals(a.categoryId(hidden), (service[put(1).target] as SyncRecord.Novel).categoryId)
+        }
+    }
+
+    @Test fun aHiddenBookOnTheFirstPullDoesNotWaitForAnOpenChoiceToBeAnswered() {
+        val a = Device(install = false)
+        val open = a.save(CategoryEntity(name = "Open"))
+        a.save(novel(1).copy(categoryId = open))
+        a.install()
+        val pending = a.queue()
+        a.pull(categoryRecord("cat_private", "Private", hidden = true), novelRecord(1, category = "cat_private"))
+        assertEquals(3L, a.long("SELECT categoryId FROM novels"))
+        a.install()
+        assertEquals(pending, a.queue())
+        assertEquals(3L, a.long("SELECT categoryId FROM novels"))
+        a.database.close()
+    }
+
+    @Test fun aBookAddedBackInPrivateWhileSignedOutKeepsItsCategory() {
+        val a = Device()
+        a.pull(novelRecord(1))
+        a.pull(novelRecord(1, inLibrary = false, revision = 2))
+        a.pulledAll()
+        a.uninstall()
+        val hidden = a.save(CategoryEntity(name = "Private", isHidden = true))
+        a.exec("UPDATE novels SET favorite = 1, categoryId = ?", hidden)
+        LibraryMirror.rememberRemovedNovels(a.database.sql)
+        a.install()
+        val edit = a.edits().filterIsInstance<SyncEdit.PutNovel>().single()
+        assertEquals(Choice.Set(a.categoryId(hidden)!!), edit.category)
+        assertEquals(Membership(true, 2), edit.membership)
+        assertEquals(hidden, a.long("SELECT categoryId FROM novels"))
+        a.database.close()
+    }
+
+    @Test fun aCategoryHiddenOnTheLastPageStopsASignedOutClearButKeepsTheRating() {
+        val a = Device()
+        try {
+            a.pull(categoryRecord("cat_one", "One"), novelRecord(1, category = "cat_one"))
+            a.pulledAll()
+            a.uninstall()
+            a.exec("UPDATE novels SET categoryId = NULL, userRating = 9")
+            a.sync { saveState(SyncState("owner", DEVICE, pullFirst = true)) }
+            a.install()
+            a.exec("DROP TABLE sync_open_moves") // Collecting the first move must also work without it.
+            assertTrue(put(1).copy(category = Choice.Clear) in a.edits())
+            a.pull(novelRecord(1, category = "cat_one"))
+            a.install() // Restart before the category arrives.
+            a.pull(categoryRecord("cat_one", "One", hidden = true))
+            a.sync { pulled() }
+            assertEquals(listOf(put(1).copy(rating = Choice.Set(9))), a.edits())
+            assertEquals(1L, a.long("SELECT isHidden FROM categories WHERE id = (SELECT categoryId FROM novels)"))
+            assertEquals(0L, a.long("SELECT COUNT(*) FROM sync_open_moves"))
+        } finally {
+            a.database.close()
+        }
+    }
+
+    @Test fun aRemovedRowTakesItsHiddenCategoryBeforeItCanBeAddedLocally() {
+        val a = Device()
+        a.pull(novelRecord(1))
+        a.pull(novelRecord(1, inLibrary = false, revision = 2, category = "cat_private"))
+        a.install()
+        a.pull(categoryRecord("cat_private", "Private", hidden = true))
+        assertEquals(listOf("1|0|2|null|null|null"), a.novels())
+        a.exec("UPDATE novels SET favorite = 1")
+        assertEquals(listOf("1|1|2|null|null|null"), a.novels())
+        assertEquals(listOf(entered(1, 2)), a.sent())
+    }
+
+    @Test fun browseAndImportKnowARemovedBooksHiddenCategoryEvenWhenThereIsNoLocalBook() {
+        val a = Device()
+        try {
+            fun lookup(n: Int) = LibraryMirror.returningCategory(a.database.sql, SOURCE, "/n/$n")
+            a.pull(
+                novelRecord(1, inLibrary = false, revision = 2, category = "cat_private"),
+                novelRecord(2, inLibrary = false, revision = 2, category = "cat_open"),
+                novelRecord(3, inLibrary = false, revision = 2, category = "cat_missing"),
+            )
+            assertTrue(a.novels().isEmpty())
+            assertTrue(lookup(1).waiting)
+            assertFalse(lookup(4).waiting)
+            assertNull(lookup(4).hiddenId)
+            a.pull(categoryRecord("cat_private", "Private", hidden = true), categoryRecord("cat_open", "Open"))
+            assertFalse(lookup(1).waiting)
+            assertEquals(2L, lookup(1).hiddenId)
+            assertFalse(lookup(2).waiting)
+            assertNull(lookup(2).hiddenId)
+            a.pulledAll()
+            assertFalse(lookup(3).waiting)
+            assertNull(lookup(3).hiddenId)
+            a.exec("UPDATE sync_state SET scanDirty = 1")
+            assertTrue(lookup(3).waiting)
+            a.exec("UPDATE sync_state SET scanDirty = 0")
+            for (format in listOf("epub", "txt")) {
+                val url = "$format:sha256:" + "a".repeat(64)
+                val wire = io.grimoire.reading.sync.LocalBooks.SOURCE_ID
+                a.pull(SyncRecord.Novel(SyncIds.novelId(wire, url), wire, url, false, 2,
+                    categoryId = "cat_private", seq = ++seq, hlc = STAMP))
+                assertEquals(2L, LibraryMirror.returningCategory(a.database.sql, LOCAL_SOURCE_ID, url).hiddenId)
+            }
+            assertTrue(a.novels().isEmpty())
+            // The reader then returns it, deliberately takes it out of hiding and removes it again.
+            a.save(novel(1).copy(categoryId = 2))
+            a.exec("UPDATE novels SET categoryId = NULL")
+            a.exec("UPDATE novels SET favorite = 0")
+            assertNull(lookup(1).hiddenId)
+        } finally {
+            a.database.close()
+        }
+    }
+
+    @Test fun aReturnWaitsForTheCategoryOrTheEndOfThePull() {
+        val a = Device()
+        for (n in 1..2) {
+            a.pull(novelRecord(n))
+            a.pull(novelRecord(n, inLibrary = false, revision = 2))
+            a.pull(novelRecord(n, revision = 3, category = "cat_$n"))
+            assertEquals(0L, a.long("SELECT favorite FROM novels WHERE id = ?", n.toLong()))
+        }
+        a.install()
+        a.pull(categoryRecord("cat_1", "Private", hidden = true))
+        assertEquals(listOf("1|1|2|null|null|null", "2|0|null|null|null|null"), a.novels())
+        a.sync { pulled() }
+        assertEquals(listOf("1|1|2|null|null|null", "2|1|null|null|null|null"), a.novels())
+        a.assertQuiet()
+    }
+
+    @Test fun aRefusedCategoryLockProtectsItsBooksAndAnIncomingLockAppliesAtOnce() {
+        val a = Device()
+        a.pull(categoryRecord("cat_one", "One"), novelRecord(1, category = "cat_one"))
+        a.exec("UPDATE categories SET isHidden = 1 WHERE name = 'One'")
+        a.sync {
+            replace(queued(0, 10).single().copy(rejection = Rejection.OTHER))
+        }
+        a.pull(categoryRecord("cat_one", "Renamed"))
+        assertEquals(1L, a.long("SELECT isHidden FROM categories WHERE name = 'Renamed'"))
+        a.exec("UPDATE categories SET isHidden = 0 WHERE name = 'Renamed'")
+        a.pull(categoryRecord("cat_one", "Renamed", hidden = true))
+        assertEquals(1L, a.long("SELECT isHidden FROM categories WHERE name = 'Renamed'"))
+        a.database.close()
+    }
+
+    @Test fun aPendingLocalCategoryDeletionCannotHideAReturnForever() {
+        val a = Device()
+        a.pull(categoryRecord("cat_gone", "Gone", hidden = true))
+        a.exec("DELETE FROM categories WHERE name = 'Gone'")
+        assertEquals(listOf(SyncEdit.DeleteCategory("cat_gone")), a.edits())
+        a.pull(novelRecord(1, category = "cat_gone"))
+        assertTrue(a.novels().isEmpty())
+        a.sync { pulled() }
+        assertEquals(listOf("1|1|null|null|null|null"), a.novels())
+        a.database.close()
+    }
+
+    @Test fun aRefusedMoveStaysPrivateUntilRetryEvenAfterTheRemovalCounts() = runBlocking {
+        for (retryFirst in listOf(true, false)) {
+            service.clear()
+            val a = Device()
+            val hidden = a.save(CategoryEntity(name = "Private", isHidden = true))
+            a.save(novel(1))
+            a.sent()
+            a.exec("UPDATE novels SET categoryId = ?", hidden)
+            a.exec("UPDATE novels SET favorite = 0")
+            val (move, removal) = a.queue()
+            a.sync {
+                replace(move.copy(rejection = Rejection.QUOTA_EXCEEDED))
+                dequeue(listOf(removal.position))
+                put(answer(removal), 1)
+            }
+            assertEquals(hidden, a.long("SELECT categoryId FROM novels"))
+            if (retryFirst) {
+                assertEquals(1, a.engine.retryRejected())
+                assertEquals(listOf(move), a.queue())
+            }
+            a.exec("UPDATE novels SET favorite = 1")
+            assertEquals(hidden, a.long("SELECT categoryId FROM novels"))
+            assertTrue(a.queue().all { it.rejection == null })
+            a.sent()
+            assertEquals(a.categoryId(hidden), (service[put(1).target] as SyncRecord.Novel).categoryId)
+            assertEquals(hidden, a.long("SELECT categoryId FROM novels"))
+            a.assertQuiet()
+            a.database.close()
+        }
+    }
+
     @Test fun leavingTheLibraryQueuesOnlyTheRemoval() {
         val a = Device()
         val novel = a.save(novel(1).copy(userRating = 5))
@@ -750,15 +1051,16 @@ class LibraryMirrorTest {
                 entered(1, base = 2).copy(rating = Choice.Set(3), snapshot = snapshot(1).copy(sourceName = "Source")),
                 // Chapter 3 is read on both sides, and only this device knows when.
                 state(1, 3).copy(firstReadAt = T + 5),
-                // Chapter 4: read there, marked unread here with an earlier first read.
-                state(1, 4).copy(read = ReadIntent(false, ReadCause.BULK), firstReadAt = T - 5),
+                // Chapter 4: read there. Nobody knows when it was marked unread here, so only its earlier first read goes.
+                state(1, 4).copy(firstReadAt = T - 5),
                 state(1, 6).copy(read = read(ReadCause.BULK)),
-                entered(2, base = 2).copy(category = Choice.Set(a.categoryId(mine)!!), overrides = NovelOverrides(author = "Me")),
+                entered(2, base = 2).copy(overrides = NovelOverrides(author = "Me")),
+                put(2).copy(category = Choice.Set(a.categoryId(mine)!!)),
             ),
             a.sent().filterNot { it is SyncEdit.PutCategory },
         )
         assertEquals(listOf("1|1|2|3|Theirs|Them", "2|1|$mine|7|null|Me"), a.novels())
-        assertEquals(listOf("1|1|$T", "2|0|$T", "3|1|${T + 5}", "4|0|${T - 5}", "5|0|null", "6|1|null"), a.chapters())
+        assertEquals(listOf("1|1|$T", "2|0|$T", "3|1|${T + 5}", "4|1|${T - 5}", "5|0|null", "6|1|null"), a.chapters())
         a.assertQuiet()
     }
 
@@ -2957,13 +3259,17 @@ class LibraryMirrorTest {
         a.assertQuiet()
     }
 
-    @Test fun aNovelThatEntersBeforeTheFirstFullPullWaitsToFillItsGaps() {
+    @Test fun aNovelThatEntersBeforeTheFirstFullPullSendsItsPlacesWithTheirOwnTime() {
         val a = Device()
         val novel = a.save(novel(1, favorite = false))
         a.save(chapter(novel, 1).copy(readProgress = 0.5f))
         a.open(novel, "/c/1", T)
         a.exec("UPDATE novels SET favorite = 1")
-        assertEquals(listOf(entered(1)), a.sent())
+        // Where the book was opened last waits for what the account says. The place goes as of when the chapter was opened.
+        val queue = a.queue()
+        assertEquals(listOf(entered(1), state(1, 1).copy(progress = ChapterProgress(0.5))), queue.map { it.edit })
+        assertEquals(T, queue.last().hlc.wallMillis)
+        a.sent()
 
         // The account had read further on another device.
         a.pull(
@@ -3017,14 +3323,16 @@ class LibraryMirrorTest {
         service.remove(ref)
         a.exec("DELETE FROM sync_chapter_states")
         a.exec("INSERT INTO sync_changes (kind, localId, field, at) VALUES ('chapter', 1, '${LibraryMirror.BACKFILL}', 0)")
-        // Marked read before the full pull ends: the read state goes, the gap waits.
+        // Marked read before the full pull ends: the place does not wait for that. Nobody noted when it was made, so it
+        // goes by itself at a time that every known one stands over.
         a.exec("UPDATE chapters SET read = 1")
         runBlocking { a.mirror.seed(a.store) }
-        assertEquals(listOf(state(1, 1).copy(read = read())), a.sent())
+        assertEquals(listOf(1_577_836_800_000L), a.queue().filter { (it.edit as SyncEdit.PutChapterState).progress != null }.map { it.hlc.wallMillis })
+        assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.4)), state(1, 1).copy(read = read())), a.sent())
         assertEquals(listOf("chapter 1 ${LibraryMirror.BACKFILL}"), a.notes())
 
         a.pulledAll()
-        assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.4))), a.sent())
+        assertEquals(emptyList<SyncEdit>(), a.sent())
         a.assertQuiet()
     }
 
@@ -3176,20 +3484,20 @@ class LibraryMirrorTest {
             chapterRecord(1, 1, firstReadAt = T),
             novelRecord(1, category = fantasy, rating = 9, overrides = NovelOverrides("Theirs", "Them")),
             novelRecord(2, inLibrary = false, rating = 2),
-            SyncRecord.Novel(novelId(3), SOURCE, "/n/3", true, 1, seq = ++seq, hlc = STAMP),
             chapterRecord(1, 2, read = false, firstReadAt = T + 1),
         )
-        assertEquals(listOf("1|1|null|9|Theirs|Them", "2|1|null|null|null|null"), a.novels())
+        assertTrue(a.novels().isEmpty())
+        a.pull(categoryRecord(fantasy, "Fantasy", 3, hidden = true))
+        a.pull(SyncRecord.Novel(novelId(3), SOURCE, "/n/3", true, 1, seq = ++seq, hlc = STAMP))
         // Every other column is what the app gives a new novel; with no snapshot, the URL stands in for the title.
-        val template = novel(1).copy(id = 1, userRating = 9, overrideTitle = "Theirs", overrideAuthor = "Them")
+        val template = novel(1).copy(id = 1, categoryId = 2, userRating = 9, overrideTitle = "Theirs", overrideAuthor = "Them")
         val expected = Device(install = false).also {
+            it.save(CategoryEntity(name = "Fantasy", order = 3, isHidden = true))
             it.save(template)
             it.save(NovelEntity(id = 2, sourceId = SOURCE, url = "/n/3", title = "/n/3", favorite = true))
         }
         assertEquals(expected.database.rows("novels"), a.database.rows("novels"))
 
-        // The category arrives after the novel that is in it.
-        a.pull(categoryRecord(fantasy, "Fantasy", 3, hidden = true))
         assertEquals(listOf("2|Fantasy|3|1"), a.categories())
         assertEquals(listOf("1|1|2|9|Theirs|Them", "2|1|null|null|null|null"), a.novels())
         a.assertQuiet()
@@ -3493,7 +3801,7 @@ class LibraryMirrorTest {
         a.save(novel(3, favorite = false))
         a.install()
         b.install()
-        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true, completedPull = true), a.engine.sync())
+        assertEquals(SyncReport(pushed = 5, pulled = 4, fullResync = true, completedPull = true), a.engine.sync())
         assertEquals(SyncReport(pulled = 4, fullResync = true, completedPull = true), b.engine.sync())
         assertEquals(
             listOf("novel /n/1|Fantasy|8|Mine|null|Novel 1", "novel /n/2|null|null|null|null|Novel 2", "category Fantasy|1|0"),

@@ -428,6 +428,7 @@ SYNC_TESTS = (
 # Importing an EPUB or TXT book into the app's real database and files.
 BOOK_CLASS = "io.grimoire.app.data.book.BookImporterTest"
 BOOK_TESTS = (
+    "aNewImportUsesTheHiddenCategoryOfARemovedBookBeforeAnySync",
     "aFailedTextVersionWriteDoesNotReportACommittedBookAsMissing",
     "aRepeatedEpubChapterWithDifferentTextKeepsItsOwnBook",
     "differentTextWithTheSameNameAndWordCountLeavesTheOldBookAlone",
@@ -485,8 +486,10 @@ SCREEN_TESTS = {
         "backDropsAnUnlockedListButKeepsOrdinaryRowsWhileTheQueryWaits",
     ),
     "io.grimoire.app.ui.screen.library.HiddenLibraryTest": (
+        "favoritesReadTheLockAndDistinguishAnAbsentCategoryInOneQuery",
         "relockingKeepsPublicSelectionsButRejectsStaleMovesAndRemoval",
         "aPreparedMarkCannotChangeABookHiddenBeforeCommit",
+        "aPrivateBookWithNoRowIsLockedOnTheFirstBrowseWriteAndOnAddOrUndo",
         "catalogHidesOnlyPrivateMembershipAndAddCannotChangeIt",
         "catalogChaptersContainNoPersonalReadingOrDownloadData",
         "mediaTitlesNeedTheCurrentBooksVisibilityAndRespectBothLocks",

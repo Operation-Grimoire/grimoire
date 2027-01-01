@@ -37,6 +37,7 @@ import io.grimoire.reading.storage.CheckpointCommand
 import io.grimoire.reading.storage.CheckpointCommit
 import io.grimoire.reading.storage.ReadingCheckpointDao
 import io.grimoire.reading.storage.ReadingSession
+import io.grimoire.reading.sync.Choice
 import io.grimoire.reading.sync.HttpBookLocker
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.SyncSession
@@ -86,10 +87,10 @@ class LibrarySyncServiceTest {
     }
 
     /** An install signed in to the one account the service has. */
-    private fun install(sourceNameFor: (Long) -> String? = { null }): LibraryInstall {
+    private fun install(clock: TestClock? = null, sourceNameFor: (Long) -> String? = { null }): LibraryInstall {
         val running = checkNotNull(service)
         val remote = HttpSyncRemote(running.endpoint, { running.token }, OkHttpSyncTransport(client))
-        return LibraryInstall(remote, Random(++seed), Random(++seed), sourceNameFor = sourceNameFor)
+        return LibraryInstall(remote, Random(++seed), Random(++seed), sourceNameFor = sourceNameFor, clock = clock)
     }
 
     private fun novel(n: Int, favorite: Boolean = true) = NovelEntity(
@@ -108,12 +109,326 @@ class LibrarySyncServiceTest {
     /** A sync in which the service took every edit. */
     private fun LibraryInstall.synced(): SyncReport = runBlocking { engine.sync() }.also { assertEquals(0, it.rejected) }
 
+    @Test fun futureFirstReadMustNotBecomeTheSignInDateOnAnotherDevice() {
+        val a = install()
+        val b = install()
+        try {
+            val id = a.save(novel(1))
+            a.save(chapter(id, 1, true, System.currentTimeMillis() + 600_000).copy(readProgress = 1f))
+            a.install()
+            a.synced()
+            val other = b.save(novel(1))
+            b.save(chapter(other, 1))
+            b.install()
+            b.synced()
+            assertEquals(1L, b.long("SELECT read FROM chapters WHERE novelId = ?", other))
+            assertNull(b.long("SELECT firstReadAt FROM chapters WHERE novelId = ?", other))
+        } finally {
+            a.database.close()
+            b.database.close()
+        }
+    }
+
     /** Both edits are offline. A fixed delay can be shorter than the difference between clock samples. */
     private fun LibraryInstall.waitForLaterEditThan(first: LibraryInstall) {
         val earlier = first.queue().maxOf { it.hlc.wallMillis }
         val here = sync { requireNotNull(state()).time(System.currentTimeMillis()) }
         // Leave room for the SQLite trigger's millisecond rounding.
         Thread.sleep((earlier + 3 - here).coerceAtLeast(0))
+    }
+
+    @Test fun aCategoryAloneCreatesANonmemberWithNoMembershipRevision() = runBlocking {
+        val phone = install()
+        val computer = install()
+        val category = SyncIds.newCategoryId()
+        val id = SyncIds.novelId(SOURCE, "/n/1")
+        phone.install()
+        phone.engine.queue(SyncEdit.PutCategory(category, "Open", 1, false))
+        phone.engine.queue(SyncEdit.PutNovel(id, SOURCE, "/n/1", category = Choice.Set(category)))
+        assertEquals(0, phone.engine.sync().rejected)
+        computer.install()
+        computer.engine.sync()
+        for (device in listOf(phone, computer)) {
+            assertEquals(category, device.text("SELECT categoryId FROM sync_novels WHERE id = ?", id))
+            assertEquals(0L, device.long("SELECT inLibrary FROM sync_novels WHERE id = ?", id))
+            assertEquals(0L, device.long("SELECT membershipRevision FROM sync_novels WHERE id = ?", id))
+            device.database.close()
+        }
+    }
+
+    @Test fun hiddenCategoriesWinAtFirstSignIn() = firstCategories(1_000L)
+
+    @Test fun hiddenCategoriesWinInTheOtherOrder() = firstCategories(-1_000L)
+
+    @Test fun hiddenCategoriesWinWhenBothSignInTogether() = firstCategories(0L)
+
+    private fun firstCategories(offset: Long) {
+        val local = checkNotNull(service)
+        val remote = HttpSyncRemote(local.endpoint, { local.token }, OkHttpSyncTransport(client))
+        val start = System.currentTimeMillis() - 3_000
+        fun ready(name: String, time: Long, hidden: Set<Int>): LibraryInstall {
+            val device = LibraryInstall(remote, Random(++seed), Random(++seed), clock = TestClock(time))
+            val open = device.save(CategoryEntity(name = "$name open"))
+            val secret = device.save(CategoryEntity(name = "$name private", isHidden = true))
+            for (n in 1..5) {
+                val category = when {
+                    n in hidden -> secret
+                    n == 4 && name == "A" -> null
+                    else -> open
+                }
+                device.save(novel(n).copy(categoryId = category))
+            }
+            device.install()
+            device.sync { saveState(io.grimoire.reading.sync.SyncState("owner", SyncIds.newDeviceId())) }
+            return device
+        }
+        val a = ready("A", start, setOf(1, 5))
+        val b = ready("B", start + offset, setOf(2, 5))
+        fun stamp(device: LibraryInstall, n: Int) = device.queue().single {
+            val edit = it.edit as? SyncEdit.PutNovel
+            edit?.novelUrl == "/n/$n" && edit.category != null
+        }.hlc
+        fun winner(n: Int) = if (stamp(a, n) > stamp(b, n)) "A" else "B"
+        assertEquals(1_577_836_800_000L, stamp(a, 3).wallMillis)
+        assertEquals(1_577_836_800_000L, stamp(b, 3).wallMillis)
+        val expected = listOf("A private", "B private", "${winner(3)} open", "B open", "${winner(5)} private")
+        val order = if (offset > 0) listOf(a, b) else listOf(b, a)
+        for (device in order + order) device.synced()
+        for (device in order) {
+            for ((i, name) in expected.withIndex()) {
+                val url = "/n/${i + 1}"
+                assertEquals("offset $offset, $url", device.categoryRow(name), device.long("SELECT categoryId FROM novels WHERE url = ?", url))
+            }
+            device.database.close()
+        }
+    }
+
+    @Test fun signedOutCategoryMovesRespectLaterChangesAndRemoval() = signedOutMoves(sampleDelay = 0L)
+
+    @Test fun aDelayedClockSampleCannotUndoANewPrivateMoveAtSignIn() = signedOutMoves(sampleDelay = 6_000L)
+
+    private fun signedOutMoves(sampleDelay: Long) {
+        val clock = TestClock(System.currentTimeMillis() - 60_000L)
+        val phone = install(clock)
+        val computer = install(clock)
+        val open = phone.save(CategoryEntity(name = "Open"))
+        val hidden = phone.save(CategoryEntity(name = "Private", isHidden = true))
+        for (n in 1..6) phone.save(novel(n).copy(categoryId = if (n % 2 == 0) hidden else open))
+        phone.install()
+        phone.synced()
+        computer.install()
+        computer.synced()
+        // Both wall clocks are right. The computer saved the server time when its last pull finished.
+        clock.now += 10_000L
+        computer.sync {
+            saveState(checkNotNull(state()).copy(serverTime = clock.now - sampleDelay, wallAtServerTime = clock.now))
+        }
+        clock.now += 2_000L
+        phone.uninstall()
+        val signedOut = clock.now
+        clock.now += 2_000L
+        phone.exec("UPDATE novels SET categoryId = CASE WHEN categoryId = ? THEN ? ELSE ? END", open, hidden, open)
+        phone.exec("UPDATE novels SET favorite = 0 WHERE id IN (5, 6)")
+        clock.now += 2_000L
+        val later = computer.save(CategoryEntity(name = "Later", isHidden = true))
+        computer.exec("UPDATE novels SET categoryId = ? WHERE url IN ('/n/3', '/n/4')", later)
+        fun move(device: LibraryInstall) = device.queue().single {
+            val edit = it.edit as? SyncEdit.PutNovel
+            edit?.novelUrl == "/n/4" && edit.category != null
+        }.hlc.wallMillis
+        assertEquals(signedOut + 4_000L - sampleDelay, move(computer))
+        computer.synced()
+        clock.now += 2_000L
+        // As on the same installation in SyncRunner, restore the account rows and device id, not the old clock sample.
+        LibraryMirror.rememberRemovedNovels(phone.database.sql)
+        phone.sync { saveState(io.grimoire.reading.sync.SyncState("owner", checkNotNull(state()).deviceId, pullFirst = true)) }
+        phone.install()
+        assertEquals(signedOut, move(phone))
+        phone.synced()
+        computer.synced()
+        for (device in listOf(phone, computer)) {
+            val choices = listOf("Private", "Open", "Private", "Later", "Private", "Private")
+            for ((i, name) in choices.withIndex()) {
+                val url = "/n/${i + 1}"
+                assertEquals(url, device.categoryRow(name), device.long("SELECT categoryId FROM novels WHERE url = ?", url))
+                assertEquals(url, 1L, device.long("SELECT favorite FROM novels WHERE url = ?", url))
+            }
+            device.database.close()
+        }
+    }
+
+    @Test fun aRemovalCarriesTheLastChoicesEvenWhenAnotherDeviceAddsTheBookBack() {
+        val phone = install()
+        val computer = install()
+        val book = phone.save(novel(1))
+        phone.install()
+        phone.synced()
+        computer.install()
+        computer.synced()
+        val hidden = phone.save(CategoryEntity(name = "Private", isHidden = true))
+        phone.exec("UPDATE novels SET categoryId = ?, userRating = 7, overrideTitle = 'Mine' WHERE id = ?", hidden, book)
+        phone.exec("UPDATE novels SET favorite = 0 WHERE id = ?", book)
+        phone.install()
+        phone.synced()
+        computer.synced()
+        assertEquals(0L, computer.long("SELECT favorite FROM novels"))
+        computer.exec("UPDATE novels SET favorite = 1")
+        computer.synced()
+        phone.synced()
+        for (device in listOf(phone, computer)) {
+            assertEquals(device.categoryRow("Private"), device.long("SELECT categoryId FROM novels"))
+            assertEquals(7L, device.long("SELECT userRating FROM novels"))
+            assertEquals("Mine", device.text("SELECT overrideTitle FROM novels"))
+            device.database.close()
+        }
+    }
+
+    @Test fun deletingTheCategoryElsewhereWhileAMoveIsOfflineLeavesTheBookUncategorized() {
+        val phone = install()
+        val computer = install()
+        val hidden = phone.save(CategoryEntity(name = "Private", isHidden = true))
+        phone.save(novel(1))
+        phone.install()
+        phone.synced()
+        computer.install()
+        computer.synced()
+        phone.exec("UPDATE novels SET categoryId = ?", hidden)
+        phone.exec("UPDATE novels SET favorite = 0")
+        computer.exec("DELETE FROM categories WHERE name = 'Private'")
+        computer.synced()
+        phone.synced()
+        assertEquals(0L, phone.long("SELECT favorite FROM novels"))
+        assertNull(phone.long("SELECT categoryId FROM novels"))
+        phone.exec("UPDATE novels SET favorite = 1")
+        phone.synced()
+        computer.synced()
+        for (device in listOf(phone, computer)) {
+            assertEquals(1L, device.long("SELECT favorite FROM novels"))
+            assertNull(device.long("SELECT categoryId FROM novels"))
+            device.database.close()
+        }
+    }
+
+    @Test fun aPushLimitCanLeaveOnlyTheRemovalForLater() {
+        val running = checkNotNull(service)
+        var stop = false
+        val transport = OkHttpSyncTransport(client)
+        val remote = HttpSyncRemote(running.endpoint, { running.token }, io.grimoire.reading.sync.SyncTransport { request ->
+            val answer = transport.send(request)
+            if (stop && request.url.endsWith("/v1/sync/push")) {
+                stop = false
+                throw java.io.IOException("Lost the answer at the push limit")
+            }
+            answer
+        })
+        val phone = LibraryInstall(remote, Random(++seed), Random(++seed))
+        val computer = install()
+        phone.install()
+        val hidden = phone.save(CategoryEntity(name = "Private", isHidden = true))
+        val last = SyncEngine.MAX_BATCH
+        for (n in 1..last) phone.save(novel(n))
+        phone.synced()
+        computer.install()
+        computer.synced()
+        phone.exec("UPDATE novels SET userRating = 7 WHERE id < $last")
+        phone.exec("UPDATE novels SET categoryId = ? WHERE id = $last", hidden)
+        phone.exec("UPDATE novels SET favorite = 0 WHERE id = $last")
+        stop = true
+        assertTrue(runCatching { phone.synced() }.isFailure)
+        assertFalse(stop)
+        computer.synced()
+        assertEquals(1L, computer.long("SELECT favorite FROM novels WHERE url = '/n/$last'"))
+        assertEquals(computer.categoryRow("Private"), computer.long("SELECT categoryId FROM novels WHERE url = '/n/$last'"))
+        phone.install()
+        phone.synced()
+        computer.synced()
+        assertEquals(0L, computer.long("SELECT favorite FROM novels WHERE url = '/n/$last'"))
+        assertEquals(computer.categoryRow("Private"), computer.long("SELECT categoryId FROM novels WHERE url = '/n/$last'"))
+        phone.database.close()
+        computer.database.close()
+    }
+
+    @Test fun theServiceWeighsAnUnchangedReadAgainstTheUnreadBeforeTheScroll() {
+        val phone = install()
+        val computer = install()
+        for (device in listOf(phone, computer)) {
+            val book = device.save(novel(1))
+            for (n in 1..3) device.save(chapter(book, n, read = n == 1))
+            device.install()
+            device.synced()
+        }
+        phone.synced()
+        computer.exec("UPDATE chapters SET read = 0 WHERE id = 1")
+        phone.waitForLaterEditThan(computer)
+        val tap = System.currentTimeMillis()
+        phone.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id > 1", tap)
+        phone.exec("INSERT OR REPLACE INTO read_requests (chapterId, read, at) SELECT id, 1, ? FROM chapters", tap)
+        computer.waitForLaterEditThan(phone)
+        phone.synced()
+        computer.exec("UPDATE chapters SET readProgress = 0.8 WHERE id = 1")
+        computer.install()
+        computer.synced()
+        phone.synced()
+        phone.synced()
+        computer.synced()
+        for (device in listOf(phone, computer)) {
+            assertEquals(3L, device.long("SELECT COUNT(*) FROM chapters WHERE read = 1"))
+            assertEquals(80L, device.long("SELECT round(readProgress * 100) FROM chapters WHERE id = 1"))
+            assertEquals(0, device.synced().pushed)
+            device.database.close()
+        }
+    }
+
+    private fun releasedMirrorLoader(path: String): java.net.URLClassLoader {
+        val mirrorName = LibraryMirror::class.java.name
+        return object : java.net.URLClassLoader(arrayOf(File(path).toURI().toURL()), javaClass.classLoader) {
+            override fun loadClass(name: String, resolve: Boolean): Class<*> {
+                if (name != mirrorName && !name.startsWith(mirrorName + "$")) return super.loadClass(name, resolve)
+                return synchronized(this) {
+                    (findLoadedClass(name) ?: findClass(name)).also { if (resolve) resolveClass(it) }
+                }
+            }
+        }
+    }
+
+    @Test fun releasedMirrorGetsTheCategoryOnReturn() = runBlocking {
+        val path = System.getenv("REVIEW_428_CLASSES")
+        assumeTrue("Supply the classes directory of the beta 428 mirror", !path.isNullOrEmpty())
+        val old = install()
+        val current = install()
+        releasedMirrorLoader(path!!).use { loader ->
+            val mirrorName = LibraryMirror::class.java.name
+            val type = loader.loadClass(mirrorName)
+            check(type.classLoader === loader)
+            val released = type.getConstructor().newInstance() as io.grimoire.reading.sync.SyncMirror
+            val running = checkNotNull(service)
+            val oldEngine = SyncEngine("owner", SyncDevice(SyncDevice.Platform.ANDROID, "428"),
+                SqlSyncStore(old.database, released), HttpSyncRemote(running.endpoint, { running.token }, OkHttpSyncTransport(client)))
+            type.getMethod("install", io.grimoire.reading.sync.SyncSql::class.java).invoke(released, old.database.sql)
+            val oldPrivate = old.save(CategoryEntity(name = "Old private", isHidden = true))
+            old.save(novel(2).copy(categoryId = oldPrivate))
+            oldEngine.sync()
+            val open = current.save(CategoryEntity(name = "Open"))
+            current.save(novel(2).copy(categoryId = open))
+            current.install()
+            current.save(novel(1))
+            current.synced()
+            oldEngine.sync()
+            val hidden = current.save(CategoryEntity(name = "Private", isHidden = true))
+            current.exec("UPDATE novels SET categoryId = ? WHERE url = '/n/1'", hidden)
+            current.exec("UPDATE novels SET favorite = 0 WHERE url = '/n/1'")
+            current.synced()
+            oldEngine.sync()
+            assertEquals(current.categoryRow("Old private"), current.long("SELECT categoryId FROM novels WHERE url = '/n/2'"))
+            assertEquals(0L, old.long("SELECT favorite FROM novels WHERE url = '/n/1'"))
+            old.exec("UPDATE novels SET favorite = 1 WHERE url = '/n/1'")
+            // The old mirror applies the category during collection, after the local add.
+            assertNull(old.long("SELECT categoryId FROM novels WHERE url = '/n/1'"))
+            oldEngine.sync()
+            assertEquals(old.categoryRow("Private"), old.long("SELECT categoryId FROM novels WHERE url = '/n/1'"))
+            old.database.close()
+            current.database.close()
+        }
     }
 
     /**
@@ -367,16 +682,8 @@ class LibrarySyncServiceTest {
         assumeTrue("Supply the classes directory of the beta 417 mirror", !path.isNullOrEmpty())
         val old = install()
         val current = install()
-        val mirrorName = LibraryMirror::class.java.name
-        val loader = object : java.net.URLClassLoader(arrayOf(File(path!!).toURI().toURL()), javaClass.classLoader) {
-            override fun loadClass(name: String, resolve: Boolean): Class<*> {
-                if (name != mirrorName && !name.startsWith(mirrorName + "$")) return super.loadClass(name, resolve)
-                return synchronized(this) {
-                    (findLoadedClass(name) ?: findClass(name)).also { if (resolve) resolveClass(it) }
-                }
-            }
-        }
-        loader.use {
+        releasedMirrorLoader(path!!).use { loader ->
+            val mirrorName = LibraryMirror::class.java.name
             val type = loader.loadClass(mirrorName)
             check(type.classLoader === loader)
             val released = type.getConstructor().newInstance() as io.grimoire.reading.sync.SyncMirror
@@ -787,7 +1094,7 @@ class LibrarySyncServiceTest {
         b.install()
 
         // The first sync of each merges its library into the account.
-        assertEquals(SyncReport(pushed = 4, pulled = 4, fullResync = true, completedPull = true), a.synced())
+        assertEquals(SyncReport(pushed = 5, pulled = 4, fullResync = true, completedPull = true), a.synced())
         assertEquals(SyncReport(pushed = 4, pulled = 7, fullResync = true, completedPull = true), b.synced())
         assertEquals(SyncReport(pulled = 4, completedPull = true), a.synced())
         val merged = listOf(

@@ -1,0 +1,512 @@
+{
+  "format": 1,
+  "about": "First sign-in of devices that have read already, in the words of continue-sync-vectors.json. New words: signedOut names the devices that have the book in their library and never signed in. signIn with \"apart\" ends before the device sees anything of the others, as when both sign in at the same moment. signIn with \"stamped\" is an earlier version: all it sends carries the time of the sign-in. forgetHistory clears History, so nobody knows when a chapter was opened. read with \"undated\" has no first-read date.",
+  "book": { "url": "/n/vectors", "chapters": 12 },
+  "vectors": [
+    {
+      "name": "first-sign-in-older-first",
+      "about": "The desktop opens chapter 6, the phone chapter 12 eleven minutes later, both signed out. The desktop signs in first. Chapter 12 was opened last: both continue there.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 660, "device": "phone", "do": "open", "chapter": 12 },
+        { "at": 700, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 800, "device": "phone", "do": "signIn", "sendsResume": true },
+        { "at": 810, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 12, "continue": { "phone": 12, "desktop": 12 } }
+      ]
+    },
+    {
+      "name": "first-sign-in-newer-first",
+      "about": "The same, and the phone signs in first.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 660, "device": "phone", "do": "open", "chapter": 12 },
+        { "at": 700, "device": "phone", "do": "signIn", "sendsResume": true },
+        { "at": 800, "device": "desktop", "do": "signIn", "sendsResume": false },
+        { "at": 810, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 12, "continue": { "phone": 12, "desktop": 12 } }
+      ]
+    },
+    {
+      "name": "first-sign-in-earlier-chapter-opened-last",
+      "about": "The chapter opened last is the earlier one in the book. It wins all the same, whoever signs in first.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 10 },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 5 },
+        { "at": 100, "device": "desktop", "do": "signIn" },
+        { "at": 200, "device": "phone", "do": "signIn" },
+        { "at": 210, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 5, "continue": { "phone": 5, "desktop": 5 } }
+      ]
+    },
+    {
+      "name": "first-sign-in-earlier-chapter-opened-last-reversed",
+      "about": "The same, and the phone signs in first.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 10 },
+        { "at": 40, "device": "phone", "do": "open", "chapter": 5 },
+        { "at": 100, "device": "phone", "do": "signIn" },
+        { "at": 200, "device": "desktop", "do": "signIn" },
+        { "at": 210, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 5, "continue": { "phone": 5, "desktop": 5 } }
+      ]
+    },
+    {
+      "name": "first-sign-in-at-the-same-moment",
+      "about": "Both sign in before either sees what the other sent. Each sends its opening with its own time, and the service keeps the newer one.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 660, "device": "phone", "do": "open", "chapter": 12 },
+        { "at": 700, "device": "phone", "do": "signIn", "apart": true },
+        { "at": 701, "device": "desktop", "do": "signIn", "apart": true },
+        { "at": 710, "device": "phone", "do": "sync" },
+        { "at": 711, "device": "desktop", "do": "sync" },
+        { "at": 712, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 12, "continue": { "phone": 12, "desktop": 12 } }
+      ]
+    },
+    {
+      "name": "first-sign-in-into-an-account-with-a-newer-place",
+      "about": "The phone is signed in and opens chapter 8 after the desktop opened chapter 3 signed out. The account's place stands.",
+      "signedOut": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 11, "device": "phone", "do": "sync" },
+        { "at": 20, "device": "desktop", "do": "signIn", "sendsResume": false },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 8, "continue": { "phone": 8, "desktop": 8 } }
+      ]
+    },
+    {
+      "name": "first-sign-in-into-an-account-with-an-older-place",
+      "about": "The phone's chapter 8 is in the account, and the desktop opened chapter 3 after it, signed out. Chapter 3 is sent with its own time.",
+      "signedOut": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 8 },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 20, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 } }
+      ]
+    },
+    {
+      "name": "place-an-earlier-version-sent-with-the-sign-in-time",
+      "about": "An earlier version on the desktop sent its chapter 6 with the time of its sign-in. That is not repaired: an opening from before it gives way.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 660, "device": "phone", "do": "open", "chapter": 12 },
+        { "at": 700, "device": "desktop", "do": "signIn", "stamped": true },
+        { "at": 800, "device": "phone", "do": "signIn", "sendsResume": false },
+        { "at": 810, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 6, "continue": { "phone": 6, "desktop": 6 } }
+      ]
+    },
+    {
+      "name": "opening-after-the-sign-in-time-of-an-earlier-version",
+      "about": "The phone opens chapter 12 after the desktop's sign-in with an earlier version: it is newer than that time too, and wins.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 100, "device": "desktop", "do": "signIn", "stamped": true },
+        { "at": 200, "device": "phone", "do": "open", "chapter": 12 },
+        { "at": 300, "device": "phone", "do": "signIn", "sendsResume": true },
+        { "at": 310, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 12, "continue": { "phone": 12, "desktop": 12 } }
+      ]
+    },
+    {
+      "name": "opening-dated-ahead-gives-way",
+      "about": "The phone's clock was ten minutes ahead when it opened chapter 9: nobody knows when that was. It signs in first. The desktop's opening has a time, and wins.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 9, "chosenBefore": -600000 },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 4 },
+        { "at": 20, "device": "phone", "do": "signIn", "sendsResume": true },
+        { "do": "expect", "account": 9, "continue": { "phone": 9 } },
+        { "at": 30, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 40, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 4, "continue": { "phone": 4, "desktop": 4 } }
+      ]
+    },
+    {
+      "name": "opening-dated-ahead-gives-way-reversed",
+      "about": "The same, and the desktop signs in first.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 9, "chosenBefore": -600000 },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 4 },
+        { "at": 20, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 30, "device": "phone", "do": "signIn", "sendsResume": false },
+        { "at": 40, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 4, "continue": { "phone": 4, "desktop": 4 } }
+      ]
+    },
+    {
+      "name": "place-in-the-same-chapter-older-first",
+      "about": "Both read in chapter 3, the phone later and less far. The desktop signs in first. The place goes with the time the chapter was opened: the phone's stands.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 5, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 105, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.25 },
+        { "at": 200, "device": "desktop", "do": "signIn" },
+        { "at": 210, "device": "desktop", "do": "sync" },
+        { "at": 300, "device": "phone", "do": "signIn" },
+        { "at": 310, "device": "phone", "do": "sync" },
+        { "at": 320, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 }, "place": { "3": 0.25 } }
+      ]
+    },
+    {
+      "name": "place-in-the-same-chapter-newer-first",
+      "about": "The same, and the phone signs in first.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 5, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 105, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.25 },
+        { "at": 200, "device": "phone", "do": "signIn" },
+        { "at": 210, "device": "phone", "do": "sync" },
+        { "at": 300, "device": "desktop", "do": "signIn" },
+        { "at": 310, "device": "desktop", "do": "sync" },
+        { "at": 320, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 }, "place": { "3": 0.25 } }
+      ]
+    },
+    {
+      "name": "place-without-a-time-older-first",
+      "about": "The desktop's History was cleared: nobody knows when its place in chapter 3 is from. It is sent, because the account has none, and gives way to the phone's.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 5, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 6, "device": "desktop", "do": "forgetHistory" },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 105, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.25 },
+        { "at": 200, "device": "desktop", "do": "signIn", "sendsResume": false },
+        { "at": 210, "device": "desktop", "do": "sync" },
+        { "do": "expect", "place": { "3": 0.5 }, "on": ["desktop"] },
+        { "at": 300, "device": "phone", "do": "signIn" },
+        { "at": 310, "device": "phone", "do": "sync" },
+        { "at": 320, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 }, "place": { "3": 0.25 } }
+      ]
+    },
+    {
+      "name": "place-without-a-time-newer-first",
+      "about": "The same, and the phone signs in first: the desktop takes the account's place.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 5, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 6, "device": "desktop", "do": "forgetHistory" },
+        { "at": 100, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 105, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.25 },
+        { "at": 200, "device": "phone", "do": "signIn" },
+        { "at": 210, "device": "phone", "do": "sync" },
+        { "at": 300, "device": "desktop", "do": "signIn" },
+        { "at": 310, "device": "desktop", "do": "sync" },
+        { "at": 320, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 }, "place": { "3": 0.25 } }
+      ]
+    },
+    {
+      "name": "unread-in-the-account-after-the-first-read-here",
+      "about": "The desktop finished chapter 3 signed out. The phone finished it too and then marked it unread. That is later than the desktop's finish: it stays unread.",
+      "signedOut": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "read", "chapters": [3] },
+        { "at": 10, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 20, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "phone", "do": "unread", "chapters": [3] },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "signIn" },
+        { "at": 41, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "phone", "do": "sync" },
+        { "do": "expect", "finished": { "3": false } }
+      ]
+    },
+    {
+      "name": "unread-in-the-account-before-the-first-read-here",
+      "about": "As above, but the desktop finished the chapter after the phone had marked it unread: it is finished.",
+      "signedOut": ["desktop"],
+      "steps": [
+        { "at": 10, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 20, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "phone", "do": "unread", "chapters": [3] },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 35, "device": "desktop", "do": "read", "chapters": [3] },
+        { "at": 40, "device": "desktop", "do": "signIn" },
+        { "at": 41, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "phone", "do": "sync" },
+        { "do": "expect", "finished": { "3": true } }
+      ]
+    },
+    {
+      "name": "finish-without-a-date-gives-way-to-unread",
+      "about": "Chapters 3 and 4 are finished on the desktop, and nobody knows when. The account says that chapter 3 is unread and nothing of chapter 4: 3 stays unread, 4 is finished.",
+      "signedOut": ["desktop"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "read", "chapters": [3, 4], "undated": true },
+        { "at": 10, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 20, "device": "phone", "do": "sync" },
+        { "at": 30, "device": "phone", "do": "unread", "chapters": [3] },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "signIn" },
+        { "at": 41, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "phone", "do": "sync" },
+        { "do": "expect", "finished": { "3": false, "4": true } }
+      ]
+    },
+    {
+      "name": "same-chapter-opened-last-before-the-first-sign-in",
+      "about": "The phone signs in with its newest opening in the chapter the account is at. It is sent with its own time all the same: the desktop opened chapter 5 before that and has not sent it yet, and that older opening must not win.",
+      "signedOut": ["phone"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 5 },
+        { "at": 20, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 30, "device": "phone", "do": "signIn" },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 3, "continue": { "phone": 3, "desktop": 3 } }
+      ]
+    },
+    {
+      "name": "reset-after-the-first-sign-in-of-another-device",
+      "about": "The phone signs in with chapter 3 finished earlier. The desktop marked it unread after that finish and before the phone's sign-in, in the account already. The phone's sign-in does not bring the mark back, also when it is the older finish of both. Nothing in the book is read after that, and the mark is later than both openings: Continue starts at the first chapter.",
+      "signedOut": ["phone"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 5, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 15, "device": "desktop", "do": "read", "chapters": [3] },
+        { "at": 20, "device": "desktop", "do": "unread", "chapters": [3] },
+        { "at": 21, "device": "desktop", "do": "sync" },
+        { "at": 30, "device": "phone", "do": "signIn" },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "sync" },
+        { "do": "expect", "account": 3, "finished": { "3": false }, "continue": { "phone": 1, "desktop": 1 } }
+      ]
+    },
+    {
+      "name": "opened-only-in-incognito-before-the-first-sign-in",
+      "about": "The phone read chapter 9 in Incognito after chapter 2. Only chapter 2 is sent, and the desktop's later opening wins over it.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 2 },
+        { "at": 10, "device": "desktop", "do": "open", "chapter": 5 },
+        { "at": 20, "device": "phone", "do": "open", "chapter": 9, "incognito": true },
+        { "at": 30, "device": "phone", "do": "signIn", "sendsResume": true },
+        { "do": "expect", "account": 2 },
+        { "at": 40, "device": "desktop", "do": "signIn", "sendsResume": true },
+        { "at": 50, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 5, "continue": { "phone": 5, "desktop": 5 } }
+      ]
+    },
+    {
+      "name": "place-read-on-while-signed-out",
+      "about": "The phone signs out in chapter 3 and reads on there. The desktop reads in it before that. At the sign-in the phone's place is the later one.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.25 },
+        { "at": 2, "device": "phone", "do": "sync" },
+        { "at": 3, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 21, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.75 },
+        { "at": 22, "device": "desktop", "do": "sync" },
+        { "at": 30, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 31, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 40, "device": "phone", "do": "signIn" },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "sync" },
+        { "do": "expect", "place": { "3": 0.5 }, "continue": { "phone": 3, "desktop": 3 } }
+      ]
+    },
+    {
+      "name": "place-read-on-while-signed-out-older",
+      "about": "The same, but the desktop reads in the chapter after the phone: its place stands.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.25 },
+        { "at": 2, "device": "phone", "do": "sync" },
+        { "at": 3, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 30, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 31, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 35, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 36, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.75 },
+        { "at": 37, "device": "desktop", "do": "sync" },
+        { "at": 40, "device": "phone", "do": "signIn" },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "sync" },
+        { "do": "expect", "place": { "3": 0.75 }, "continue": { "phone": 3, "desktop": 3 } }
+      ]
+    },
+    {
+      "name": "further-on-although-the-other-opening-is-newer",
+      "about": "The rule for two devices that read apart holds at the first sign-in too: the phone finished chapters 6 to 8 and opened 9. The desktop opened 6 later and could not know that it was finished. Both go on at 9.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "read", "chapters": [6, 7, 8] },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 30, "device": "phone", "do": "signIn" },
+        { "at": 40, "device": "desktop", "do": "signIn" },
+        { "at": 41, "device": "desktop", "do": "sync" },
+        { "at": 50, "device": "phone", "do": "sync" },
+        { "do": "expect", "account": 9, "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "further-on-although-the-other-opening-is-newer-reversed",
+      "about": "The same, and the desktop signs in first.",
+      "signedOut": ["phone", "desktop"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "read", "chapters": [6, 7, 8] },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 9 },
+        { "at": 20, "device": "desktop", "do": "open", "chapter": 6 },
+        { "at": 30, "device": "desktop", "do": "signIn" },
+        { "at": 40, "device": "phone", "do": "signIn" },
+        { "at": 41, "device": "phone", "do": "sync" },
+        { "at": 50, "device": "desktop", "do": "sync" },
+        { "do": "expect", "continue": { "phone": 9, "desktop": 9 } }
+      ]
+    },
+    {
+      "name": "marked-unread-while-signed-out",
+      "about": "Chapter 3 is finished everywhere. The phone signs out and marks it unread. Nobody knows when, but not before the sign-out: that is later than the finish in the account.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 1, "device": "phone", "do": "sync" },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 20, "device": "phone", "do": "unread", "chapters": [3] },
+        { "at": 30, "device": "phone", "do": "signIn" },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "sync" },
+        { "do": "expect", "finished": { "3": false } }
+      ]
+    },
+    {
+      "name": "finished-again-while-signed-out",
+      "about": "The phone finished chapter 3 and marked it unread, which the account knows. Signed out it finishes the chapter again. The first-read date stays the old one, and the mark counts as made not before the sign-out: the chapter is finished.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 5, "device": "phone", "do": "unread", "chapters": [3] },
+        { "at": 6, "device": "phone", "do": "sync" },
+        { "at": 7, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 20, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 30, "device": "phone", "do": "signIn" },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "sync" },
+        { "do": "expect", "finished": { "3": true } }
+      ]
+    },
+    {
+      "name": "read-to-the-end-again-while-signed-out",
+      "about": "The phone reads the finished chapter 3 again and is in the middle of it in the account. Signed out it opens the chapter and reads it to its end once more. That is later: the chapter is done, and both go on at 4.",
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 2, "device": "phone", "do": "sync" },
+        { "at": 3, "device": "desktop", "do": "sync" },
+        { "at": 5, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 6, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 7, "device": "phone", "do": "sync" },
+        { "at": 8, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 20, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 21, "device": "phone", "do": "read", "chapters": [3] },
+        { "at": 30, "device": "phone", "do": "signIn" },
+        { "at": 31, "device": "phone", "do": "sync" },
+        { "at": 40, "device": "desktop", "do": "sync" },
+        { "do": "expect", "finished": { "3": true }, "place": { "3": 1.0 }, "continue": { "phone": 4, "desktop": 4 } }
+      ]
+    },
+    {
+      "name": "marked-unread-while-signed-out-without-a-date",
+      "about": "As marked-unread-while-signed-out, but nobody knows when chapter 3 was finished. It has no first-read date here or in the account. The reader marked it unread after the sign-out: it is unread.",
+      "signedOut": ["phone"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "read", "chapters": [3], "undated": true },
+        { "at": 5, "device": "phone", "do": "signIn" },
+        { "at": 6, "device": "phone", "do": "sync" },
+        { "at": 7, "device": "desktop", "do": "sync" },
+        { "do": "expect", "finished": { "3": true } },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 15, "device": "phone", "do": "unread", "chapters": [3] },
+        { "at": 20, "device": "phone", "do": "signIn" },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "at": 25, "device": "desktop", "do": "sync" },
+        { "do": "expect", "finished": { "3": false } }
+      ]
+    },
+    {
+      "name": "marked-unread-on-the-other-device-without-a-date",
+      "about": "Nobody knows when chapter 3 was finished on the phone. The desktop marks it unread while both are signed in: it is unread on both.",
+      "signedOut": ["phone"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "read", "chapters": [3], "undated": true },
+        { "at": 5, "device": "phone", "do": "signIn" },
+        { "at": 6, "device": "phone", "do": "sync" },
+        { "at": 7, "device": "desktop", "do": "sync" },
+        { "at": 8, "device": "phone", "do": "sync" },
+        { "at": 15, "device": "desktop", "do": "unread", "chapters": [3] },
+        { "at": 16, "device": "desktop", "do": "sync" },
+        { "at": 20, "device": "phone", "do": "sync" },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "at": 25, "device": "desktop", "do": "sync" },
+        { "do": "expect", "finished": { "3": false } }
+      ]
+    },
+    {
+      "name": "back-to-the-title-while-signed-out",
+      "about": "The account has the middle of chapter 3. Signed out the phone opens it and goes back to the title. A place of 0 in a chapter opened after the sign-out, where the account had another one, is a real place: it stands.",
+      "signedOut": ["phone"],
+      "steps": [
+        { "at": 0, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 5, "device": "phone", "do": "signIn" },
+        { "at": 6, "device": "phone", "do": "sync" },
+        { "at": 7, "device": "desktop", "do": "sync" },
+        { "do": "expect", "place": { "3": 0.5 } },
+        { "at": 10, "device": "phone", "do": "signOut" },
+        { "at": 15, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 16, "device": "phone", "do": "scroll", "chapter": 3, "fraction": 0.0 },
+        { "at": 20, "device": "phone", "do": "signIn" },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "at": 25, "device": "desktop", "do": "sync" },
+        { "do": "expect", "place": { "3": 0.0 } }
+      ]
+    },
+    {
+      "name": "opened-at-the-title-before-the-first-sign-in",
+      "about": "The phone never signed in. It opens chapter 3 and stays at the title, later than the desktop read to its middle. Opening a chapter is no move in it, and here nothing tells the two apart: the 0 says nothing, and the place of the account stands.",
+      "signedOut": ["phone"],
+      "steps": [
+        { "at": 0, "device": "desktop", "do": "open", "chapter": 3 },
+        { "at": 1, "device": "desktop", "do": "scroll", "chapter": 3, "fraction": 0.5 },
+        { "at": 2, "device": "desktop", "do": "sync" },
+        { "at": 10, "device": "phone", "do": "open", "chapter": 3 },
+        { "at": 20, "device": "phone", "do": "signIn" },
+        { "at": 21, "device": "phone", "do": "sync" },
+        { "at": 25, "device": "desktop", "do": "sync" },
+        { "do": "expect", "place": { "3": 0.5 }, "continue": { "phone": 3, "desktop": 3 } }
+      ]
+    }
+  ]
+}
