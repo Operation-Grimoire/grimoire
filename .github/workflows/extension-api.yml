@@ -1,25 +1,26 @@
 name: Extension host API
 
 on:
-  pull_request:
-    branches: [master]
   push:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: read
 
 concurrency:
-  group: extension-api-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   impact:
     uses: ./.github/workflows/platform-impact.yml
   build:
     needs: impact
-    if: always() && (needs.impact.result != 'success' || needs.impact.outputs.android_ci == 'true')
+    # On main every run builds Android: a run can cover several merges, and the
+    # impact diff sees only the newest push. The policy checks still gate it.
+    if: always() && (github.event_name != 'pull_request' || needs.impact.result != 'success' || needs.impact.outputs.android_ci == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

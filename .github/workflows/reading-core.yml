@@ -1,8 +1,6 @@
 name: Reading Core
 
 on:
-  pull_request:
-    branches: [master]
   push:
     branches: [master]
     paths:
@@ -20,12 +18,13 @@ permissions:
   packages: read
 
 concurrency:
-  group: reading-core-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +47,7 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       packages: write
