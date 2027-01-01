@@ -38,8 +38,9 @@ jobs:
       - name: Test platform and release-range policy
         run: python -m unittest discover -s .github/scripts -p 'test_*.py' -v
       # One run on master can cover several merges, so the change is measured
-      # from the commit of the last green run of the top-level workflow, not
-      # from the previous push. github.workflow_ref names the caller.
+      # from the commit of the last green push run of the top-level workflow,
+      # not from the previous push. Manual runs never become the base: they
+      # skip publishing. github.workflow_ref names the caller.
       - name: Find the last green run on master
         id: base
         if: github.event_name != 'pull_request'
@@ -49,7 +50,7 @@ jobs:
         run: |
           file=${WORKFLOW_REF%%@*}
           file=${file##*/}
-          if sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${file}/runs?branch=master&status=success&per_page=1" \
+          if sha=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${file}/runs?branch=master&event=push&status=success&per_page=1" \
                      --jq '.workflow_runs[0].head_sha // ""') &&
              [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null &&
              git merge-base --is-ancestor "$sha" HEAD; then
@@ -81,8 +82,9 @@ jobs:
             GITHUB_OUTPUT=/dev/null python "$policy" validate --base "$BASE"
           elif [ -n "$BASE" ]; then
             python "$policy" validate --base "$BASE"
-            if git diff --quiet "$BASE" HEAD -- reading-core gradle/libs.versions.toml \
-                 .github/workflows/reading-core.yml .github/workflows/platform-impact.yml; then
+            # Root Gradle inputs build reading-core too.
+            if git diff --quiet "$BASE" HEAD -- reading-core gradle settings.gradle.kts build.gradle.kts \
+                 gradle.properties .github/workflows/reading-core.yml .github/workflows/platform-impact.yml; then
               echo "reading_core=false" >> "$GITHUB_OUTPUT"
             else
               echo "reading_core=true" >> "$GITHUB_OUTPUT"
