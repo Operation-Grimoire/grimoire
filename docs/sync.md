@@ -180,10 +180,38 @@ On Android:
   books outside the library. For an opening made signed out, a finish this device had heard
   of at sign-out counts too. A reread of the chapter the account is at is sent when the
   account's place is from before the chapter was finished, as inside the library.
-- **A chapter read again outside the library.** Sync says nothing of a book outside the
-  library. When the book comes in, by hand, with Undo or from another device, the account's
-  places are written over the ones here. A finished chapter keeps its place, and the place is
-  sent, when all of this holds:
+- **A place from outside the library.** Sync says nothing of a book outside the library.
+  When the book comes in, by hand, with Undo or from another device, the account's places are
+  written over the ones here (`LibraryMirror.keepMoved` has its say first). An unfinished
+  chapter keeps its place, and the place is sent with the time of the move, when the reader
+  moved in it while the book was outside the library (`sync_places_outside`) and that came
+  later than the account's last word on the chapter. Later counts, not further.
+  - A chapter read to its end meanwhile goes as finished, with its first-read date, and with
+    its place. That date has to be later than the account's last word too, and not one the
+    account has of the chapter already: that is of an earlier finish. It goes by the
+    service's clock like the time of the finish: a fast device wins over no later "unread". A
+    mark by hand goes by its own request, and the place beside it. When the reader moved in the
+    chapter again once the book was back, that place goes by itself, and the finish still goes
+    with its own time.
+  - A chapter another device finished that does not show as finished here keeps the account's
+    place, the end if it was read to there: nobody read it again. That also holds when the
+    finish arrives in the same sync as the book. Only when the book was added back here before
+    this device heard of the finish is the place where the reader last was outside the library.
+    The chapter stays finished either way.
+  - A place that a backup brought is no move, and ends the note of one in that chapter
+    (`placesRestored`).
+  - When this device signed out after the noted move, and the chapter was opened again after
+    the move, the place can be one from while it was signed out. Nobody knows when that was, so
+    an unfinished chapter takes the account's place.
+  - A move in the library that had not been collected when the book left counts as one made
+    outside, with the time it was made.
+  - Nothing made in Incognito: no move in it is noted, and a place whose last move was in it
+    stays on the device, also when an earlier move was noted.
+  - Nothing of a book the account does not know. It goes with the book, as at a first sync.
+
+  `continue-sync-vectors-outside.json` in the tests has these cases.
+- **A chapter read again outside the library.** A finished chapter keeps its place, and the
+  place is sent, when all of this holds:
   1. This device has pulled all the account has.
   2. The chapter was opened here, already shown as finished, and its place was moved while
      the book was outside the library (`sync_places_outside`; not in Incognito, not signed out).
@@ -1254,12 +1282,13 @@ old import URL even when signed out. Older versions cannot open a version 44 dat
 
 | Table | Holds |
 | --- | --- |
-| `sync_changes` | Notes of what the app changed: which row, which field, and when. |
+| `sync_changes` | Notes of what the app changed: which row, which field, and when. A source of 0 in the note of a place: a backup brought it. |
 | `sync_category_rows` | The sync id of each category row. A category's row id differs between devices. |
 | `sync_mark_actions`, `sync_mark_action_chapters` | Pending command, time, epoch, range of covered notes and the chapters it still owns. Each chapter records whether it really changed. |
 | `sync_removed_novels` | The local and sync ids of previously mirrored books that left the library. |
 | `sync_known_read` | For each row of `reading_history`, whether the chapter showed as finished when it was opened. Its triggers (`sync_known_read_noted`, and `sync_known_read_gone` for a deleted row) stay when the device signs out. |
-| `sync_places_outside` | When the reader last moved in a chapter while its book was outside the library. Emptied for a book once it came in, and when the library goes to another account. |
+| `sync_open_moves` | The queued edits that move a book into the open at a sign-in to the same account, by their place in the queue, each with the hidden category the account was last known to have the book in. Empty once the first pull is complete; the table goes at sign-out. |
+| `sync_places_outside` | When the reader last moved in a chapter while its book was outside the library, or in the library when the book left before that was collected. Emptied for a book once it came in, and when the library goes to another account. |
 | `sync_taken_back` | For chapters of source EPUBs, when the record of one went from finished to unread without a first-read date, and when from a place in it to its start. Emptied when the library goes to another account. |
 | `sync_unread_here` | When the reader marked a chapter unread that is unread since. Its trigger (`sync_known_read_over`) stays when the device signs out. What sync writes is not in it. Emptied when the library goes to another account. |
 
@@ -1440,7 +1469,11 @@ records, the two are merged by the rule for a novel that enters: this device's
 rating and overrides win where both have one. An open category with no known time
 goes separately at T0, even for a book that enters later with a category of
 its own. For a change from a saved membership, including clearing a
-category, it goes at sign-out. A hidden category goes at sign-in. Equal times and
+category, it goes at sign-out. Such a move into the open waits for the first complete pull
+(`checkOpenMoves`, `sync_open_moves`). If the account now has the book in a hidden category, the
+move is withdrawn unsent, whatever the times say, and the book shows in that category. Only a move
+out of the very category that was hidden when this device last knew the book stands: that was
+the reader's choice. A hidden category goes at sign-in. Equal times and
 counters are resolved by device ID. A removal while signed out stays local. If the account
 brings the book back, a hidden category here or there keeps it private. Two devices that each had a
 category of the same name end with two categories.
@@ -1546,6 +1579,13 @@ holds up the screen. Android closes the network to an app soon after nobody look
 so it also hands WorkManager one job (`SendOnLeaveWorker`: needs a network, expedited
 from Android 12, at most 45 s a try) that sends whatever is still waiting then. Neither
 runs in Incognito or with nobody signed in, and with nothing to send no job is made.
+The runner asks for the same job when the network goes while something waits
+(`onOfflineWait`), and once when a book upload is asked for offline (`changed`). It must
+not ask with nothing to send: Android opens the network for the job and closes it again a
+few seconds after, so each job would lead to the next. For the same reason it does not ask
+in Incognito, where the job ends at once with everything still waiting. What cannot be
+sent, as at the daily limit, makes the job try again after a wait that doubles. An upload
+that the closed network cut off goes with the next sync.
 
 **When someone comes to look,** the app asks for what other devices changed with
 `refresh`: when the process comes to the foreground (`SyncOnForeground`, on

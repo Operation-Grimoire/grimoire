@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "With sync on, Grimoire no longer contacts the service every few seconds while it is in the background."
+    }
+  ],
+  "desktop": []
+}

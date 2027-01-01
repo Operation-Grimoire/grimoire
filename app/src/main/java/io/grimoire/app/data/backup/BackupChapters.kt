@@ -164,6 +164,7 @@ private suspend fun ChapterDao.restoreRows(
         here[merged.url]?.takeIf { it.read != merged.read || it.firstReadAt != merged.firstReadAt }?.id
     })
     SyncIncognito.marking(db, private = false) { restoreChapters(public) }
+    LibraryMirror.placesRestored(sql, public.mapNotNull { merged -> here[merged.url]?.takeIf { it.readProgress != merged.readProgress }?.id })
     keepUnlisted(sql, novelId)
     ExchangeBook.read(sql, novelId)
     noteNumbers(sql, novelId, here.values, safe, app)

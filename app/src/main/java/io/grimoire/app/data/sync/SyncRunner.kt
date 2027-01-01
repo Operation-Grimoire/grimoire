@@ -208,7 +208,7 @@ class SyncRunner(
     private val onDeferredReconcileFailure: (Exception) -> Unit = {},
     /** Network availability, observed without polling. */
     private val network: SyncNetwork = SyncNetwork.AlwaysUsable,
-    /** Called when sync waits for a network, so the system can wake a killed process on reconnect. */
+    /** Called when something to send waits for a network, so the system can wake a killed process on reconnect. */
     private val onOfflineWait: () -> Unit = {},
     /** Waits briefly (with a time limit) for initial source names before the first sync collects edits. */
     private val awaitSourceNames: suspend () -> Unit = {},
@@ -754,9 +754,14 @@ class SyncRunner(
         return true
     }
 
-    /** Asks for a sync because the app has something to send, or changed the service's records. */
+    /**
+     * Asks for a sync because the app has something to send, or changed the service's records. Offline the system is
+     * asked too: a book file to upload is in no queue of the library, so nothing else would wake the app for it.
+     */
     fun changed() {
-        session?.request(send = true)
+        val running = session ?: return
+        running.request(send = true)
+        if (isOffline() && !running.halted) onOfflineWait()
     }
 
     /**
@@ -1318,8 +1323,7 @@ class SyncRunner(
                 wait = 0L
                 if (isOffline()) {
                     session.ready = false
-                    _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
-                    onOfflineWait()
+                    wentOffline(session)
                 }
                 session.done.value = session.began
                 continue
@@ -1364,6 +1368,17 @@ class SyncRunner(
     }
 
     /**
+     * Says that there is no network, and has the system wake the app for what waits to be sent. With nothing to send
+     * it asks for nothing: Android closes the network to an app in the background and opens it for the app's work, so
+     * each work would end with the network closed again and lead to the next.
+     */
+    private suspend fun wentOffline(session: Session, isShown: Boolean = true) {
+        val waiting = runCatching { session.waits() }.getOrDefault(false)
+        if (isShown) _status.value = SyncStatus.Offline(waiting)
+        if (waiting) onOfflineWait()
+    }
+
+    /**
      * Waits while the current network is offline, or until a newly returned network has stayed up
      * through its settle window. Depends directly on [SyncNetwork.snapshot] so it can never stay
      * blocked while the network is usable and settled.
@@ -1375,8 +1390,7 @@ class SyncRunner(
         if (isOffline()) {
             session.ready = false
             session.needsReconnectSync = true
-            _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
-            onOfflineWait()
+            wentOffline(session)
         }
         coroutineScope {
             val done = Channel<Unit>(Channel.CONFLATED)
@@ -1386,8 +1400,7 @@ class SyncRunner(
                         NetworkState.OFFLINE -> {
                             session.ready = false
                             session.needsReconnectSync = true
-                            _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
-                            onOfflineWait()
+                            wentOffline(session)
                         }
                         NetworkState.UNVALIDATED -> {
                             if (session.settledGeneration != snap.generation) {
@@ -1418,7 +1431,7 @@ class SyncRunner(
                         if ((_status.value as? SyncStatus.Offline)?.waiting != waiting) {
                             _status.value = SyncStatus.Offline(waiting = waiting)
                         }
-                        onOfflineWait()
+                        if (waiting) onOfflineWait()
                     }
                 }
             }
@@ -1448,10 +1461,7 @@ class SyncRunner(
                     session.needsReconnectSync = true
                     session.ready = false
                     if (!session.halted) {
-                        if (_status.value != SyncStatus.Syncing) {
-                            _status.value = SyncStatus.Offline(waiting = runCatching { session.waits() }.getOrDefault(false))
-                        }
-                        onOfflineWait()
+                        wentOffline(session, isShown = _status.value != SyncStatus.Syncing)
                         session.wake.trySend(Unit)
                     }
                 }

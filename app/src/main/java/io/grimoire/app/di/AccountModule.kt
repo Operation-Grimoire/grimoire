@@ -39,6 +39,7 @@ import io.grimoire.app.data.sync.OkHttpSyncTransport
 import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.sync.SendOnLeave
 import io.grimoire.app.data.sync.SendOnLeaveWorker
+import io.grimoire.app.data.sync.askForWork
 import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncNudges
 import io.grimoire.app.data.sync.SyncIncognito
@@ -118,6 +119,7 @@ object AccountModule {
         extensions: io.grimoire.app.data.sync.AndroidExtensionLane,
         activeReader: ActiveReaderTracker,
         network: SyncNetwork,
+        incognito: IncognitoManager,
     ): SyncRunner = appSyncRunner(
         context = context,
         database = database,
@@ -136,7 +138,7 @@ object AccountModule {
         isChapterOpen = activeReader::isActive,
         deferredReleases = activeReader.releasedDeferred,
         network = network,
-        onOfflineWait = { SendOnLeaveWorker.enqueueIfNeeded(context) },
+        onOfflineWait = { askForWork({ incognito.enabled.value }) { SendOnLeaveWorker.enqueueIfNeeded(context) } },
         awaitSourceNames = { withTimeoutOrNull(1_500L) { extensionManager.get().awaitReady() } },
     )
 

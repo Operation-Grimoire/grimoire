@@ -22,6 +22,7 @@ import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +69,7 @@ class SyncRunnerReconnectTest {
     private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     private val connection = SyncConnection(SyncSession("owner", "http://127.0.0.1:1") { "token" }, INTERVAL)
     private var offlineEnqueues = 0
+    private var offlineWork: () -> Unit = {}
 
     private fun TestScope.runner(network: FakeNetwork) = SyncRunner(
         database = install.database,
@@ -78,7 +80,7 @@ class SyncRunnerReconnectTest {
         clock = SyncClock.wallOnly { testScheduler.currentTime },
         random = Random(1),
         network = network,
-        onOfflineWait = { offlineEnqueues++ },
+        onOfflineWait = { offlineEnqueues++; offlineWork() },
     )
 
     private suspend fun TestScope.synced(network: FakeNetwork = FakeNetwork()): SyncRunner {
@@ -128,7 +130,7 @@ class SyncRunnerReconnectTest {
         runCurrent()
         assertEquals(SyncStatus.Offline(waiting = false), runner.status.value)
         assertFalse(runner.canFetch)
-        assertTrue(offlineEnqueues > 0)
+        assertEquals("Nothing to send", 0, offlineEnqueues)
 
         install.exec("UPDATE chapters SET read = 1, readProgress = 1.0")
         changes.emit(Unit)
@@ -137,6 +139,7 @@ class SyncRunnerReconnectTest {
         // Zero failed network calls while offline; Settings truthfully reports offline with changes waiting.
         assertEquals(emptyList<String>(), remote.calls)
         assertEquals(SyncStatus.Offline(waiting = true), runner.status.value)
+        assertTrue(offlineEnqueues > 0)
 
         // Another device changed a category while we were offline.
         remote.changes += SyncRecord.Category("cat_remote", "Remote", 1, false, seq = 50, hlc = Hlc(100, 0, "dev_other"))
@@ -155,6 +158,103 @@ class SyncRunnerReconnectTest {
         assertTrue(remote.pulls() >= 1)
         assertEquals(1, (runner.status.value as SyncStatus.Synced).report.pulled)
         assertEquals(0L, count("sync_outbox WHERE rejection IS NULL"))
+    }
+
+    private var works = 0
+
+    /**
+     * Android closes the network to an app in the background, opens it for the app's work, and closes it a moment later.
+     * Work that could not send is tried again after a wait that doubles, and takes the place of new work until then.
+     */
+    private fun TestScope.inTheBackground(runner: SyncRunner, network: FakeNetwork, incognito: () -> Boolean = { false }) {
+        var work: Job? = null
+        offlineWork = {
+            askForWork(incognito) {
+                if (work?.isActive != true) {
+                    work = backgroundScope.launch {
+                        var wait = 30_000L
+                        while (true) {
+                            works++
+                            network.set(NetworkState.USABLE)
+                            val result = sendAfterLeaving(runner, incognito)
+                            backgroundScope.launch {
+                                delay(5_000)
+                                network.set(NetworkState.OFFLINE)
+                            }
+                            if (result != SyncRunner.Sending.LATER) break
+                            delay(wait)
+                            wait *= 2
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun inTheBackgroundOneWorkSendsWhatWaitsAndNoneFollows() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+        inTheBackground(runner, network)
+
+        network.set(NetworkState.OFFLINE)
+        advanceTimeBy(60_000)
+        assertEquals("Nothing waits", 0, works)
+        assertEquals(emptyList<String>(), remote.calls)
+
+        install.exec("UPDATE novels SET userRating = 9")
+        changes.emit(Unit)
+        advanceTimeBy(60_000)
+        assertEquals(1, works)
+        assertEquals(listOf("push 1", "pull"), remote.calls)
+        assertEquals(SyncStatus.Offline(waiting = false), runner.status.value)
+    }
+
+    /** An account at its daily limit: the change stays, and no sync of the next hour can send it. */
+    private suspend fun TestScope.withAChangeThatCannotBeSent(network: FakeNetwork): SyncRunner {
+        val runner = synced(network)
+        remote.pushRefusals += SyncRemoteException(
+            RemoteFailure.UNAVAILABLE, "Too many changes today", retryAfterSeconds = 3_600, throttled = true,
+        )
+        install.exec("UPDATE novels SET userRating = 9")
+        changes.emit(Unit)
+        advanceTimeBy(SyncRunner.SETTLE + 1)
+        remote.calls.clear()
+        return runner
+    }
+
+    @Test fun whatCannotBeSentIsTriedLessAndLessOften() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        inTheBackground(withAChangeThatCannotBeSent(network), network)
+        network.set(NetworkState.OFFLINE)
+        advanceTimeBy(10 * 60_000L)
+        assertEquals(1L, count("sync_outbox WHERE rejection IS NULL"))
+        // At once, and after 30 s, 1, 2 and 4 minutes more.
+        assertTrue("$works works", works in 2..5)
+        assertTrue("${remote.calls}", remote.calls.size <= 2 * works)
+    }
+
+    /** The work sends nothing from Incognito and is over at once, so there what waits must ask for none. */
+    @Test fun whatWaitsInIncognitoAsksForNoWork() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        inTheBackground(withAChangeThatCannotBeSent(network), network) { true }
+        network.set(NetworkState.OFFLINE)
+        advanceTimeBy(10 * 60_000L)
+        assertEquals(1L, count("sync_outbox WHERE rejection IS NULL"))
+        assertEquals(0, works)
+        assertEquals(emptyList<String>(), remote.calls)
+    }
+
+    /** A book file to upload is no change of the library: who asked for it asks once, and the work runs the sync that uploads. */
+    @Test fun anUploadAskedForOfflineGetsOneWork() = runTest {
+        val network = FakeNetwork(NetworkState.USABLE)
+        val runner = synced(network)
+        network.set(NetworkState.OFFLINE)
+        runCurrent()
+        inTheBackground(runner, network)
+        runner.changed()
+        advanceTimeBy(10 * 60_000L)
+        assertEquals(1, works)
+        assertEquals(1, remote.pulls())
     }
 
     @Test fun tenSecondsOfflineWithEditsSyncsWithinAFewSecondsOfReconnect() = runTest {
