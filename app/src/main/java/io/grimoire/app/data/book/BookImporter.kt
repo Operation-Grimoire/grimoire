@@ -150,11 +150,26 @@ class BookImporter @Inject constructor(
      * A book that is here already is refreshed and keeps its reading state. So does an
      * EPUB imported before books were keyed by their file, when this file gives the
      * same chapters: it takes the new key, and its file is kept from now on.
+     *
+     * It may first have to wait for sync to bring the category that hides the book. Until [writing]
+     * is called, cancelling it leaves nothing behind.
      */
-    suspend fun commit(staged: StagedBook): Result<BookImportResult> =
+    suspend fun commit(staged: StagedBook, writing: () -> Unit = {}): Result<BookImportResult> = try {
         withContext(Dispatchers.IO) {
-            files.changes.withLock { keepAndImport(staged) }
+            // Other books must not wait for that category, so the wait ends before the lock. The write checks once more.
+            importing(BookImportFailure.ADD_FAILED) { database.withReturningBook(LOCAL_SOURCE_ID, staged.url) {} }.onFailure {
+                discard(staged)
+                return@withContext Result.failure(it)
+            }
+            files.changes.withLock {
+                writing()
+                keepAndImport(staged)
+            }
         }
+    } catch (cancelled: CancellationException) {
+        discard(staged)
+        throw cancelled
+    }
 
     private suspend fun keepAndImport(staged: StagedBook): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {

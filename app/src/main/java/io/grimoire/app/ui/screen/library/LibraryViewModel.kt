@@ -129,6 +129,10 @@ class LibraryViewModel @Inject constructor(
     private val _importing = MutableStateFlow(false)
     val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
+    // True once that import can no longer be left. Before, it may wait for sync.
+    private val _writingImport = MutableStateFlow(false)
+    val writingImport: StateFlow<Boolean> = _writingImport.asStateFlow()
+
     // The parsed book awaiting the user's "Add to library" confirmation.
     private val _pendingImport = MutableStateFlow<StagedBook?>(null)
     val pendingImport: StateFlow<StagedBook?> = _pendingImport.asStateFlow()
@@ -137,6 +141,7 @@ class LibraryViewModel @Inject constructor(
     internal val importMessage: StateFlow<LibraryImportMessage?> = _importMessage.asStateFlow()
 
     private var stagingJob: Job? = null
+    private var importJob: Job? = null
 
     /** Parse the picked book and surface its metadata for confirmation. */
     fun stageBook(uri: Uri) {
@@ -159,8 +164,9 @@ class LibraryViewModel @Inject constructor(
 
     /** Discard the staged book without adding it to the library. */
     fun cancelImport() {
-        // A book being added still needs its file.
+        // A book being written still needs its file. One that only waits lets go of it when it is cancelled.
         if (!_importing.value) _pendingImport.value?.let(bookImporter::discard)
+        else if (!_writingImport.value) importJob?.cancel()
         _pendingImport.value = null
     }
 
@@ -171,18 +177,22 @@ class LibraryViewModel @Inject constructor(
         val staged = _pendingImport.value ?: return
         if (_importing.value) return
         _importing.value = true
-        viewModelScope.launch {
-            val result = bookImporter.commit(staged)
-            _importMessage.value = result.fold(
-                onSuccess = { result ->
-                    // The message can outlive an unlock. Open goes through the normal PIN prompt.
-                    val title = result.title.takeIf { novelDao.catalogBook(result.novelId)?.hidden == false }
-                    LibraryImportMessage.Imported(title, staged.url, result.alreadyInLibrary)
-                },
-                onFailure = ::importFailed,
-            )
-            _pendingImport.value = null
-            _importing.value = false
+        importJob = viewModelScope.launch {
+            try {
+                val result = bookImporter.commit(staged) { _writingImport.value = true }
+                _importMessage.value = result.fold(
+                    onSuccess = { result ->
+                        // The message can outlive an unlock. Open goes through the normal PIN prompt.
+                        val title = result.title.takeIf { novelDao.catalogBook(result.novelId)?.hidden == false }
+                        LibraryImportMessage.Imported(title, staged.url, result.alreadyInLibrary)
+                    },
+                    onFailure = ::importFailed,
+                )
+                _pendingImport.value = null
+            } finally {
+                _writingImport.value = false
+                _importing.value = false
+            }
         }
     }
 

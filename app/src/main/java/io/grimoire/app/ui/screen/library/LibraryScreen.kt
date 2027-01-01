@@ -125,6 +125,7 @@ fun LibraryScreen(
     val epubSourceIds by viewModel.epubSourceIds.collectAsStateWithLifecycle()
     val staging by viewModel.staging.collectAsStateWithLifecycle()
     val importing by viewModel.importing.collectAsStateWithLifecycle()
+    val writingImport by viewModel.writingImport.collectAsStateWithLifecycle()
     val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
     val importMessage by viewModel.importMessage.collectAsStateWithLifecycle()
     val cloudBooks by viewModel.cloudBooks.collectAsStateWithLifecycle()
@@ -537,6 +538,7 @@ fun LibraryScreen(
         BookImportPreviewDialog(
             staged = pendingImport,
             importing = importing,
+            canLeave = !writingImport,
             onConfirm = viewModel::confirmImport,
             onDismiss = { if (staging) viewModel.cancelStaging() else viewModel.cancelImport() },
         )
