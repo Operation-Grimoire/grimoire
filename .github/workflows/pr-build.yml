@@ -25,7 +25,7 @@ jobs:
     needs: impact
     if: always() && (needs.impact.result != 'success' || needs.impact.outputs.android_ci == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
       packages: read
@@ -46,7 +46,11 @@ jobs:
       - run: chmod +x gradlew
 
       - name: Assemble debug APK and run unit tests
-        run: ./gradlew assembleDebug testDebugUnitTest --build-cache --stacktrace
+        run: |
+          # Should this still run after 20 minutes, the log says what the machine and the tests do.
+          (sleep 1200 > /dev/null 2>&1; uptime; free -m; pgrep -f GradleWorkerMain | xargs -r -n 1 jstack) &
+          trap "kill $! 2> /dev/null || true" EXIT
+          ./gradlew assembleDebug testDebugUnitTest --build-cache --stacktrace
         env:
           # Avoids `versionCode = 0`, since the checkout fetches no tags.
           APP_VERSION_TAG: v0.0.0

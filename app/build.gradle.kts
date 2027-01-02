@@ -247,6 +247,8 @@ tasks.withType<Test>().configureEach {
         jvmArgumentProviders.add(objects.newInstance<RobolectricArguments>().apply { sdk.from(robolectricSdk) })
         systemProperty("roborazzi.test.verify", true)
         inputs.dir("src/test/screenshots").withPathSensitivity(PathSensitivity.RELATIVE)
+        // So that the log of a stopped run names the test it was at.
+        if (providers.environmentVariable("CI").isPresent) testLogging.events("started")
     }
 }
 
