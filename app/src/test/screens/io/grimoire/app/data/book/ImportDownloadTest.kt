@@ -6,7 +6,9 @@ import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.R
 import io.grimoire.app.data.library.LibraryAccess
+import io.grimoire.app.data.epub.EpubParser
 import io.grimoire.app.data.local.entity.CategoryEntity
+import io.grimoire.app.data.local.entity.ChapterContentEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
@@ -477,6 +479,35 @@ class ImportDownloadTest : AndroidJvmTest() {
                     assertEquals(added.url to "${added.url}/1", entry())
                 }
             }
+        }
+    }
+
+    /** An EPUB from before a file was its key. Its text is what the file gives now, so only the addresses change. */
+    @Test fun anOldImportKeepsItsPictures() = SourceShelf(context).use { shelf ->
+        runBlocking {
+            val bytes = SourceShelf.epub(listOf("Kellynch" to "Sir Walter Elliot.", "Lyme" to "The Cobb."), picture = "Lyme")
+            val picked = File(context.cacheDir, "persuasion.epub").apply { writeBytes(bytes) }
+            val parsed = EpubParser.parse(picked, null)
+            val chapters = shelf.database.chapterDao()
+            val old = "epub:old"
+            val id = shelf.database.novelDao().upsert(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = old, title = parsed.title, author = parsed.author, favorite = true))
+            parsed.readingOrder().forEachIndexed { n, entry ->
+                val chapter = parsed.chapters[entry.chapter!!]
+                val row = chapters.insertAll(listOf(ChapterEntity(novelId = id, url = "$old/$n", name = entry.title, chapterNumber = n + 1f, downloadStatus = 3))).single()
+                chapters.upsertContent(ChapterContentEntity(row, encodeChapterContent(chapter.novelPages())))
+                shelf.images.saveLocalImages(id, "$old/$n", chapter.illustrations())
+            }
+            fun pictures(chapter: ChapterEntity, revision: String?) =
+                (0..5).count { shelf.images.localImageFile(id, chapter.url, it, revision) != null }
+            val before = chapters.getChaptersOnce(id)
+            assertEquals(1, before.sumOf { pictures(it, null) })
+
+            val staged = shelf.importer.stage(Uri.fromFile(picked)).getOrThrow()
+            assertEquals(id, shelf.importer.commit(staged).getOrThrow().novelId)
+            val after = chapters.getChaptersOnce(id)
+            assertEquals(before.map { it.id }, after.map { it.id })
+            assertEquals(1, after.sumOf { pictures(it, shelf.database.chapterDownloadStateDao().find(it.id)?.cacheRevision) })
+            assertEquals("Nothing is left at the old addresses", 0, before.sumOf { pictures(it, null) })
         }
     }
 

@@ -742,7 +742,10 @@ class BookImporter internal constructor(
                     }
                     left = rows.map { it.url }
                     rows.map { it.id }.filter { it !in kept }.chunked(999).forEach { chapterDao.deleteByIds(it) }
-                    before.mapIndexed { index, same -> ChapterChange(same.firstOrNull(), urls[index], index + 1f, parsed.chapters[index]) }
+                    before.mapIndexed { index, same ->
+                        // Its illustrations are at the old address, which goes. They are stored again at the new one.
+                        ChapterChange(same.firstOrNull(), urls[index], index + 1f, parsed.chapters[index], reused = same.isNotEmpty())
+                    }
                 }
                 else -> rowsOfBook(SupportSyncSql(database.openHelper.writableDatabase), novel, rows, parsed).let {
                     left = it.left

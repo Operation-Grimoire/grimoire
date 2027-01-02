@@ -411,7 +411,8 @@ class BookImporterTest {
         try {
             assertEquals(before.id, keyed.id)
             val chapter = database.chapterDao().getChaptersOnce(keyed.id).first()
-            assertArrayEquals(PNG, (0..3).firstNotNullOf { images.localImageFile(keyed.id, chapter.url, it) }.readBytes())
+            val revision = database.chapterDownloadStateDao().find(chapter.id)?.cacheRevision
+            assertArrayEquals(PNG, images.localImageFile(keyed.id, chapter.url, 1, revision)!!.readBytes())
             assertEquals(null, images.localImageFile(keyed.id, "${before.url}/0", 1))
             // Importing it again writes the cover in its place, not next to it.
             val cover = File(Uri.parse(keyed.thumbnailUrl).path!!)
