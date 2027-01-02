@@ -25,11 +25,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,6 +61,7 @@ import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.preferences.LibraryDisplayMode
+import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerUsage
 import io.grimoire.app.data.sync.SyncStatus
@@ -187,6 +192,10 @@ class BookPageSearchScenesTest : ScreenTest() {
     private fun BookPageScene(
         downloaded: Boolean,
         listState: LazyListState,
+        imported: Boolean = false,
+        notHere: BookNotHere? = null,
+        problem: String? = null,
+        message: String? = null,
     ) {
         val cover = remember { paintedCover().asImageBitmap() }
         val kept = BookFileView(local = true, inCloud = false, syncing = true, keptLocal = true, source = true, canUpload = true)
@@ -218,6 +227,7 @@ class BookPageSearchScenesTest : ScreenTest() {
             bottomBar = {
                 if (downloaded) NovelContinueButton(label = continueLabel, onClick = {})
             },
+            snackbarHost = { message?.let { Snackbar(Modifier.padding(12.dp)) { Text(it) } } },
         ) { padding ->
             LazyColumn(
                 state = listState,
@@ -235,14 +245,14 @@ class BookPageSearchScenesTest : ScreenTest() {
                                 modifier = coverMod,
                             )
                         },
-                        sourceName = sourceName,
+                        sourceName = if (imported) stringResource(R.string.library_local_source) else sourceName,
                     )
                 }
                 item(key = "actions") {
                     NovelActionRow(
                         inLibrary = true,
                         onToggleLibrary = {},
-                        showWebView = true,
+                        showWebView = !imported,
                         onOpenWebView = {},
                         categoryName = "Library",
                         onEditCategory = {},
@@ -257,8 +267,25 @@ class BookPageSearchScenesTest : ScreenTest() {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 }
-                if (downloaded) {
-                    item(key = "locker") {
+                if (notHere != null) {
+                    item(key = "not here") { BookNotHereCard(notHere, problem, importing = false, onSignIn = {}, onImport = {}, onDownload = {}) }
+                    item(key = "controls") {
+                        ChapterControls(
+                            summary = stringResource(R.string.novel_read_progress, 2, 24),
+                            readFraction = 2f / 24f,
+                            downloads = null,
+                            onDownloads = null,
+                            showTools = false,
+                            toolsEnabled = true,
+                            sort = ChapterSort.NUMBER_ASC,
+                            hasUploadDates = false,
+                            onJump = {},
+                            onSearch = {},
+                            onSort = {},
+                        )
+                    }
+                } else if (downloaded) {
+                    if (!imported) item(key = "locker") {
                         BookLockerCard(view = kept, onDownload = {}, onRemove = {}, onUploadAgain = {}, onSignIn = {})
                     }
                     item(key = "controls") {
@@ -356,6 +383,35 @@ class BookPageSearchScenesTest : ScreenTest() {
         }
         compose.onNodeWithText(context.getString(R.string.book_locker_not_uploaded_other_device)).assertIsDisplayed()
         captureAllWindows("04-other-device-$suffix")
+    }
+
+    /** An imported book without its file, in each state, and the reasons that "Delete download" can give. */
+    private fun runNotHere(theme: ThemeMode, suffix: String) {
+        var scene by mutableStateOf<@Composable () -> Unit>({})
+        compose.setContent { GrimoireTheme(themeMode = theme, dynamicColor = false) { scene() } }
+        fun take(name: String, text: Int, content: @Composable () -> Unit) {
+            compose.runOnIdle { scene = content }
+            compose.onNodeWithText(context.getString(text)).assertIsDisplayed()
+            captureAllWindows("$name-$suffix")
+        }
+        take("13-not-here-signed-out", R.string.book_not_here) {
+            BookPageScene(false, rememberLazyListState(), imported = true, notHere = BookNotHere.SIGN_IN)
+        }
+        // One with large text is enough: no other state has more on it.
+        if (theme == ThemeMode.DARK) return
+        take("14-not-here-no-file", R.string.book_not_here) {
+            BookPageScene(false, rememberLazyListState(), imported = true, notHere = BookNotHere.IMPORT)
+        }
+        for ((what, problem) in listOf(BookNotHere.IMPORT to BookFileProblem.NOT_FOUND, BookNotHere.DOWNLOAD to BookFileProblem.FAILED)) {
+            take("15-not-here-after-a-tap-${what.name.lowercase()}", problem.messageRes) {
+                BookPageScene(false, rememberLazyListState(), imported = true, notHere = what, problem = stringResource(problem.messageRes))
+            }
+        }
+        for (problem in listOf(BookFileProblem.UNAVAILABLE, BookFileProblem.DAMAGED, BookFileProblem.NOT_DELETED)) {
+            take("16-delete-download-${problem.name.lowercase()}", problem.messageRes) {
+                BookPageScene(true, rememberLazyListState(), imported = true, message = stringResource(problem.messageRes))
+            }
+        }
     }
 
     private fun runSearchSourceTyping(theme: ThemeMode, suffix: String) {
@@ -708,6 +764,7 @@ class BookPageSearchScenesTest : ScreenTest() {
     @Test fun bookChaptersLight10() = runBookChapters(ThemeMode.LIGHT, "light-1.0")
     @Test fun bookMenuLight10() = runBookMenu(ThemeMode.LIGHT, "light-1.0")
     @Test fun otherDeviceLight10() = runOtherDevice(ThemeMode.LIGHT, "light-1.0")
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi") @Test fun notHereLight10() = runNotHere(ThemeMode.LIGHT, "light-1.0")
     @Test fun searchSourceTypingLight10() = runSearchSourceTyping(ThemeMode.LIGHT, "light-1.0")
     @Test fun searchAllFailedLight10() = runSearchAllFailed(ThemeMode.LIGHT, "light-1.0")
     @Test fun readerLookbackLight10() = runReaderLookback(ThemeMode.LIGHT, "light-1.0")
@@ -721,6 +778,7 @@ class BookPageSearchScenesTest : ScreenTest() {
     @Config(fontScale = 1.3f) @Test fun bookChaptersDark13() = runBookChapters(ThemeMode.DARK, "dark-1.3")
     @Config(fontScale = 1.3f) @Test fun bookMenuDark13() = runBookMenu(ThemeMode.DARK, "dark-1.3")
     @Config(fontScale = 1.3f) @Test fun otherDeviceDark13() = runOtherDevice(ThemeMode.DARK, "dark-1.3")
+    @Config(fontScale = 1.3f, qualifiers = "en-rUS-w360dp-h800dp-xhdpi") @Test fun notHereDark13() = runNotHere(ThemeMode.DARK, "dark-1.3")
     @Config(fontScale = 1.3f) @Test fun searchSourceTypingDark13() = runSearchSourceTyping(ThemeMode.DARK, "dark-1.3")
     @Config(fontScale = 1.3f) @Test fun searchAllFailedDark13() = runSearchAllFailed(ThemeMode.DARK, "dark-1.3")
     @Config(fontScale = 1.3f) @Test fun readerLookbackDark13() = runReaderLookback(ThemeMode.DARK, "dark-1.3")

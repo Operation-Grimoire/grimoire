@@ -8,4 +8,6 @@
     <string name="source_book_no_space">請先釋出裝置的儲存空間，然後再試一次。</string>
     <string name="book_locker_auto_download">自動下載 Book Locker 的書籍</string>
     <string name="book_locker_auto_download_full">已停止自動下載。這部裝置的儲存空間快滿了。</string>
+    <string name="book_not_here">這本書不在此裝置上。</string>
+    <string name="book_import_file">匯入檔案</string>
 </resources>

@@ -30,6 +30,8 @@ class BookPageInventoryTest {
     @Test fun newBookDialogsAndSheetsNeedALockReview() {
         val reviewed = mapOf(
             "NovelDetailScreen" to listOf(
+                // It names the picked file's book, so BookImportFlow closes it at every lock. Behind a locked import it is not shown.
+                "BookImportPreviewDialog",
                 "ConfirmMigrationDialog", "DeleteDownloadsDialog", "DeleteSourceDownloadDialog", "DownloadsSheet",
                 "EditDetailsSheet", "HiddenBookDialog", "JumpDialog", "LinkNovelUpdatesDialog", "LockedChapterDialog",
                 "MetadataFieldEditSheet", "MigrationFailedDialog", "MissingSourceDialog", "MoveToCategorySheet",

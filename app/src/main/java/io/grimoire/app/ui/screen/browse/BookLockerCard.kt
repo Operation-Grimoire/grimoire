@@ -33,6 +33,7 @@ import io.grimoire.app.R
 import io.grimoire.app.ui.screen.settings.account.detail
 import io.grimoire.app.ui.screen.settings.account.headline
 import io.grimoire.app.auth.account.AccountConfig
+import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerSync
@@ -60,6 +61,30 @@ internal fun canUploadToBookLocker(view: BookFileView): Boolean =
 /** Whether the overflow menu offers to delete the Book Locker's copy. */
 internal fun canRemoveFromBookLocker(view: BookFileView): Boolean =
     !view.source && view.syncing && view.local && view.inCloud && view.transfer == null
+
+/** What helps when an imported book has nothing to read here. */
+internal enum class BookNotHere { SIGN_IN, IMPORT, DOWNLOAD }
+
+/** Null while the file is here, on its way or waiting in the Book Locker, or it is not known yet whether it can come. */
+internal fun bookNotHere(view: BookFileView?, account: AccountState): BookNotHere? {
+    if (view == null || view.source || view.local) return null
+    if (view.transfer == BookTransfer.Downloading || view.transfer == BookTransfer.Uploading) return null
+    if (view.inCloud) {
+        val problem = (view.transfer as? BookTransfer.Failed)?.problem
+        return when {
+            // The Book Locker card offers to sign in, to download, or to manage the account.
+            !view.syncing || problem == null || problem.pause != null -> null
+            problem == BookFileProblem.FAILED || problem == BookFileProblem.UNAVAILABLE || problem == BookFileProblem.DAMAGED -> BookNotHere.DOWNLOAD
+            // The same file would fail again.
+            else -> BookNotHere.IMPORT
+        }
+    }
+    return when {
+        view.syncing -> BookNotHere.IMPORT.takeIf { view.libraryKnown }
+        account == AccountState.SignedOut || account == AccountState.Expired -> BookNotHere.SIGN_IN
+        else -> null
+    }
+}
 
 /** What the Book Locker card says first about a book's file. */
 internal enum class BookLockerLine { DOWNLOADING, UPLOADING, CLOUD_ONLY, NOT_UPLOADED, SAVED, KEPT_LOCAL, WAITING }
@@ -230,6 +255,39 @@ internal fun BookLockerCard(
     }
 }
 
+/** In place of the chapters of an imported book that cannot be read here: one sentence, or why the last tap failed, and what helps. */
+@Composable
+internal fun BookNotHereCard(
+    what: BookNotHere,
+    problem: String?,
+    importing: Boolean,
+    onSignIn: () -> Unit,
+    onImport: () -> Unit,
+    onDownload: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedCard(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (importing) {
+                Line(stringResource(R.string.book_import_reading), AppIcons.Smartphone, MaterialTheme.colorScheme.primary)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                return@Column
+            }
+            if (problem != null) Line(problem, AppIcons.WarningAmber, MaterialTheme.colorScheme.error)
+            else Line(stringResource(R.string.book_not_here), AppIcons.Smartphone, MaterialTheme.colorScheme.primary)
+            val (label, action) = when (what) {
+                BookNotHere.SIGN_IN -> R.string.novel_log_in to onSignIn
+                BookNotHere.IMPORT -> R.string.book_import_file to onImport
+                BookNotHere.DOWNLOAD -> R.string.book_locker_download to onDownload
+            }
+            Button(onClick = action, modifier = Modifier.fillMaxWidth()) { Text(stringResource(label)) }
+            if (what == BookNotHere.SIGN_IN) {
+                TextButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.book_import_file)) }
+            }
+        }
+    }
+}
+
 /** Asks before the Book Locker's copy is deleted. */
 @Composable
 internal fun RemoveFromBookLockerDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -274,6 +332,7 @@ internal val BookFileProblem.messageRes: Int
         BookFileProblem.UNREADABLE -> R.string.book_import_invalid_epub
         BookFileProblem.NO_TEXT -> R.string.book_import_no_text
         BookFileProblem.FAILED -> R.string.book_locker_error_failed
+        BookFileProblem.NOT_DELETED -> R.string.library_update_error_unknown
     }
 
 @Composable

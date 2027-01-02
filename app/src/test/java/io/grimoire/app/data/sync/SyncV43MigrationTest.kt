@@ -58,6 +58,7 @@ class SyncV43MigrationTest {
         for (version in listOf(42, 43)) {
             val db = if (version == 42) createV42Database() else LibraryDatabase(43).also {
                 SYNC_SCHEMA_CALLBACK.onCreate(it.support)
+                it.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN progressHlc")
                 it.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN readingAt")
             }
             val root = java.nio.file.Files.createTempDirectory("editions").toFile()
@@ -103,6 +104,7 @@ class SyncV43MigrationTest {
                 it.sql.execute("UPDATE sync_chapter_states SET read=0")
             } else LibraryDatabase(43).also {
                 SYNC_SCHEMA_CALLBACK.onCreate(it.support)
+                it.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN progressHlc")
                 it.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN readingAt")
                 it.sql.execute("INSERT INTO sync_state(id,account,deviceId,cursor,fullResync,generation) " +
                     "VALUES(1,'owner','here','c1.1.50',0,2)")

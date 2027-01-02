@@ -247,16 +247,20 @@ class SqlSyncStore(private val database: SyncSqlDatabase, private val mirror: Sy
             )
             is SyncRecord.ChapterState -> sql.execute(
                 "INSERT OR REPLACE INTO sync_chapter_states (id, novelId, chapterUrl, read, firstReadAt, progress, anchor, " +
-                    "seq, hlc, generation, chapterTitle, chapterNumber, readingAt) " +
+                    "seq, hlc, generation, chapterTitle, chapterNumber, readingAt, progressHlc) " +
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " +
                     // Keep the previous reading time across label changes and full pulls. IS distinguishes
                     // a missing place from an explicit zero. A changed mark or place uses the new HLC.
-                    "(SELECT ${SyncRecords.READING_AT} FROM sync_chapter_states WHERE id=? AND read=? AND progress IS ?))",
+                    "(SELECT ${SyncRecords.READING_AT} FROM sync_chapter_states WHERE id=? AND read=? AND progress IS ?), " +
+                    // A mark also advances readingAt. Keep the stamp of the fraction separately until it
+                    // changes. NULL means the current record stamp, including on the first observation.
+                    "(SELECT NULLIF(COALESCE(progressHlc, hlc), ?) FROM sync_chapter_states WHERE id=? AND progress=?))",
                 listOf(
                     record.chapterId, record.novelId, record.chapterUrl, record.read.flag(), record.firstReadAt,
                     record.progress?.fraction, record.progress?.anchor, record.seq, encodeHlc(record.hlc), generation,
                     record.chapterTitle, record.chapterNumber,
                     record.chapterId, record.read.flag(), record.progress?.fraction,
+                    encodeHlc(record.hlc), record.chapterId, record.progress?.fraction,
                 ),
             )
             is SyncRecord.Resume -> sql.execute(

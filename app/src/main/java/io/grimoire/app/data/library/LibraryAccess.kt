@@ -63,13 +63,18 @@ internal suspend fun <T> AppDatabase.withReturningBook(
 /** Re-read membership and shelves in the same Room transaction as a library action. */
 class LibraryAccess internal constructor(
     private val db: AppDatabase,
-    private val unlocked: StateFlow<Boolean>,
+    internal val unlocked: StateFlow<Boolean>,
 ) {
     @Inject constructor(db: AppDatabase, auth: HiddenCategoriesAuthManager) : this(db, auth.isUnlocked)
 
     fun catalogFavorites(sourceId: Long? = null) = combine(
         db.novelDao().catalogFavorites(sourceId), unlocked,
     ) { books, open -> if (open) books else books.filterNot { it.hidden } }
+
+    /** Whether this book can be named, and whether it was here. While something is locked, neither is told of any book. */
+    suspend fun isInTheOpen(id: Long): Boolean = db.withTransaction {
+        db.novelDao().catalogBook(id)?.hidden == false && (unlocked.value || db.categoryDao().getAllOnce().none { it.isHidden })
+    }
 
     internal suspend fun classifiedList(id: Long) = db.withTransaction {
         val book = db.novelDao().catalogBook(id) ?: return@withTransaction emptyList()

@@ -8,4 +8,6 @@
     <string name="source_book_no_space">この端末の空き容量を増やしてから、もう一度お試しください。</string>
     <string name="book_locker_auto_download">Book Locker の本を自動的にダウンロード</string>
     <string name="book_locker_auto_download_full">自動ダウンロードを停止しました。この端末の空き容量がほとんどありません。</string>
+    <string name="book_not_here">この本はこの端末にありません。</string>
+    <string name="book_import_file">ファイルをインポート</string>
 </resources>

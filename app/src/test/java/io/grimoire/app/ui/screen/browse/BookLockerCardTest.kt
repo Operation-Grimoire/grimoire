@@ -1,5 +1,7 @@
 package io.grimoire.app.ui.screen.browse
 
+import io.grimoire.app.auth.account.AccountInfo
+import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerUsage
@@ -10,6 +12,7 @@ import io.grimoire.reading.sync.SyncPause
 import io.grimoire.reading.sync.SyncReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -236,6 +239,39 @@ class BookLockerCardTest {
             BookLockerCardState(BookLockerLine.CLOUD_ONLY, null, BookLockerAction.SIGN_IN),
             bookLockerCardState(view(local = false, inCloud = true, syncing = false)),
         )
+    }
+
+    @Test fun anImportThatIsNotHereOffersWhatHelps() {
+        val signedIn = AccountState.SignedIn(AccountInfo("reader", "reader@example.org", null))
+        val offline = view(local = false, syncing = false)
+        assertEquals(BookNotHere.SIGN_IN, bookNotHere(offline, AccountState.SignedOut))
+        assertEquals(BookNotHere.SIGN_IN, bookNotHere(offline, AccountState.Expired))
+        // The saved session is still being read, or sync is about to start with it.
+        assertNull(bookNotHere(offline, AccountState.Loading))
+        assertNull(bookNotHere(offline, signedIn))
+
+        fun BookFileView.failed(problem: BookFileProblem) = copy(transfer = BookTransfer.Failed(problem, upload = false))
+        val known = view(local = false).copy(libraryKnown = true)
+        assertEquals(BookNotHere.IMPORT, bookNotHere(known, signedIn))
+        assertEquals(BookNotHere.IMPORT, bookNotHere(known.failed(BookFileProblem.NOT_FOUND), signedIn))
+        assertNull("The rest of the library is still to come", bookNotHere(known.copy(libraryKnown = false), signedIn))
+        assertNull(bookNotHere(known.copy(transfer = BookTransfer.Downloading), signedIn))
+        assertNull(bookNotHere(known.copy(local = true), signedIn))
+        assertNull(bookNotHere(known.copy(source = true), signedIn))
+        assertNull(bookNotHere(null, AccountState.SignedOut))
+
+        val cloud = known.copy(inCloud = true)
+        assertNull("Its card offers the download", bookNotHere(cloud, signedIn))
+        assertNull("Its card offers to sign in", bookNotHere(offline.copy(inCloud = true), AccountState.Expired))
+        for (problem in BookFileProblem.entries) {
+            val expected = when {
+                // The account has to be managed first, which its card offers.
+                problem.pause != null -> null
+                problem in setOf(BookFileProblem.FAILED, BookFileProblem.UNAVAILABLE, BookFileProblem.DAMAGED) -> BookNotHere.DOWNLOAD
+                else -> BookNotHere.IMPORT
+            }
+            assertEquals("$problem", expected, bookNotHere(cloud.failed(problem), signedIn))
+        }
     }
 
     @Test fun theMainButtonTakesADownloadOverThatBeganByItself() {

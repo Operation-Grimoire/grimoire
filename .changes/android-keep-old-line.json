@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "After updating from Android 1.0.6, keep your line when another device marks the chapter read or unread."}
+  ],
+  "desktop": []
+}

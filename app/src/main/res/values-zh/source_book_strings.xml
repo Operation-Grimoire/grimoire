@@ -8,4 +8,6 @@
     <string name="source_book_no_space">请腾出设备存储空间后重试。</string>
     <string name="book_locker_auto_download">自动下载 Book Locker 中的图书</string>
     <string name="book_locker_auto_download_full">已停止自动下载。此设备的存储空间快满了。</string>
+    <string name="book_not_here">此书不在此设备上。</string>
+    <string name="book_import_file">导入文件</string>
 </resources>

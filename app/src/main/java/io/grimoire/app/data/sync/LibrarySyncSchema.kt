@@ -189,7 +189,13 @@ internal val SYNC_SCHEMA_CALLBACK = object : RoomDatabase.Callback() {
     override fun onOpen(db: SupportSQLiteDatabase) {
         db.beginTransaction()
         try {
-            LockerMarks.update(SupportSyncSql(db))
+            val sql = SupportSyncSql(db)
+            // Existing versions 44–46 already have sync but run no further sync migration.
+            val chapters = SyncSchema.columns(sql, "sync_chapter_states")
+            if (chapters.isNotEmpty() && "progressHlc" !in chapters) {
+                sql.execute("ALTER TABLE sync_chapter_states ADD COLUMN progressHlc TEXT")
+            }
+            LockerMarks.update(sql)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

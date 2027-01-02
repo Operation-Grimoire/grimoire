@@ -25,7 +25,6 @@ import io.grimoire.app.data.local.entity.SourceChapterEntity
 import io.grimoire.app.data.local.entity.decodeChapterContent
 import io.grimoire.app.util.AppLocale
 import io.grimoire.reading.chapterWordCount
-import io.grimoire.reading.sync.BookNotFoundException
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.NovelFile
@@ -228,7 +227,8 @@ class BookImporter internal constructor(
             }
             files.changes.withLock {
                 writing()
-                keepAndImport(staged)
+                // Left in between, the book would have its file here and no text.
+                withContext(NonCancellable) { keepAndImport(staged) }
             }
         }
     } catch (cancelled: CancellationException) {
@@ -260,7 +260,10 @@ class BookImporter internal constructor(
             } catch (failure: Throwable) {
                 discard(staged)
                 withContext(NonCancellable) {
-                    if (new && novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url) == null) files.delete(staged.file!!)
+                    // A row without text is a book that is not here: its page asks for the file again.
+                    val row = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, staged.url)
+                    val stored = row != null && chapterDao.getChaptersOnce(row.id).any { chapterDao.getContentByteLength(it.id) != null }
+                    if (new && !stored) files.delete(staged.file!!)
                 }
                 throw failure
             }
@@ -276,13 +279,16 @@ class BookImporter internal constructor(
             .singleOrNull()
             ?.takeIf { candidate ->
                 // Equal word counts cannot prove identity. Never replace contradictory text,
-                // including the second copy of a document listed twice in an old EPUB.
+                // including the second copy of a document listed twice in an old EPUB, and never join a book whose text is gone.
                 val rows = chapterDao.getChaptersOnce(candidate.id).sortedBy { it.chapterNumber }
-                rows.zip(parsed.readingOrder()).all { (row, entry) ->
+                var compared = false
+                val agrees = rows.zip(parsed.readingOrder()).all { (row, entry) ->
                     val stored = chapterDao.getContent(row.id)?.let(::decodeChapterContent) ?: return@all true
                     val chapter = entry.chapter?.let(parsed.chapters::get) ?: return@all false
+                    compared = compared || stored.isNotEmpty()
                     chapter.earlier?.made(stored) == true || stored == chapter.novelPages()
                 }
+                agrees && compared
             }
 
     /**
@@ -547,16 +553,19 @@ class BookImporter internal constructor(
      */
     internal suspend fun deleteImportDownload(url: String, copies: BookLockerSync.CopyChecks): BookFileProblem? = withContext(Dispatchers.IO) {
         val key = LocalBooks.parse(url) ?: return@withContext BookFileProblem.NOT_FOUND
-        val original = files.original(url) ?: return@withContext BookFileProblem.FAILED
-        val proof = try {
-            withTimeoutOrNull(5_000) { copies.confirm(url, original.length(), requireRemoved = false) }
+        val original = files.original(url) ?: return@withContext BookFileProblem.NOT_DELETED
+        val copy = try {
+            withTimeoutOrNull(5_000) { copies.ask(url, original.length(), requireRemoved = false) }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: BookNotFoundException) {
-            return@withContext BookFileProblem.NOT_FOUND
-        } catch (_: Exception) {
-            null
-        } ?: return@withContext BookFileProblem.FAILED
+        } catch (failure: Exception) {
+            return@withContext BookLockerSync.problemOf(failure)
+        }
+        val proof = when (copy) {
+            is BookLockerSync.HeldCopy.Held -> copy.proof
+            is BookLockerSync.HeldCopy.Refused -> return@withContext copy.problem
+            null -> return@withContext BookFileProblem.FAILED
+        }
         files.changes.withLock {
             withContext(NonCancellable) {
                 try {
@@ -566,13 +575,13 @@ class BookImporter internal constructor(
                         LockerMarks.deleted(sql, key.novelId, key.sha256, known = true)
                         chapterDao.deleteAllDownloads(row.id)
                         row.id
-                    } ?: return@withContext BookFileProblem.FAILED
+                    } ?: return@withContext BookFileProblem.NOT_DELETED
                     original.delete()
                     chapterImageStore.deleteNovel(id)
                     null
                 } catch (failure: Exception) {
                     Log.w("BookImporter", "A download was not deleted", failure)
-                    BookFileProblem.FAILED
+                    BookFileProblem.NOT_DELETED
                 }
             }
         }

@@ -8,4 +8,6 @@
     <string name="source_book_no_space">وفّر مساحة على هذا الجهاز وحاول مرة أخرى.</string>
     <string name="book_locker_auto_download">تنزيل كتب Book Locker تلقائيًا</string>
     <string name="book_locker_auto_download_full">توقفت التنزيلات التلقائية. هذا الجهاز ممتلئ تقريبًا.</string>
+    <string name="book_not_here">هذا الكتاب ليس على هذا الجهاز.</string>
+    <string name="book_import_file">استيراد ملف</string>
 </resources>

@@ -4,8 +4,10 @@ import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.component.MenuAction
 import io.grimoire.app.ui.component.ActionsMenu
 import io.grimoire.app.ui.component.launchPicker
+import io.grimoire.app.ui.component.rememberBookPicker
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +71,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.grimoire.app.R
 import io.grimoire.app.ui.screen.extensions.LocalInstallDialogOpen
+import io.grimoire.app.data.book.BOOK_MIME_TYPES
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.sync.BookFileView
 import io.grimoire.app.data.sync.BookLockerSync
@@ -93,6 +96,8 @@ import io.grimoire.app.ui.component.ScrollToTopButton
 import io.grimoire.app.ui.component.rememberDelayedVisibility
 import io.grimoire.app.ui.component.rememberShimmerAlpha
 import io.grimoire.app.ui.component.showScrollToTop
+import io.grimoire.app.ui.screen.library.BookImportMessage
+import io.grimoire.app.ui.screen.library.BookImportPreviewDialog
 import io.grimoire.app.ui.screen.library.HiddenCategoriesUnlock
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.app.ui.tour.tourTarget
@@ -137,6 +142,8 @@ fun NovelDetailScreen(
             if (viewModel.isLocal && !viewModel.isUnlocked.value) onNavigateBack()
         })
     }
+    // Before the lock: leaving for the picker can lock the book, and the file is still for it.
+    val bookPicker = rememberBookPicker(viewModel.bookImport::stage)
     // An import has no public catalog page. Never retain a private preview, selection,
     // scroll position or open editor when switching to the public page.
     if (locked && viewModel.isLocal) return
@@ -145,7 +152,7 @@ fun NovelDetailScreen(
             book, locked, { prompt = true },
             onNavigateBack, onChapterClick, onContinue, onOpenWebView, onOpenNuSeries,
             onNavigateToLogin, onOpenSourceSettings, onOpenExtensions, onMigrate,
-            onMigrationComplete, onOpenAccount, modifier, viewModel, bookLocker, removal,
+            onMigrationComplete, onOpenAccount, bookPicker, modifier, viewModel, bookLocker, removal,
         )
     }
 }
@@ -167,6 +174,7 @@ private fun NovelDetailContent(
     onMigrate: (novelId: Long) -> Unit,
     onMigrationComplete: (pkg: String, url: String) -> Unit,
     onOpenAccount: () -> Unit,
+    bookPicker: ActivityResultLauncher<Array<String>>,
     modifier: Modifier,
     viewModel: NovelDetailViewModel,
     bookLocker: BookLockerViewModel,
@@ -178,6 +186,7 @@ private fun NovelDetailContent(
     val fileState by bookLocker.view.collectAsState()
     val fileLookupReady by bookLocker.lookupReady.collectAsState()
     val canUploadSourceBook by bookLocker.canUploadSourceBook.collectAsState()
+    val fileNotHere by bookLocker.notHere.collectAsState()
     val bookFile = fileState.takeUnless { locked || book == null }
     val showBookLocker = bookFile?.let(::bookLockerCardVisible) == true
     val storedChapters by viewModel.chapters.collectAsState()
@@ -330,6 +339,33 @@ private fun NovelDetailContent(
             viewModel.consumeExportEvent()
         }
     }
+    val staging by viewModel.bookImport.staging.collectAsState()
+    val pendingImport by viewModel.bookImport.pending.collectAsState()
+    val importing by viewModel.bookImport.importing.collectAsState()
+    val writingImport by viewModel.bookImport.writing.collectAsState()
+    val importMessage by viewModel.bookImport.message.collectAsState()
+    // Why this book was not stored, or a file that could not be read, is told on the card that asked for it.
+    val importProblem = (importMessage as? BookImportMessage.Failed)?.takeIf { it.url == null || it.url == viewModel.novelUrl }
+    val importResources = LocalResources.current
+    LaunchedEffect(importMessage) {
+        val text = when (val message = importMessage) {
+            is BookImportMessage.Imported -> message.text(importResources)
+            is BookImportMessage.Failed -> message.text.takeIf { importProblem == null }
+            null -> null
+        } ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(text)
+        viewModel.bookImport.consumeMessage()
+    }
+    val anotherBook = pendingImport?.takeIf { it.url != viewModel.novelUrl }
+    if (anotherBook != null) {
+        BookImportPreviewDialog(
+            staged = anotherBook,
+            importing = importing,
+            canLeave = !writingImport,
+            onConfirm = viewModel.bookImport::confirm,
+            onDismiss = viewModel.bookImport::cancel,
+        )
+    }
     val pickerMissingMessage = stringResource(R.string.file_picker_missing)
     val epubExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/epub+zip"),
@@ -371,12 +407,13 @@ private fun NovelDetailContent(
     val damagedEdition by viewModel.damagedEdition.collectAsState()
     // An import has no text until its file is here. It may have its chapters already, when it was deleted here.
     val importGone = viewModel.isLocal && bookFile?.local == false && !savedChapters
+    val notHere = fileNotHere.takeIf { importGone && chaptersRead }
     val action = when {
         sourceBook -> sourceBookAction(
             continueChapter?.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS,
             bookFile, viewModel.isEpubSource, isFavorite, damagedEdition,
         )
-        importGone && isFavorite && bookFile?.cloudOnly == true && bookFile?.syncing == true -> SourceBookAction.FETCH
+        importGone && notHere != BookNotHere.IMPORT && isFavorite && bookFile?.cloudOnly == true && bookFile?.syncing == true -> SourceBookAction.FETCH
         else -> null
     }
     val cloudBook = bookFile?.takeIf { action == SourceBookAction.FETCH }
@@ -393,7 +430,7 @@ private fun NovelDetailContent(
         hasError = novelError != null && !isLoadingNovel,
         hasGenres = novel.genres.isNotEmpty() || overrides.genres != null,
         hasDescription = !novel.description.isNullOrBlank(),
-        showBookLocker = showBookLocker,
+        showBookLocker = showBookLocker || notHere != null,
         showEpubDownload = showEpubDownload(action, bookFile, viewModel.isEpubSource, showBookLocker, bookDownload),
         showNovelUpdates = nuState !is NuInfoState.Idle && nuState !is NuInfoState.Disabled,
         showChapterControls = showsChapterCount(sourceBook || viewModel.isLocal, chapters.isNotEmpty(), noListWithoutSource),
@@ -938,7 +975,23 @@ private fun NovelDetailContent(
                                 }
 
                                 DetailItem.BOOK_LOCKER -> bookFile?.let { file ->
-                                    BookLockerCard(
+                                    if (notHere != null) BookNotHereCard(
+                                        what = notHere,
+                                        problem = importProblem?.text
+                                            ?: (file.transfer as? BookTransfer.Failed)?.let { stringResource(it.problem.messageRes) },
+                                        importing = staging || pendingImport?.url == viewModel.novelUrl,
+                                        onSignIn = onOpenAccount,
+                                        onImport = {
+                                            bookPicker.launchPicker(BOOK_MIME_TYPES) {
+                                                coroutineScope.launch { snackbarHostState.showSnackbar(pickerMissingMessage) }
+                                            }
+                                        },
+                                        onDownload = {
+                                            viewModel.bookImport.consumeMessage()
+                                            bookLocker.download()
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    ) else BookLockerCard(
                                         view = file,
                                         onDownload = bookLocker::download,
                                         onRemove = { removeEdition = file },

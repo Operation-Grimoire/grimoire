@@ -2,12 +2,18 @@ package io.grimoire.app.data.book
 
 import android.net.Uri
 import androidx.room.withTransaction
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
+import io.grimoire.app.R
 import io.grimoire.app.data.library.LibraryAccess
+import io.grimoire.app.data.local.entity.CategoryEntity
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
+import io.grimoire.app.data.local.entity.encodeChapterContent
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.BookTransfer
 import io.grimoire.app.data.sync.LOCKER_FILES
 import io.grimoire.app.data.sync.LockerMarks
 import io.grimoire.app.data.sync.RoomSyncDatabase
@@ -16,6 +22,8 @@ import io.grimoire.app.data.reading.resolveResume
 import io.grimoire.app.data.reading.selectContinueChapter
 import io.grimoire.app.data.sync.LibraryMirror
 import io.grimoire.app.ui.screen.browse.continueAfterImport
+import io.grimoire.app.ui.screen.library.BookImportFlow
+import io.grimoire.app.ui.screen.library.BookImportMessage
 import io.grimoire.app.ui.screen.reader.openingChapters
 import io.grimoire.app.ui.screen.reader.readerTarget
 import io.grimoire.app.di.AccountModule
@@ -24,6 +32,7 @@ import io.grimoire.reading.sync.BookDownload
 import io.grimoire.reading.sync.BookFetchResult
 import io.grimoire.reading.sync.BookLockerRemote
 import io.grimoire.reading.sync.BookLockerStatus
+import io.grimoire.reading.sync.BookLockerUnavailableException
 import io.grimoire.reading.sync.BookNotFoundException
 import io.grimoire.reading.sync.BookUpload
 import io.grimoire.reading.sync.ChapterProgress
@@ -33,6 +42,8 @@ import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncEdit
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.RemoteFailure
+import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.NovelFile
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncSchema
@@ -40,8 +51,12 @@ import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.WantedBook
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -54,6 +69,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 
 /** "Delete download" of an import, and the same book coming back, with the real importer. */
@@ -65,10 +81,11 @@ class ImportDownloadTest : AndroidJvmTest() {
     private val file = NovelFile(sha, epub.size.toLong(), "epub", "application/epub+zip", "Persuasion.epub")
     private var held: NovelFile? = file
     private var during: suspend () -> Unit = {}
+    private var answer: () -> BookLockerStatus = { BookLockerStatus(true, 0, 1_000_000) }
     private val wanted = WantedBook(id, sha, file.size, 0, 1, 1)
 
     private val locker = object : BookLockerRemote {
-        override suspend fun status() = BookLockerStatus(true, 0, 1_000_000)
+        override suspend fun status() = answer()
         override suspend fun prepareUpload(file: NovelFile): BookUpload = error("Not asked")
         override suspend fun upload(file: NovelFile, open: () -> InputStream): Boolean = error("Not asked")
         override suspend fun deleteFile(novelId: String): DeletedBookFile = error("Not asked")
@@ -300,6 +317,16 @@ class ImportDownloadTest : AndroidJvmTest() {
         assertFalse(shelf.isMarked())
     }
 
+    /** Another device removed the file from the Book Locker, or the rest of the library has not come yet. */
+    @Test fun aDeletedImportKnowsWhetherItCanComeBack() = checked { shelf, books, _ ->
+        assertNull(shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
+        books.view(url)!!.let { assertTrue(it.cloudOnly && it.libraryKnown) }
+        shelf.sql.execute("UPDATE sync_novels SET fileSha256=NULL, fileSize=NULL, fileFormat=NULL, fileMediaType=NULL, fileName=NULL")
+        books.view(url)!!.let { assertTrue(!it.local && !it.inCloud && it.libraryKnown) }
+        shelf.sql.execute("UPDATE sync_state SET fullResync=1")
+        assertFalse(books.view(url)!!.libraryKnown)
+    }
+
     /** What the reader does while the file is on its way is known when it is written. */
     @Test fun whatChangesMeanwhileLeavesNothingOfTheBook() = checked { shelf, books, _ ->
         for (change in listOf("UPDATE novels SET favorite=0", "DELETE FROM novels")) {
@@ -321,7 +348,7 @@ class ImportDownloadTest : AndroidJvmTest() {
         val place = shelf.files.original(url)!!
         suspend fun restart() = BookFileStore(place.parentFile!!).reclaim(RoomSyncDatabase(shelf.database))
         shelf.sql.execute("CREATE TRIGGER stop BEFORE DELETE ON chapter_content BEGIN SELECT RAISE(ABORT, 'stop'); END")
-        assertEquals(BookFileProblem.FAILED, shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
+        assertEquals(BookFileProblem.NOT_DELETED, shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
         shelf.sql.execute("DROP TRIGGER stop")
         restart()
         assertTrue(place.isFile)
@@ -347,6 +374,225 @@ class ImportDownloadTest : AndroidJvmTest() {
         assertEquals(BookFetchResult.Fetched, books.fetchByItself(wanted))
     }
 
+    /** Files picked on the page of this book, whose file is not here. */
+    private suspend fun picking(shelf: SourceShelf, books: BookLockerSync, test: suspend (BookImportFlow) -> Unit) {
+        assertNull(shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
+        importing(shelf, asked = url, onStored = { books.localChanged(LOCAL_SOURCE_ID, it) }, test = test)
+    }
+
+    /** On one thread with the [test], as in the app. Without a book that is [asked] for, as in the library. */
+    private suspend fun importing(
+        shelf: SourceShelf, asked: String?, unlocked: MutableStateFlow<Boolean> = MutableStateFlow(false),
+        onStored: (String) -> Unit = {}, test: suspend (BookImportFlow) -> Unit,
+    ) {
+        val scope = CoroutineScope(currentCoroutineContext() + SupervisorJob())
+        try {
+            withTimeout(30_000) { test(BookImportFlow(scope, shelf.importer, LibraryAccess(shelf.database, unlocked), asked, onStored)) }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    private suspend fun BookImportFlow.pick(bytes: ByteArray, name: String = "picked.epub") {
+        stage(Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(bytes) }))
+        staging.first { !it }
+        importing.first { !it }
+    }
+
+    /** Every file of the books, also one that waits for an answer. */
+    private fun SourceShelf.bookFiles() = files.place(url)!!.parentFile!!.walkTopDown().filter { it.isFile }.toSet()
+
+    @Test fun theRightFileBringsTheTextBackToItsPage() = checked { shelf, books, novel ->
+        val before = shelf.rows(novel)
+        shelf.database.chapterDao().upsertAll(listOf(before.first().copy(read = true, readProgress = 0.4f)))
+        picking(shelf, books) { flow ->
+            during = { throw BookNotFoundException(id, "None") }
+            assertFalse(books.download(url))
+            assertEquals(BookTransfer.Failed(BookFileProblem.NOT_FOUND, upload = false), books.view(url)!!.transfer)
+            val version = books.version.value
+
+            flow.pick(epub)
+            assertNull("No question for the book itself", flow.pending.value)
+            assertNull(flow.message.value)
+            assertTrue("The page looks again", books.version.value > version)
+            books.view(url)!!.let { assertTrue(it.local && it.transfer == null) }
+            val after = shelf.rows(novel)
+            assertEquals(before.map { it.id }, after.map { it.id })
+            assertEquals(listOf(true, false), after.map { it.read })
+            assertEquals(0.4f, after.first().readProgress)
+            assertTrue(after.all { it.downloadStatus == 3 && shelf.text(it.id) != null })
+            assertFalse(shelf.isMarked())
+        }
+    }
+
+    @Test fun anotherFileIsImportedAndThePageStays() = checked { shelf, books, novel ->
+        val other = SourceShelf.epub(listOf("Longbourn" to "Mr. Bennet."))
+        val otherUrl = "epub:sha256:" + LocalBooks.sha256(other.inputStream())
+        val novels = shelf.database.novelDao()
+        picking(shelf, books) { flow ->
+            flow.pick(other)
+            assertEquals(otherUrl, flow.pending.value?.url)
+            assertNull("It is asked about first", novels.getBySourceUrl(LOCAL_SOURCE_ID, otherUrl))
+            flow.confirm()
+            flow.importing.first { !it }
+            val message = flow.message.value as BookImportMessage.Imported
+            assertEquals(otherUrl to false, message.url to message.alreadyInLibrary)
+            assertEquals(context.getString(R.string.library_import_added, message.title), message.text(context.resources))
+            assertTrue(novels.getBySourceUrl(LOCAL_SOURCE_ID, otherUrl)!!.favorite)
+
+            assertFalse(books.view(url)!!.local)
+            assertTrue(shelf.rows(novel).all { it.downloadStatus == 0 && shelf.text(it.id) == null })
+            assertTrue(shelf.isMarked())
+        }
+    }
+
+    /** An import from before a file was its key. Title and length do not show that it is the picked file. */
+    @Test fun aFileJoinsAnOldImportOnlyByItsText() = checked { shelf, books, _ ->
+        val novels = shelf.database.novelDao()
+        val chapters = shelf.database.chapterDao()
+        picking(shelf, books) { flow ->
+            for ((title, stored) in listOf("Notes" to null, "Diary" to "The rain stopped.")) {
+                val old = "txt:$title"
+                val id = novels.upsert(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = old, title = title))
+                val row = chapters.insertAll(listOf(ChapterEntity(novelId = id, url = "$old/0", name = title, chapterNumber = 1f,
+                    read = true, readProgress = 0.4f, wordCount = 3))).single()
+                if (stored != null) chapters.setDownloadedContent(row, encodeChapterContent(listOf(NovelPage(0, PageContent.Text(stored)))), 3)
+                shelf.database.readingHistoryDao().upsert(ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = id, novelUrl = old, novelTitle = title,
+                    chapterUrl = "$old/0", chapterName = title, openedAt = 1))
+                fun entry() = shelf.sql.query("SELECT novelUrl, chapterUrl FROM reading_history WHERE novelId = ?", listOf(id)) { it.text(0) to it.text(1) }.single()
+                val before = Triple(novels.getById(id), chapters.getChaptersOnce(id), entry())
+
+                flow.pick((stored ?: "A train arrived.").toByteArray(), "$title.txt")
+                flow.confirm()
+                flow.importing.first { !it }
+                val added = novels.getBySourceUrl(LOCAL_SOURCE_ID, (flow.message.value as BookImportMessage.Imported).url)!!
+                val marks = shelf.rows(added).map { it.read to it.readProgress }
+                if (stored == null) {
+                    assertTrue("A book of its own", added.id != id)
+                    assertEquals(listOf(false to 0f), marks)
+                    assertEquals("The old one is left alone", before, Triple(novels.getById(id), chapters.getChaptersOnce(id), entry()))
+                } else {
+                    assertEquals(id, added.id)
+                    assertEquals(listOf(true to 0.4f), marks)
+                    assertEquals(added.url to "${added.url}/1", entry())
+                }
+            }
+        }
+    }
+
+    /** In the library and on the page of another book. */
+    @Test fun whileSomethingIsLockedTheMessageTellsNothingOfIt() = checked { shelf, _, _ ->
+        val novels = shelf.database.novelDao()
+        val hidden = shelf.database.categoryDao().upsert(CategoryEntity(name = "Private", isHidden = true))
+        for (asked in listOf(null, url)) {
+            val unlocked = MutableStateFlow(true)
+            importing(shelf, asked, unlocked) { flow ->
+                suspend fun add(bytes: ByteArray): BookImportMessage.Imported {
+                    flow.pick(bytes)
+                    flow.confirm()
+                    flow.importing.first { !it }
+                    return flow.message.value as BookImportMessage.Imported
+                }
+                val (inside, outside, new) = listOf("Inside", "Outside", "New").map { SourceShelf.epub(listOf(it to "For $asked.")) }
+                val named = add(inside)
+                assertEquals(context.getString(R.string.library_import_added, named.title), named.text(context.resources))
+                novels.updateCategory(novels.getBySourceUrl(LOCAL_SOURCE_ID, named.url)!!.id, hidden)
+                add(outside)
+                assertEquals(context.getString(R.string.library_import_already_added), add(outside).text(context.resources))
+
+                unlocked.value = false
+                for (file in listOf(new, inside, outside)) {
+                    val message = add(file)
+                    assertEquals(BookImportMessage.Imported(null, message.url, alreadyInLibrary = false), message)
+                    assertEquals(context.getString(R.string.content_description_in_library), message.text(context.resources))
+                }
+                assertEquals(hidden, novels.getBySourceUrl(LOCAL_SOURCE_ID, named.url)!!.categoryId)
+            }
+        }
+    }
+
+    /** It closes for a book that is not hidden too, or closing would tell which one is. */
+    @Test fun lockingClosesThePreviewOfAnyFile() = checked { shelf, _, _ ->
+        val novels = shelf.database.novelDao()
+        val hidden = shelf.database.categoryDao().upsert(CategoryEntity(name = "Private", isHidden = true))
+        val (inside, new) = listOf("Inside", "New").map { SourceShelf.epub(listOf(it to "Some text.")) }
+        importing(shelf, asked = null) { flow ->
+            flow.pick(inside)
+            flow.confirm()
+            flow.importing.first { !it }
+            novels.updateCategory(novels.getBySourceUrl(LOCAL_SOURCE_ID, (flow.message.value as BookImportMessage.Imported).url)!!.id, hidden)
+        }
+        val files = shelf.bookFiles()
+        val unlocked = MutableStateFlow(false)
+        for (asked in listOf(null, url)) for (file in listOf(inside, new)) importing(shelf, asked, unlocked) { flow ->
+            unlocked.value = true
+            flow.pick(file)
+            assertNotNull(flow.pending.value)
+            unlocked.value = false
+            flow.pending.first { it == null }
+            assertEquals(files, shelf.bookFiles())
+
+            unlocked.value = true
+            flow.stage(Uri.fromFile(File(context.cacheDir, "picked.epub")))
+            unlocked.value = false
+            flow.staging.first { !it }
+            assertNull("Locked while it was read", flow.pending.value)
+            assertEquals(files, shelf.bookFiles())
+
+            flow.pick(file)
+            assertNotNull("Picked while locked", flow.pending.value)
+            flow.cancel()
+            assertNull(flow.message.value)
+        }
+    }
+
+    /** Leaving for the picker can lock the categories. The file of the page's own book shows nothing and still arrives. */
+    @Test fun lockingDoesNotStopTheFileThatWasAskedFor() = checked { shelf, books, novel ->
+        assertNull(shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
+        val unlocked = MutableStateFlow(true)
+        importing(shelf, url, unlocked) { flow ->
+            flow.stage(Uri.fromFile(File(context.cacheDir, "picked.epub").apply { writeBytes(epub) }))
+            unlocked.value = false
+            flow.staging.first { !it }
+            flow.importing.first { !it }
+            assertTrue(shelf.rows(novel).all { shelf.text(it.id) != null })
+        }
+    }
+
+    @Test fun aCancelledImportLeavesNothing() = checked { shelf, books, novel ->
+        val other = SourceShelf.epub(listOf("Longbourn" to "Mr. Bennet."))
+        picking(shelf, books) { flow ->
+            val files = shelf.bookFiles()
+            flow.pick(other)
+            assertEquals("The picked file waits", files.size + 1, shelf.bookFiles().size)
+            flow.cancel()
+            assertNull(flow.pending.value)
+            assertNull(flow.message.value)
+            assertEquals(files, shelf.bookFiles())
+            assertEquals(listOf(novel.url), shelf.sql.query("SELECT url FROM novels") { it.text(0)!! })
+            assertFalse(books.view(url)!!.local)
+        }
+    }
+
+    /** The page tells it, and the next file can still bring the book back. */
+    @Test fun anImportThatFailsOnThePageCanBeTriedAgain() = checked { shelf, books, novel ->
+        picking(shelf, books) { flow ->
+            flow.pick("No book".toByteArray())
+            assertNull((flow.message.value as BookImportMessage.Failed).url)
+
+            shelf.sql.execute("CREATE TRIGGER stop BEFORE INSERT ON chapter_content BEGIN SELECT RAISE(ABORT, 'stop'); END")
+            flow.pick(epub)
+            assertEquals(url, (flow.message.value as BookImportMessage.Failed).url)
+            assertNull(flow.pending.value)
+            assertNull("A file without its text would leave the page empty", shelf.files.original(url))
+            shelf.sql.execute("DROP TRIGGER stop")
+
+            flow.pick(epub)
+            assertNull(flow.message.value)
+            assertTrue(shelf.rows(novel).all { shelf.text(it.id) != null })
+        }
+    }
+
     /** The question said that the Book Locker has another edition. Yes means neither of them. */
     @Test fun aConfirmedDeletionIsAlsoOfTheEditionTheQuestionNamed() = checked { shelf, books, _ ->
         val source = shelf.novel()
@@ -367,9 +613,18 @@ class ImportDownloadTest : AndroidJvmTest() {
         held = null
         assertEquals(BookFileProblem.NOT_FOUND, shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
         held = file.copy(size = file.size + 1)
-        assertEquals(BookFileProblem.FAILED, shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
+        assertEquals(BookFileProblem.DAMAGED, shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
         held = file
-        assertEquals(BookFileProblem.FAILED, shelf.importer.deleteImportDownload(url, books.copyChecks { false }))
+        assertEquals(BookFileProblem.NOT_DELETED, shelf.importer.deleteImportDownload(url, books.copyChecks { false }))
+        for ((status, reason) in listOf<Pair<() -> BookLockerStatus, BookFileProblem>>(
+            { BookLockerStatus(false, 0, 0) } to BookFileProblem.UNAVAILABLE,
+            { throw BookLockerUnavailableException("No storage") } to BookFileProblem.UNAVAILABLE,
+            { throw SyncRemoteException(RemoteFailure.ACCOUNT_UNAVAILABLE, "Refused") } to BookFileProblem.UNAVAILABLE,
+            { throw IOException("No network") } to BookFileProblem.FAILED,
+        )) {
+            answer = status
+            assertEquals(reason, shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))
+        }
         assertNotNull(shelf.files.original(url))
         assertFalse(shelf.rows(novel).any { shelf.text(it.id) == null })
     }

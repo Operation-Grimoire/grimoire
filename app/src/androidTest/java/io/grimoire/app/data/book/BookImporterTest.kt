@@ -300,6 +300,7 @@ class BookImporterTest {
                 )
             },
         )
+        storeTexts(id, "Some words here.", "The end.")
         database.readingHistoryDao().upsert(
             ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = id, novelUrl = old, novelTitle = "A book", chapterUrl = "$old/1", chapterName = "Two", openedAt = 1),
         )
@@ -335,13 +336,22 @@ class BookImporterTest {
         assertEquals(emptyList<File>(), staged())
     }
 
+    /** The text of each chapter in turn, with an [image] in the first one wherever it is listed. Only by it can a file be known as an old book. */
+    private suspend fun storeTexts(novel: Long, vararg texts: String, image: Boolean = false) =
+        database.chapterDao().getChaptersOnce(novel).sortedBy { it.chapterNumber }.zip(texts).forEach { (row, text) ->
+            val pages = listOfNotNull(PageContent.Text(text), PageContent.Image("local://epub-image").takeIf { image && text == texts.first() })
+            database.chapterDao().setDownloadedContent(row.id, encodeChapterContent(pages.mapIndexed { page, content -> NovelPage(page, content) }), 3)
+        }
+
     /** A book as it was stored before books were keyed by their file: a row for every entry of the reading order. */
-    private suspend fun old(author: String? = "Author", read: Int = -1, titles: List<String> = listOf("One", "Two", "One"), words: List<Int> = listOf(3, 2, 3)): NovelEntity {
+    private suspend fun old(author: String? = "Author", read: Int = -1, illustrated: Boolean = false): NovelEntity {
+        val titles = listOf("One", "Two", "One")
         val url = "epub:${UUID.randomUUID()}"
         val id = database.novelDao().upsert(NovelEntity(sourceId = LOCAL_SOURCE_ID, url = url, title = "A book", author = author, favorite = true))
         database.chapterDao().insertAll(titles.mapIndexed { n, name ->
-            ChapterEntity(novelId = id, url = "$url/$n", name = name, chapterNumber = n + 1f, read = n == read, wordCount = words[n], downloadStatus = 3)
+            ChapterEntity(novelId = id, url = "$url/$n", name = name, chapterNumber = n + 1f, read = n == read, downloadStatus = 3)
         })
+        storeTexts(id, "Some words here.", "The end.", "Some words here.", image = illustrated)
         return database.novelDao().getById(id)!!
     }
 
@@ -394,7 +404,7 @@ class BookImporterTest {
     }
 
     @Test fun illustrationsAndCoverFollowTheBook() = runBlocking {
-        val before = old()
+        val before = old(illustrated = true)
         images.saveLocalImages(before.id, "${before.url}/0", listOf(1 to { PNG }))
         val file = epub(illustrated = true)
         val keyed = import(file)
@@ -568,6 +578,7 @@ class BookImporterTest {
                 )
             },
         )
+        storeTexts(id, "Some words here.", "The end.")
         database.readingHistoryDao().upsert(
             ReadingHistoryEntity(sourcePackage = LOCAL_PKG, novelId = id, novelUrl = old, novelTitle = "Book", chapterUrl = "$old/1", chapterName = "Chapter 2", openedAt = 1),
         )

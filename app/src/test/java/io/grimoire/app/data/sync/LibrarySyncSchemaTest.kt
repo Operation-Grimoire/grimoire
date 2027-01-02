@@ -69,6 +69,17 @@ class LibrarySyncSchemaTest {
         assertNull(database.roomAccepts())
     }
 
+    @Test fun openingAnExisting46AddsThePlaceStampOnceWithoutChangingTheBaseline() {
+        SYNC_SCHEMA_CALLBACK.onCreate(database.support)
+        database.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN progressHlc")
+        database.sql.execute("INSERT INTO sync_chapter_states(id,novelId,chapterUrl,read,progress,seq,hlc,generation) " +
+            "VALUES('chapter','novel','/1',0,0.1,3,'9:0:dev_a',1)")
+        repeat(2) { SYNC_SCHEMA_CALLBACK.onOpen(database.support) }
+        assertEquals(listOf("9:0:dev_a"), database.sql.query(
+            "SELECT hlc FROM sync_chapter_states WHERE progressHlc IS NULL AND progress=0.1",
+        ) { it.text(0) })
+    }
+
     @Test fun theMigrationCanRunAgain() {
         MIGRATION_36_37.migrate(database.support)
         val once = database.schema()
@@ -80,7 +91,7 @@ class LibrarySyncSchemaTest {
         MIGRATION_36_37.migrate(database.support)
         // As version 37 had it, with a chapter read and an edit on its way.
         database.sql.execute("DROP TABLE sync_resumes")
-        for (column in listOf("chapterTitle", "chapterNumber", "readingAt")) database.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN $column")
+        for (column in listOf("chapterTitle", "chapterNumber", "readingAt", "progressHlc")) database.sql.execute("ALTER TABLE sync_chapter_states DROP COLUMN $column")
         database.sql.execute("INSERT INTO sync_chapter_states VALUES ('chp_1', 'nvl_1', '/c/1', 1, 9, NULL, NULL, 3, '9:0:dev_a', 1)")
         database.sql.execute("INSERT INTO sync_outbox (kind, record, edit, hlc) VALUES ('NOVEL', 'nvl_1', '{}', '9:0:dev_a')")
         database.sql.execute("INSERT INTO sync_state (id, account, deviceId, cursor, fullResync, generation) VALUES (1, 'owner', 'dev_a', 'c9', 0, 3)")
@@ -88,7 +99,7 @@ class LibrarySyncSchemaTest {
 
         MIGRATION_37_38.migrate(database.support)
 
-        assertEquals(listOf("chp_1|nvl_1|/c/1|1|9|null|null|3|9:0:dev_a|1|null|null|null"), database.rows("sync_chapter_states"))
+        assertEquals(listOf("chp_1|nvl_1|/c/1|1|9|null|null|3|9:0:dev_a|1|null|null|null|null"), database.rows("sync_chapter_states"))
         assertEquals(queued, database.rows("sync_outbox"))
         assertEquals(emptyList<String>(), database.rows("sync_resumes"))
         // The resumes and labels the account already has come with a full pull, before anything fills their place.

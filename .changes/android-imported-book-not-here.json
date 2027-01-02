@@ -1,0 +1,10 @@
+{
+  "android": [
+    {"category": "fix", "text": "The page of an imported book that isn’t on this device can now offer to sign in or import the file, instead of staying empty."},
+    {"category": "fix", "text": "When a download was not deleted, the app now tells a different file or an unavailable Book Locker apart from a failed connection."},
+    {"category": "fix", "text": "A newly imported file no longer takes over the marks and history of an older import with the same title whose text was cleared."},
+    {"category": "fix", "text": "While hidden categories are locked, the message after an import no longer tells whether the book was already in your library."},
+    {"category": "fix", "text": "The preview of a file to import now closes when hidden categories lock."}
+  ],
+  "desktop": []
+}

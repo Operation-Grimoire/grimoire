@@ -8,4 +8,6 @@
     <string name="source_book_no_space">Kosongkan sebagian ruang di perangkat ini lalu coba lagi.</string>
     <string name="book_locker_auto_download">Unduh buku Book Locker secara otomatis</string>
     <string name="book_locker_auto_download_full">Unduhan otomatis berhenti. Perangkat ini hampir penuh.</string>
+    <string name="book_not_here">Buku ini tidak ada di perangkat ini.</string>
+    <string name="book_import_file">Impor file</string>
 </resources>

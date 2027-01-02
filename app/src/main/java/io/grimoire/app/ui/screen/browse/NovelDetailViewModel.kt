@@ -86,6 +86,7 @@ import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.serving
 import io.grimoire.app.extension.InstallState
 import io.grimoire.app.extension.repo.ExtensionItem
+import io.grimoire.app.ui.screen.library.BookImportFlow
 import io.grimoire.app.ui.screen.updates.text
 import io.grimoire.app.ui.screen.webview.SOURCE_LOGIN_RESULT_KEY
 import io.grimoire.app.util.AppLocale
@@ -1240,6 +1241,14 @@ class NovelDetailViewModel @Inject constructor(
             if (problem != null) _exportEvent.value = ExportEvent.Error(localizedContext.getString(problem.messageRes))
         }
     }
+
+    /** Files picked on the page of an import that is not here. Another book goes into the library as usual. */
+    internal val bookImport = BookImportFlow(
+        viewModelScope, bookImporter, access,
+        asked = novelUrl, onStored = { locker.localChanged(LOCAL_SOURCE_ID, it) },
+    )
+
+    override fun onCleared() = bookImport.cancel()
 
     private val _damagedEdition = MutableStateFlow<String?>(null)
     internal val damagedEdition = _damagedEdition.asStateFlow()

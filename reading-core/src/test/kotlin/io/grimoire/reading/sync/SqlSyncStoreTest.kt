@@ -190,6 +190,24 @@ class SqlSyncStoreTest {
         assertEquals(6, kept.size)
     }
 
+    @Test fun onlyAChangedFractionStartsANewPlaceStamp() = runBlocking {
+        val first = SyncRecord.ChapterState("chapter", novel, "/c/1", false, progress = ChapterProgress(.1), seq = 1, hlc = stamp)
+        suspend fun saved(record: SyncRecord.ChapterState, generation: Long = 1): Hlc {
+            store.transaction { put(record, generation) }
+            return store.database.transaction { sql ->
+                sql.query("SELECT COALESCE(progressHlc, hlc) FROM sync_chapter_states") { decodeHlc(it.text(0)!!) }.single()
+            }
+        }
+        assertEquals(stamp, saved(first))
+        val mark = first.copy(read = true, seq = 2, hlc = stamp.after(device))
+        assertEquals(stamp, saved(mark))
+        val title = mark.copy(chapterTitle = "New", seq = 3, hlc = mark.hlc.after(device))
+        assertEquals(stamp, saved(title, generation = 2))
+        val back = title.copy(progress = ChapterProgress(0.0), seq = 4, hlc = title.hlc.after(device))
+        assertEquals(back.hlc, saved(back, generation = 2))
+        assertEquals(back.hlc, saved(back.copy(read = false, seq = 5, hlc = back.hlc.after(device)), generation = 2))
+    }
+
     @Test fun recordsLeaveOneByOneOrByGeneration() = runBlocking {
         val records = List(3) { SyncRecord.Category("category$it", "Category $it", it, false, it + 1L, stamp) } +
             SyncRecord.Novel(novel, 7, "/n/1", true, 1, seq = 9, hlc = stamp) +

@@ -2,14 +2,13 @@ package io.grimoire.app.ui.screen.library
 
 import io.grimoire.app.ui.component.shownName
 import io.grimoire.app.ui.component.launchPicker
+import io.grimoire.app.ui.component.rememberBookPicker
 import io.grimoire.app.ui.tour.tourTarget
 import io.grimoire.app.ui.tour.TourKey
 import io.grimoire.ui.icon.*
 import android.net.Uri
 import io.grimoire.app.data.book.BOOK_MIME_TYPES
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -127,11 +126,11 @@ fun LibraryScreen(
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val badges by viewModel.badges.collectAsStateWithLifecycle()
     val epubSourceIds by viewModel.epubSourceIds.collectAsStateWithLifecycle()
-    val staging by viewModel.staging.collectAsStateWithLifecycle()
-    val importing by viewModel.importing.collectAsStateWithLifecycle()
-    val writingImport by viewModel.writingImport.collectAsStateWithLifecycle()
-    val pendingImport by viewModel.pendingImport.collectAsStateWithLifecycle()
-    val importMessage by viewModel.importMessage.collectAsStateWithLifecycle()
+    val staging by viewModel.bookImport.staging.collectAsStateWithLifecycle()
+    val importing by viewModel.bookImport.importing.collectAsStateWithLifecycle()
+    val writingImport by viewModel.bookImport.writing.collectAsStateWithLifecycle()
+    val pendingImport by viewModel.bookImport.pending.collectAsStateWithLifecycle()
+    val importMessage by viewModel.bookImport.message.collectAsStateWithLifecycle()
     val cloudBooks by viewModel.cloudBooks.collectAsStateWithLifecycle()
     val queuedDownloads by viewModel.downloads.pending.collectAsStateWithLifecycle()
     val cloudProblem by viewModel.cloudProblem.collectAsStateWithLifecycle()
@@ -218,16 +217,12 @@ fun LibraryScreen(
         onDispose { onOverlayActiveChange(false) }
     }
 
-    val bookPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri: Uri? ->
-        if (uri != null) viewModel.stageBook(uri)
-    }
+    val bookPicker = rememberBookPicker(viewModel.bookImport::stage)
 
     val externalBookUri by pendingBookUri.collectAsStateWithLifecycle()
     LaunchedEffect(externalBookUri) {
         val uri = externalBookUri ?: return@LaunchedEffect
-        viewModel.stageBook(uri)
+        viewModel.bookImport.stage(uri)
         onBookUriHandled()
     }
 
@@ -235,22 +230,18 @@ fun LibraryScreen(
     val currentOnNovelClick by rememberUpdatedState(onNovelClick)
     LaunchedEffect(importMessage) {
         when (val message = importMessage) {
-            is LibraryImportMessage.Imported -> {
+            is BookImportMessage.Imported -> {
                 val result = snackbarHostState.showSnackbar(
-                    when {
-                        message.alreadyInLibrary -> resources.getString(R.string.library_import_already_added)
-                        message.title == null -> resources.getString(R.string.content_description_in_library)
-                        else -> resources.getString(R.string.library_import_added, message.title)
-                    },
+                    message.text(resources),
                     actionLabel = resources.getString(R.string.action_open),
                     duration = SnackbarDuration.Short,
                 )
-                viewModel.consumeImportMessage()
+                viewModel.bookImport.consumeMessage()
                 if (result == SnackbarResult.ActionPerformed) currentOnNovelClick(LOCAL_PKG, message.url, LOCAL_SOURCE_ID)
             }
-            is LibraryImportMessage.Failed -> {
+            is BookImportMessage.Failed -> {
                 snackbarHostState.showSnackbar(message.text)
-                viewModel.consumeImportMessage()
+                viewModel.bookImport.consumeMessage()
             }
             null -> Unit
         }
@@ -530,8 +521,8 @@ fun LibraryScreen(
             staged = pendingImport,
             importing = importing,
             canLeave = !writingImport,
-            onConfirm = viewModel::confirmImport,
-            onDismiss = { if (staging) viewModel.cancelStaging() else viewModel.cancelImport() },
+            onConfirm = viewModel.bookImport::confirm,
+            onDismiss = { if (staging) viewModel.bookImport.cancelStaging() else viewModel.bookImport.cancel() },
         )
     }
 
