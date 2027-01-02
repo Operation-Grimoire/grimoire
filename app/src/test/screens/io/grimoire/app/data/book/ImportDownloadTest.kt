@@ -577,6 +577,27 @@ class ImportDownloadTest : AndroidJvmTest() {
         }
     }
 
+    /** The lock closes the preview of the first one, so the second can be picked while that is written. */
+    @Test fun aFilePickedDuringAnImportComesAfterIt() = checked { shelf, _, _ ->
+        val (one, two) = listOf("One", "Two").map { SourceShelf.epub(listOf(it to "Some text.")) }
+        val unlocked = MutableStateFlow(true)
+        importing(shelf, asked = null, unlocked) { flow ->
+            flow.pick(one)
+            val first = flow.pending.value!!.url
+            flow.confirm()
+            flow.writing.first { it }
+            unlocked.value = false
+            flow.pending.first { it == null }
+            flow.pick(two)
+            assertEquals("epub:sha256:" + LocalBooks.sha256(two.inputStream()), flow.pending.value?.url)
+            val novel = shelf.database.novelDao().getBySourceUrl(LOCAL_SOURCE_ID, first)!!
+            assertTrue(shelf.rows(novel).all { shelf.text(it.id) != null })
+            flow.confirm()
+            flow.importing.first { !it }
+            assertTrue(shelf.database.novelDao().getBySourceUrl(LOCAL_SOURCE_ID, (flow.message.value as BookImportMessage.Imported).url)!!.id != novel.id)
+        }
+    }
+
     /** Leaving for the picker can lock the categories. The file of the page's own book shows nothing and still arrives. */
     @Test fun lockingDoesNotStopTheFileThatWasAskedFor() = checked { shelf, books, novel ->
         assertNull(shelf.importer.deleteImportDownload(url, books.copyChecks { it == "owner" }))

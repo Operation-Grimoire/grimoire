@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal sealed interface BookImportMessage {
@@ -83,6 +84,8 @@ internal class BookImportFlow(
         _staging.value = true
         val open = access.unlocked.value
         stagingJob = scope.launch {
+            // A lock closes the preview of a book that is still being written. The next file waits for it.
+            _importing.first { !it }
             importer.stage(uri).fold(
                 onSuccess = {
                     // Locked while it was read.
