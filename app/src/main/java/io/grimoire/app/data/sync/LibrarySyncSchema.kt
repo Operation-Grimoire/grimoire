@@ -183,5 +183,16 @@ internal val SYNC_SCHEMA_CALLBACK = object : RoomDatabase.Callback() {
     override fun onCreate(db: SupportSQLiteDatabase) {
         LibrarySyncSchema.statements.forEach(db::execSQL)
         db.execSQL(LOCKER_FILES)
+        LockerMarks.install(SupportSyncSql(db))
+    }
+
+    override fun onOpen(db: SupportSQLiteDatabase) {
+        db.beginTransaction()
+        try {
+            LockerMarks.update(SupportSyncSql(db))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 }

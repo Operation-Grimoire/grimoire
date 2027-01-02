@@ -36,9 +36,10 @@ internal suspend fun protectedChapterPlan(
     existing: List<ChapterEntity>,
     fetched: List<Chapter>,
     past: Ledger,
+    oldPlaces: Set<Long> = emptySet(),
     evidence: suspend (List<Long>) -> Map<Long, StoredEvidence> = { emptyMap() },
 ): ProtectedChapterPlan {
-    val ordinary = planChapterRefresh(novelId, existing, fetched)
+    val ordinary = planChapterRefresh(novelId, existing, fetched, oldPlaces)
     val before = existing.map { it.asStoredRow() }
     val listed = fetched.mapIndexed { index, chapter -> chapter.row(index) }
     val pages = (fetched as? FetchedChapterList)?.pages

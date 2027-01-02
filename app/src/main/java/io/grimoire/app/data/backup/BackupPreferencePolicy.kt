@@ -1,6 +1,7 @@
 package io.grimoire.app.data.backup
 
 import io.grimoire.app.data.local.SOURCE_ID_MIGRATION_KEY_PREFIX
+import io.grimoire.app.data.preferences.AUTO_DOWNLOAD_LOCKER_BOOKS
 import io.grimoire.app.data.preferences.AUTO_UPLOAD_SOURCE_BOOKS
 import io.grimoire.app.data.preferences.CLOUD_INTRO_SEEN_KEY
 import io.grimoire.app.data.preferences.DOWNLOAD_PROBLEMS_KEY
@@ -48,6 +49,7 @@ internal val deviceOnlyPreferences = localExtensionPreferences + setOf(
     DOWNLOAD_PROBLEMS_KEY,
     READING_HISTORY_CLEARED_AT_KEY,
     AUTO_UPLOAD_SOURCE_BOOKS,
+    AUTO_DOWNLOAD_LOCKER_BOOKS,
     CLOUD_INTRO_SEEN_KEY,
 )
 

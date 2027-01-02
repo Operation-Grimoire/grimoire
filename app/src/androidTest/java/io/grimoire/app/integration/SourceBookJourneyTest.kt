@@ -476,7 +476,7 @@ class SourceBookJourneyTest {
             tap("Cancel")
         }
         assertEquals("Another file in the cloud is no copy of this one", BookLockerSync.DeleteWarning.OTHER_EDITION,
-            bindings.bookImporter().deleteSourceDownload(id, url, own, copies = copies))
+            bindings.bookImporter().deleteSourceDownload(id, url, own, copies = copies)?.warning)
         assertNull(bindings.bookImporter().deleteSourceDownload(id, url, own, confirmed = true, copies = copies))
         sync()
         assertEquals(mine.values.toList(), marks(novel).values.toList())

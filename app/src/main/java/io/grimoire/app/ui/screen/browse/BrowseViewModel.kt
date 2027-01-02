@@ -425,7 +425,8 @@ internal class GlobalSearch(
         searchGeneration++
         searchJob?.cancel()
         extendJob?.cancel()
-        retryJobs.values.forEach { it.cancel() }
+        // A retry that ends at once takes itself out of the map.
+        retryJobs.values.toList().forEach { it.cancel() }
         retryJobs.clear()
     }
 

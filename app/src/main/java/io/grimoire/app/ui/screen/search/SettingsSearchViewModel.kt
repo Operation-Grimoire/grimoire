@@ -12,6 +12,7 @@ import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.AccountSyncState
 import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.ui.screen.settings.account.hasBookLocker
 import io.grimoire.app.ui.screen.settings.account.showSaveSourceBooks
 import io.grimoire.app.auth.github.GitHubAuthRepository
 import io.grimoire.app.domain.auth.HiddenCategoriesAuthManager
@@ -51,8 +52,8 @@ internal class SettingsSearchViewModel @Inject constructor(
 
     private val met = combine(
         accountSync.state, hiddenCategories.hasPin, hiddenCategories.isUnlocked, extensionAccount,
-        showSaveSourceBooks(accountSync.state, bookLocker, library.autoUploadSourceBooks.changes()),
-    ) { sync, hasPin, unlocked, account, sourceBooks ->
+        combine(showSaveSourceBooks(accountSync.state, bookLocker, library.autoUploadSourceBooks.changes()), bookLocker.accountStorage, ::Pair),
+    ) { sync, hasPin, unlocked, account, (sourceBooks, locker) ->
         val signedIn = sync.account as? AccountState.SignedIn
         metNeeds(
             dynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
@@ -60,6 +61,7 @@ internal class SettingsSearchViewModel @Inject constructor(
             signedIn = signedIn != null,
             extensionSyncAvailable = extensionSearchAvailable(account, sync),
             sourceBooks = sourceBooks,
+            lockerBooks = hasBookLocker(sync, locker),
             hasPin = hasPin,
             unlocked = unlocked,
         )

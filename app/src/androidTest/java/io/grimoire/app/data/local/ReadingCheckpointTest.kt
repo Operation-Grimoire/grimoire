@@ -189,7 +189,7 @@ class ReadingCheckpointTest {
         assertNull(dao.read(key)); assertNull(dao.read(key.copy(url = "/missing")))
     }
 
-    @Test fun actualDb34ExpansionIsAtomicAndPreservesSchemaBodyProgressAndDownloadState() = runBlocking<Unit> {
+    @Test fun actualDb34ExpansionIsAtomicAndPreservesSchemaBodyViewportAndDownloadState() = runBlocking<Unit> {
         context.getDatabasePath(name).parentFile!!.mkdirs()
         val definitions: List<String>
         SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { raw ->
@@ -210,10 +210,11 @@ class ReadingCheckpointTest {
         db.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READONLY).use { raw ->
             assertEquals(34, raw.version)
+            raw.rawQuery("SELECT readProgress FROM chapters WHERE id=1", null).use { it.moveToFirst(); assertEquals(0.625, it.getDouble(0), 0.0) }
             raw.rawQuery("SELECT count(*) FROM sqlite_master WHERE name='reading_checkpoints'", null).use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
         }
         open(); assertEquals(46, db.openHelper.writableDatabase.version)
-        assertEquals(metadata, db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
+        assertEquals(metadata.copy(readProgress = 0f), db.chapterDao().getByUrl(1, key.url)); assertEquals(legacy, db.chapterDao().getContent(1))
         assertEquals("receipt", db.chapterDownloadStateDao().find(1)!!.committedAttemptId)
         assertEquals("cache", db.chapterDownloadStateDao().find(1)!!.cacheRevision); assertNull(dao.read(key))
         val after = db.openHelper.readableDatabase.query("SELECT sql FROM sqlite_master WHERE tbl_name NOT IN ('chapter_holds','chapter_addresses','reading_history','library_updates') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT IN ('reading_checkpoints','room_master_table','update_issues','task_log','kept_places','read_requests','novel_files','book_locker_files','source_chapter_identities','epub_numbers','numbered_marks','numbered_mark_answered','extension_origins','extension_pending','index_sync_mark_action_chapters_chapter','checkpoint_chapter_identity','checkpoint_novel_identity','reading_states','reading_state_receipts','reading_state_legacy','reading_state_chapter_identity','reading_state_novel_identity') AND name NOT LIKE 'sync!_%' ESCAPE '!' ORDER BY name").use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }

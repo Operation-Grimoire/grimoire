@@ -10,6 +10,7 @@ import io.grimoire.app.data.preferences.LibraryPreferences
 import io.grimoire.app.data.sync.AccountBookLocker
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.BookLockerUsage
+import io.grimoire.app.data.sync.LockerDownloads
 import io.grimoire.app.data.sync.NetworkState
 import io.grimoire.app.data.sync.SyncNetwork
 import io.grimoire.app.data.sync.SyncStatus
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -78,6 +81,12 @@ internal fun showSaveSourceBooks(
 ) { account, _, on -> account to on }
     .mapLatest { (account, on) -> account != null && (on || locker.takesSourceBooks(account)) }
 
+/** Whether the signed-in account has a Book Locker. Until the service says that it has none, it has. */
+internal fun hasBookLocker(state: AccountSyncState, locker: AccountBookLocker?): Boolean {
+    val subject = (state.account as? AccountState.SignedIn)?.account?.subject ?: return false
+    return locker == null || locker.account != subject || locker.enabled || locker.paused
+}
+
 /** Turning it off needs nothing. Turning it on needs a Book Locker and a library that syncs. */
 internal fun canSwitchSaveSourceBooks(on: Boolean, usage: BookLockerUsage?, state: AccountSyncState): Boolean =
     on || usage != null && !state.libraryChoice
@@ -93,6 +102,7 @@ class AccountSettingsViewModel @Inject constructor(
     private val syncNetwork: SyncNetwork,
     private val library: LibraryPreferences,
     offers: ExtensionOfferAccess,
+    downloads: dagger.Lazy<LockerDownloads>,
 ) : ViewModel() {
     internal val offerAccess = offers.state
     val state: StateFlow<AccountSyncState> = sync.state
@@ -106,6 +116,21 @@ class AccountSettingsViewModel @Inject constructor(
 
     fun setAutoUpload(value: Boolean) {
         viewModelScope.launch { library.autoUploadSourceBooks.set(value) }
+    }
+
+    /** "Download Book Locker books automatically". Null where there is no Book Locker to download from. */
+    val autoDownload: StateFlow<Boolean?> =
+        combine(sync.state, bookLocker.accountStorage, library.autoDownloadLockerBooks.changes()) { state, locker, on ->
+            on.takeIf { hasBookLocker(state, locker) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** Automatic downloads stopped, because this device is almost full. */
+    val isAlmostFull: StateFlow<Boolean> = flow { emitAll(downloads.get().isAlmostFull) }
+        // What an open lock showed does not come back with the page.
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000, replayExpirationMillis = 0), false)
+
+    fun setAutoDownload(value: Boolean) {
+        viewModelScope.launch { library.autoDownloadLockerBooks.set(value) }
     }
 
     val bookLockerUsage: StateFlow<BookLockerUsage?> = combine(

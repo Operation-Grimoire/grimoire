@@ -360,9 +360,16 @@ class LibrarySyncServiceTest {
         phone.synced()
         computer.exec("UPDATE chapters SET read = 0 WHERE id = 1")
         phone.waitForLaterEditThan(computer)
+        val sql = phone.database.sql
+        val before = LibraryMirror.maxChangeId(sql)
         val tap = System.currentTimeMillis()
         phone.exec("UPDATE chapters SET read = 1, firstReadAt = ? WHERE id > 1", tap)
         phone.exec("INSERT OR REPLACE INTO read_requests (chapterId, read, at) SELECT id, 1, ? FROM chapters", tap)
+        // As in the app, the tap has its stamp at once: a later answer of the service must not move it.
+        LibraryMirror.recordMarkAction(
+            sql, phone.novelRow(1), true, listOf(1L to false, 2L to true, 3L to true), before + 1, LibraryMirror.maxChangeId(sql),
+            atMillis = tap, clock = phone.time,
+        )
         computer.waitForLaterEditThan(phone)
         phone.synced()
         computer.exec("UPDATE chapters SET readProgress = 0.8 WHERE id = 1")
@@ -903,6 +910,7 @@ class LibrarySyncServiceTest {
             phone.exec("UPDATE novels SET favorite=1")
             phone.synced()
             removed.sweep()
+            if (enabled) for (url in urls) assertTrue(locker.download(url))
             for ((i, url) in urls.withIndex()) {
                 assertEquals("This is a book ${i + 1}.", files.original(url)?.readText())
             }

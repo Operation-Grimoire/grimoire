@@ -181,8 +181,8 @@ internal fun shouldKeepExistingList(
     losesTooMuch(existingCount, deleteCount, ofReader, readerLoses)
 
 /** The reader read this chapter, began it, or has it downloaded or in the download queue. */
-internal val ChapterEntity.hasReaderState: Boolean
-    get() = read || firstReadAt != null || readProgress > 0f || downloadStatus != 0
+internal fun ChapterEntity.hasReaderState(oldPlaces: Set<Long>): Boolean =
+    read || firstReadAt != null || readProgress > 0f || id in oldPlaces || downloadStatus != 0
 
 // Stored as update issues, and translated by exact match in UpdateIssuesScreen.
 internal const val ISSUE_NO_CHAPTERS = "Source returned no chapters — kept the existing list"
@@ -296,7 +296,9 @@ internal class ChapterRefreshPlan(
 internal class NewChapter(val row: ChapterEntity, val unlocked: Boolean)
 
 /** Decides what [fetched] changes for a novel with the rows [existing]. Pure. */
-internal fun planChapterRefresh(novelId: Long, existing: List<ChapterEntity>, fetched: List<Chapter>): ChapterRefreshPlan {
+internal fun planChapterRefresh(
+    novelId: Long, existing: List<ChapterEntity>, fetched: List<Chapter>, oldPlaces: Set<Long> = emptySet(),
+): ChapterRefreshPlan {
     val merge = matchChapters(existing, fetched)
     val plan = buildReconcilePlan(novelId, existing, fetched, merge)
     val deleted = plan.deleteIds.toHashSet()
@@ -304,8 +306,8 @@ internal fun planChapterRefresh(novelId: Long, existing: List<ChapterEntity>, fe
     val listed = fetched.distinctBy { it.url to it.name }.size
     val refused = shouldKeepExistingList(
         existing.size, listed, deleted.size,
-        ofReader = existing.count { it.hasReaderState },
-        readerLoses = existing.count { it.id in deleted && it.hasReaderState },
+        ofReader = existing.count { it.hasReaderState(oldPlaces) },
+        readerLoses = existing.count { it.id in deleted && it.hasReaderState(oldPlaces) },
     )
     val refusal = when {
         !refused -> null

@@ -76,6 +76,7 @@ import io.grimoire.app.ui.settings.titleText
 import io.grimoire.ui.component.sheet.SheetTitle
 import io.grimoire.ui.component.sheet.sheetListItemColors
 import io.grimoire.ui.icon.AccountCircle
+import io.grimoire.ui.icon.CloudDownload
 import io.grimoire.ui.icon.CloudUpload
 import io.grimoire.ui.icon.AppIcons
 import io.grimoire.ui.icon.CheckCircle
@@ -108,6 +109,8 @@ fun AccountSettingsScreen(
     val bookLockerUsage by viewModel.bookLockerUsage.collectAsState()
     val showSaveSourceBooks by viewModel.showSaveSourceBooks.collectAsState()
     val autoUpload by viewModel.autoUploadSourceBooks.collectAsState()
+    val autoDownload by viewModel.autoDownload.collectAsState()
+    val isAlmostFull by viewModel.isAlmostFull.collectAsState()
     val offerAccess by viewModel.offerAccess.collectAsState()
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
 
@@ -121,6 +124,9 @@ fun AccountSettingsScreen(
         showSaveSourceBooks = showSaveSourceBooks,
         autoUpload = autoUpload,
         onAutoUpload = viewModel::setAutoUpload,
+        autoDownload = autoDownload,
+        isAlmostFull = isAlmostFull,
+        onAutoDownload = viewModel::setAutoDownload,
         offerAccess = offerAccess,
         onNavigateBack = onNavigateBack,
         onSignIn = viewModel::signIn,
@@ -167,6 +173,10 @@ internal fun AccountSettingsContent(
     showSaveSourceBooks: Boolean = false,
     autoUpload: Boolean = false,
     onAutoUpload: (Boolean) -> Unit = {},
+    /** Null without the switch. */
+    autoDownload: Boolean? = null,
+    isAlmostFull: Boolean = false,
+    onAutoDownload: (Boolean) -> Unit = {},
     offerAccess: OfferAccess? = null,
     now: Instant? = null,
     zone: ZoneId? = null,
@@ -225,6 +235,9 @@ internal fun AccountSettingsContent(
                     showSaveSourceBooks = showSaveSourceBooks,
                     autoUpload = autoUpload,
                     onAutoUpload = onAutoUpload,
+                    autoDownload = autoDownload,
+                    isAlmostFull = isAlmostFull,
+                    onAutoDownload = onAutoDownload,
                     offerAccess = offerAccess,
                     onSyncNow = onSyncNow,
                     onTakeLibrary = onTakeLibrary,
@@ -301,6 +314,9 @@ private fun SignedInBody(
     showSaveSourceBooks: Boolean,
     autoUpload: Boolean,
     onAutoUpload: (Boolean) -> Unit,
+    autoDownload: Boolean?,
+    isAlmostFull: Boolean,
+    onAutoDownload: (Boolean) -> Unit,
     offerAccess: OfferAccess?,
     onSyncNow: () -> Unit,
     onTakeLibrary: (String) -> Unit,
@@ -376,6 +392,15 @@ private fun SignedInBody(
             subtitle = stringResource(R.string.source_book_imports_saved),
             icon = AppIcons.CloudUpload,
             enabled = canSwitchSaveSourceBooks(autoUpload, bookLockerUsage, state),
+        )
+    }
+    if (autoDownload != null) {
+        SettingsSwitchRow(
+            entry = SettingEntry.DownloadLockerBooks,
+            checked = autoDownload,
+            onCheckedChange = onAutoDownload,
+            subtitle = if (isAlmostFull) stringResource(R.string.book_locker_auto_download_full) else null,
+            icon = AppIcons.CloudDownload,
         )
     }
     if (extensionSync != null && choices != null) {

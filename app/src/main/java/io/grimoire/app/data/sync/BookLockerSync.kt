@@ -1,8 +1,15 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.book.BookImportFailure
+import io.grimoire.app.data.book.BookNotWantedException
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.book.bookImportFailure
 import io.grimoire.app.data.book.newSourceFile
+import io.grimoire.app.data.book.repairFailure
+import io.grimoire.reading.sync.BookFetchResult
+import io.grimoire.reading.sync.BookFetchRule
+import io.grimoire.reading.sync.BookNotWrittenException
+import io.grimoire.reading.sync.BookRest
 import io.grimoire.reading.sync.BookFileChangedException
 import io.grimoire.reading.sync.BookTransferException
 import io.grimoire.reading.sync.SyncFeatures
@@ -33,12 +40,20 @@ import io.grimoire.reading.sync.SyncReport
 import io.grimoire.reading.sync.SyncSession
 import io.grimoire.reading.sync.SyncSqlDatabase
 import io.grimoire.reading.sync.SyncSql
+import io.grimoire.reading.sync.WantedBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,6 +88,12 @@ enum class BookFileProblem(val pause: SyncPause? = null) {
 
     /** The bytes were not the book's file. Nothing was kept. */
     DAMAGED,
+
+    /** The book's file, but no EPUB that can be read. */
+    UNREADABLE,
+
+    /** An EPUB without any text. */
+    NO_TEXT,
 
     /** The network or the service failed: it is tried again later. */
     FAILED;
@@ -131,6 +152,8 @@ data class BookFileView(
     val resumeTitle: String? = null,
     val uploadPending: Boolean = false,
     val hasResume: Boolean = false,
+    /** The download began by itself: a tap takes it over. */
+    val byItself: Boolean = false,
 ) {
     /** The book came from sync and its file is not here yet: it can be downloaded. */
     val cloudOnly get() = !local && inCloud
@@ -162,7 +185,7 @@ interface SyncedBookFiles {
  *   without a file, whose original is here, goes up once, then a `putNovel` with its
  *   file is queued so the service keeps it. Nothing goes when the account's locker is off.
  *   A file that fails waits; nothing it does holds back the library's sync.
- * - **Download**, when asked ([download]): the file of a book that came from sync goes to
+ * - **Download**, when asked ([download]) or by itself ([fetchByItself], see [LockerDownloads]): the file of a book that came from sync goes to
  *   its place among the originals only once its size and hash check, then
  *   [imported] makes the book readable from it.
  * - **Remove from cloud** ([removeFromCloud]): the Book Locker's copy goes. The copy here
@@ -193,6 +216,8 @@ class BookLockerSync(
     private val signedInAccount: () -> String? = { session()?.accountId },
     /** Shared with the picker. [imported] runs with this lock already held. */
     private val fileChanges: Mutex = Mutex(),
+    /** As [imported] and [sourceImported], for a download that began by itself. It asks [Unasked.isWanted] where it writes. */
+    private val importedByItself: suspend (Long, String, File, NovelFile, (SyncSql) -> Boolean) -> Result<*> = { _, _, _, _, _ -> error("No importer") },
 ) : SyncedBookFiles {
     private val _transfers = MutableStateFlow<Map<String, BookTransfer>>(emptyMap())
 
@@ -213,6 +238,9 @@ class BookLockerSync(
     private val cloudRemovalLock = Mutex()
 
     private fun touched() = _version.update { it + 1 }
+
+    /** Why a book did not come by itself was noted after its transfer had ended: its page reads that now. */
+    internal fun fetchFailed() = touched()
 
     /** Whether the account's Book Locker took files when last asked; null before it was. */
     @Volatile private var enabled: Boolean? = null
@@ -398,7 +426,9 @@ class BookLockerSync(
                 if (source) it.format == "epub" && local?.favorite == true && record.inLibrary && !deleted
                 else !deleted && it.sha256 == key?.sha256
             }
-            val transfer = transfers.value[if (source) id else novelUrl]
+            val moving = transfers.value[if (source) id else novelUrl]
+            val transfer = moving ?: cloud?.takeIf { account != null && original(if (source) local?.file.orEmpty() else novelUrl) == null }
+                ?.let { LockerMarks.problem(sql, id, it.sha256) }?.let { BookTransfer.Failed(it, upload = false) }
             if (source && (local == null || local.hidden && !unlocked() ||
                     local.hash == null && cloud == null && record?.file == null && transfer == null)) return@transaction null
             val hash = local?.hash ?: key?.sha256
@@ -414,7 +444,7 @@ class BookLockerSync(
                     listOf(LOCAL_SOURCE_ID, novelUrl),
                 ) { true }.isNotEmpty()
             }
-            val resume = if (source && cloud != null && !here) records.resume(id) else null
+            val resume = if (cloud != null && !here) records.resume(id) else null
             val chapter = resume?.let { records.chapterState(it.chapterId) }
             // No complete chapter list yet. A finished opening may advance or wrap,
             // so it can be named only if Continue would stay on the opening itself. What another edition
@@ -434,6 +464,7 @@ class BookLockerSync(
                 resumeNumber = (resume?.chapterNumber ?: chapter?.chapterNumber).takeIf { known },
                 resumeTitle = (resume?.chapterTitle ?: chapter?.chapterTitle).takeIf { known },
                 uploadPending = uploadPending,
+                byItself = moving == BookTransfer.Downloading && isByItself(if (source) id else novelUrl),
             )
         }
     }
@@ -471,12 +502,16 @@ class BookLockerSync(
         UNKNOWN,
     }
 
-    /** [proof] is there when the Book Locker holds this very file. It is asked once more when the file goes. */
-    internal class SourceCopy(val warning: DeleteWarning, val proof: ((SyncSql) -> Boolean)? = null)
+    /** [proof] is there when the Book Locker holds this very file. It is asked once more when the file goes. Else it may hold another one. */
+    internal class SourceCopy(val warning: DeleteWarning, val proof: ((SyncSql) -> Boolean)? = null, val holds: String? = null)
+
+    /** What to ask before the EPUB goes, and the other file that the Book Locker [holds] by the answer it gave. */
+    internal data class DeleteQuestion(val warning: DeleteWarning, val holds: String? = null)
 
     /** One status check per sweep, always bound to the same session. */
     internal inner class CopyChecks(private val signedInAs: (String) -> Boolean) {
         private val owner = session()
+        val accountId get() = owner?.accountId
         private val generation = resetGeneration.get()
         private var enabled: Boolean? = null
 
@@ -543,11 +578,11 @@ class BookLockerSync(
             } catch (_: BookNotFoundException) {
                 return SourceCopy(DeleteWarning.ONLY_COPY)
             }
-            if (hash != null && copy.sha256 != hash) return SourceCopy(DeleteWarning.OTHER_EDITION)
-            if (known == null || copy.size != size || copy.format != "epub") return SourceCopy(DeleteWarning.UNKNOWN)
+            if (hash != null && copy.sha256 != hash) return SourceCopy(DeleteWarning.OTHER_EDITION, holds = copy.sha256)
+            if (known == null || copy.size != size || copy.format != "epub") return SourceCopy(DeleteWarning.UNKNOWN, holds = copy.sha256)
             if (enabled == null) enabled = locker.status().enabled
-            if (enabled != true) return SourceCopy(DeleteWarning.UNKNOWN)
-            return SourceCopy(DeleteWarning.UNKNOWN) { sql -> revision(sql) == known }
+            if (enabled != true) return SourceCopy(DeleteWarning.UNKNOWN, holds = copy.sha256)
+            return SourceCopy(DeleteWarning.UNKNOWN, proof = { sql -> revision(sql) == known })
         }
 
         /** Nobody is signed in now. An account that was can still hold the file. */
@@ -563,6 +598,8 @@ class BookLockerSync(
         val account = session()?.accountId ?: return
         val features = features(account)
         if (report.completedPull) {
+            // Here, and not where books download: also without the switch a deletion is of the files there are now.
+            database.transaction { LockerMarks.settle(it) }
             _transfers.update { transfers ->
                 transfers.filterValues { it !is BookTransfer.Failed || it.problem.pause == null }
             }
@@ -828,29 +865,127 @@ class BookLockerSync(
         }
     }
 
-    /** Bulk library actions use a source sync id or the existing import URL. */
-    suspend fun download(key: String): Boolean = downloads.async {
+    /**
+     * Downloads a book because a person asked, and goes on when its page is left. One that is on its way by itself
+     * is theirs from now on. Bulk library actions use a source sync id or the existing import URL, and note the tap of
+     * all their books themselves, before the first: [isNoted].
+     */
+    suspend fun download(key: String, isNoted: Boolean = false): Boolean {
         val imported = LocalBooks.parse(key)
-        if (imported != null) fetch(imported.novelId, LocalBooks.SOURCE_ID, key)
-        else {
-            val record = database.read { SyncRecords(it).novel(key) } ?: return@async false
-            if (record.sourceId == LocalBooks.SOURCE_ID) return@async false
-            fetch(key, record.sourceId, record.novelUrl)
+        if (!isNoted) database.transaction { LockerMarks.byHand(it, imported?.novelId ?: key) }
+        takeOver(key)?.await()?.let {
+            // Another file took the place of this one meanwhile, and the tap is for the book. An import is its file.
+            if (it != BookFetchResult.Skipped || imported != null) return it == BookFetchResult.Fetched
         }
-    }.await()
+        return downloads.async {
+            if (imported != null) fetch(imported.novelId, LocalBooks.SOURCE_ID, key)
+            else {
+                val record = database.read { SyncRecords(it).novel(key) } ?: return@async BookFetchResult.Skipped
+                if (record.sourceId == LocalBooks.SOURCE_ID) return@async BookFetchResult.Skipped
+                fetch(key, record.sourceId, record.novelUrl)
+            }
+        }.await() == BookFetchResult.Fetched
+    }
 
-    private suspend fun fetch(id: String, sourceId: Long, url: String): Boolean {
+    /** A download nobody asked for. It ends with the worker that runs it, unless a person [taken] it over. */
+    private inner class Unasked(val book: WantedBook, val key: String, private val mayAsk: () -> Boolean) {
+        private val account = session()?.accountId
+        private val generation = resetGeneration.get()
+        @Volatile var taken = false
+        @Volatile var left = false
+        lateinit var job: Deferred<BookFetchResult>
+
+        /** Right before each request: not on a network that only a person may use. */
+        fun checkNetwork() {
+            if (!taken && !mayAsk()) throw NoFreeNetworkException()
+        }
+
+        /**
+         * The one question that everything about the book goes by: still the same account and file, in the library and
+         * in a category that is known, not deleted here, nothing of it here, and its run not stopped. It is asked before
+         * the request and again, under the lock of the files, in the transaction that stores the book, also once a
+         * person took it over.
+         */
+        fun isWanted(sql: SyncSql): Boolean = account != null && !left && isStillCurrent(account, generation) &&
+            MissingBook.find(sql, book.novelId).any { it.sha256 == book.sha256 && it.size == book.size && it.file?.let(original) == null }
+    }
+
+    private val unaskedLock = Any()
+    private var unasked: Unasked? = null
+
+    /** Whether a person took over the transfer that began by itself. For tests. */
+    internal val isTakenOver: Boolean get() = synchronized(unaskedLock) { unasked?.taken == true }
+
+    private fun isByItself(key: String) = synchronized(unaskedLock) { unasked?.key == key }
+
+    private suspend fun takeOver(key: String): Deferred<BookFetchResult>? {
+        val running = synchronized(unaskedLock) { unasked?.takeIf { it.key == key }?.also { if (!it.left) it.taken = true } } ?: return null
+        if (running.taken) return running.job
+        // Its worker was stopped a moment ago. What it began has to be gone first.
+        running.job.join()
+        return null
+    }
+
+    /**
+     * Downloads the [book] that [LockerDownloads] chose, also from a hidden category that is locked. Its end is told to
+     * the caller and not to the screen. Cancelled, it stops and keeps nothing. [mayAsk] says whether the network is one
+     * for downloads that nobody asked for.
+     */
+    internal suspend fun fetchByItself(book: WantedBook, mayAsk: () -> Boolean = { true }): BookFetchResult {
+        val record = database.read { SyncRecords(it).novel(book.novelId) } ?: return BookFetchResult.Skipped
+        val transfer = Unasked(book, if (record.sourceId == LocalBooks.SOURCE_ID) record.novelUrl else book.novelId, mayAsk)
+        transfer.job = downloads.async(start = CoroutineStart.LAZY) { fetch(book.novelId, record.sourceId, record.novelUrl, transfer) }
+        synchronized(unaskedLock) { unasked = transfer }
+        transfer.job.invokeOnCompletion { synchronized(unaskedLock) { if (unasked === transfer) unasked = null } }
+        return try {
+            val result = transfer.job.await()
+            // How it ended is for the person to see now.
+            if (transfer.taken && result != BookFetchResult.Fetched) BookFetchResult.Skipped else result
+        } catch (_: CancellationException) {
+            val stops = synchronized(unaskedLock) { !transfer.taken.also { if (!it) transfer.left = true } }
+            if (stops) withContext(NonCancellable) { transfer.job.cancelAndJoin() }
+            currentCoroutineContext().ensureActive()
+            // Signed out.
+            BookFetchResult.Stopped
+        }
+    }
+
+    private class NoFreeNetworkException : Exception()
+
+    /** The file is right, and the book could not be made of it. */
+    private class NotStoredException(cause: Throwable) : Exception(cause)
+
+    private fun resultOf(failure: Throwable): BookFetchResult = when (failure) {
+        is BookNotWantedException -> BookFetchResult.Skipped
+        is NoFreeNetworkException -> BookFetchResult.Stopped
+        is NotStoredException -> when (repairFailure(checkNotNull(failure.cause))) {
+            BookImportFailure.NO_SPACE -> BookFetchResult.Full
+            else -> unreadable(failure.cause!!)?.let { BookFetchResult.Rests(BookRest.Reason.UNREADABLE, it.name) }
+                ?: BookFetchResult.Rests(BookRest.Reason.CUT_SHORT)
+        }
+        else -> BookFetchResult.of(failure)
+    }
+
+    private suspend fun fetch(id: String, sourceId: Long, url: String, unasked: Unasked? = null): BookFetchResult {
         val source = sourceId != LocalBooks.SOURCE_ID
         val key = if (source) id else url
-        val running = session() ?: return false
+        val running = session() ?: return BookFetchResult.Stopped
         val generation = resetGeneration.get()
         val account = running.accountId
-        // The file that may come now. Of a source, null when none may: the book left, it is locked, or its file is here.
+        fun open(row: SourceRow) = !row.hidden || unlocked()
+        // A person may ask for an import they only look at. One that leaves the library meanwhile does not come.
+        suspend fun inLibrary() = database.read { sql ->
+            sql.query("SELECT 1 FROM novels WHERE sourceId=? AND url=? AND favorite=1", listOf(LOCAL_SOURCE_ID, url)) { true }.isNotEmpty()
+        }
+        val member = !source && inLibrary()
+        // The file that may come now. Null when none may: the book left, it is locked, or its file is here.
         suspend fun wanted(): NovelFile? = database.transaction { sql ->
-            if (!source) SyncRecords(sql).novel(id)?.file?.takeIf { it.novelUrl == url }
+            // Nobody sees what comes by itself, so a locked shelf does not keep it from coming.
+            if (unasked != null) SyncRecords(sql).novel(id)?.file?.takeIf { unasked.isWanted(sql) }
+            else if (!source) SyncRecords(sql).novel(id)?.file?.takeIf { it.novelUrl == url }
             else {
                 val local = sourceRow(sql, sourceId, url) ?: return@transaction null
-                if (!local.favorite || local.hidden && !unlocked() ||
+                if (!local.favorite || !open(local) ||
                     local.file?.let(original) != null ||
                     sql.query("SELECT 1 FROM sync_state WHERE account=?", listOf(account)) { true }.isEmpty()
                 ) return@transaction null
@@ -863,55 +998,80 @@ class BookLockerSync(
                 record.file?.takeIf { it.format == "epub" }
             }
         }
+        suspend fun isDeletedSinceTheTap() = unasked == null && database.transaction { LockerMarks.isDeletedHere(it, id) }
         val expected = wanted()
-        if (source && expected == null) return false
-        if (!isStillCurrent(account, generation)) return false
+        if ((source || unasked != null) && expected == null || isDeletedSinceTheTap()) return BookFetchResult.Skipped
+        if (!isStillCurrent(account, generation)) return BookFetchResult.Stopped
         // The importer gives a source file its name. This one only says where the download can wait next to it.
-        val destination = place(if (source) newSourceFile() else url) ?: return false
-        if (_transfers.getAndUpdate { it + (key to BookTransfer.Downloading) }[key] == BookTransfer.Downloading) return false
+        val destination = place(if (source) newSourceFile() else url) ?: return BookFetchResult.Skipped
+        if (_transfers.getAndUpdate { it + (key to BookTransfer.Downloading) }[key] == BookTransfer.Downloading) return BookFetchResult.Skipped
         touched()
         var target: File? = null
         var outcome: BookTransfer.Failed? = null
         var success = false
+        var broken: Throwable? = null
         try {
-            outcome = transfer(account, generation) {
+            outcome = transfer(account, generation, failed = { broken = it }) {
                 // A source may be replaced on this device during the GET. Only commit under the importer lock.
-                val temp = File.createTempFile("book-", ".part", destination.parentFile)
+                val temp = try {
+                    File.createTempFile("book-", ".part", destination.parentFile)
+                } catch (failure: java.io.IOException) {
+                    throw BookNotWrittenException(failure)
+                }
                 target = temp
+                suspend fun request() = if (unasked == null) lockerFor(running).download(id, temp, expected)
+                else lockerFor(running).download(id, temp, expected) { unasked.checkNetwork() }
                 val file = try {
-                    lockerFor(running).download(id, temp, expected)
+                    request()
                 } catch (failure: BookTransferException) {
-                    // The connection broke. Asking once more does no harm, if the first question still has the same answer.
-                    if (failure.status != null || wanted() != expected || !isStillCurrent(account, generation)) throw failure
-                    lockerFor(running).download(id, temp, expected)
+                    // Where the store no longer takes this address, a new one does no harm, if the first question still
+                    // has the same answer. Nor does asking a person's question again after the connection broke.
+                    val again = failure.status == 403 || failure.status == null && unasked?.taken != false
+                    if (!again) throw failure
+                    if (unasked?.taken == false) delay(BookFetchRule.SPACING_MILLIS)
+                    if (wanted() != expected || !isStillCurrent(account, generation)) throw failure
+                    request()
                 }
                 check(isStillCurrent(account, generation))
-                if (source) {
+                if (isDeletedSinceTheTap()) throw BookNotWantedException()
+                if (unasked != null) {
+                    importedByItself(if (source) sourceId else LOCAL_SOURCE_ID, url, temp, file, unasked::isWanted).getOrElse { throw stored(it) }
+                    success = true
+                } else if (source) {
                     val row = database.read { sourceRow(it, sourceId, url) }
-                    check(row != null && row.favorite && (!row.hidden || unlocked()))
-                    sourceImported(sourceId, url, temp, file.sha256).getOrThrow()
+                    if (row == null || !row.favorite || !open(row)) throw BookNotWantedException()
+                    sourceImported(sourceId, url, temp, file.sha256).getOrElse { throw stored(it) }
                     success = true
                 } else fileChanges.withLock {
                     check(isStillCurrent(account, generation))
+                    if (member && !inLibrary()) throw BookNotWantedException()
                     // A picker may have committed the same book during the GET. Only roll back
                     // a file we placed, and finish rollback before letting another writer in.
                     val new = !destination.isFile
                     if (new && !temp.renameTo(destination)) throw java.io.IOException("Cannot keep the book")
                     try {
-                        imported(url, file.fileName).getOrThrow()
+                        imported(url, file.fileName).getOrElse { throw stored(it) }
                         success = true
                     } finally {
                         if (new && !success) destination.delete()
                     }
                 }
             }
-            if (source && outcome?.problem in setOf(BookFileProblem.DAMAGED, BookFileProblem.NOT_FOUND)) changed()
-            return success && isStillCurrent(account, generation)
+            // The record may be old. The next sync says what the account has now.
+            if ((source || unasked != null) && outcome?.problem in setOf(BookFileProblem.DAMAGED, BookFileProblem.NOT_FOUND)) changed()
+            return when {
+                !isStillCurrent(account, generation) -> BookFetchResult.Stopped
+                success -> BookFetchResult.Fetched
+                else -> broken?.let(::resultOf) ?: BookFetchResult.Stopped
+            }
         } finally {
             target?.delete()
-            if (isStillCurrent(account, generation)) set(key, outcome)
+            if (isStillCurrent(account, generation)) set(key, outcome.takeUnless { unasked?.taken == false })
         }
     }
+
+    private fun stored(failure: Throwable): Throwable =
+        failure as? CancellationException ?: failure.cause as? BookNotWantedException ?: NotStoredException(failure)
 
     /** Bind the question to the account and edition shown, never to a later recomposition. */
     suspend fun removeFromCloud(
@@ -1023,11 +1183,19 @@ class BookLockerSync(
         accountId: String,
         generation: Long,
         uploadKey: String? = null,
+        failed: (Throwable) -> Unit = {},
         block: suspend () -> Unit,
     ): BookTransfer.Failed? {
         val upload = uploadKey != null
         val problem = try {
-            block()
+            try {
+                block()
+            } catch (failure: Exception) {
+                // A request that was stopped can look like a broken connection.
+                currentCoroutineContext().ensureActive()
+                failed(failure)
+                throw failure
+            }
             return null
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -1062,6 +1230,8 @@ class BookLockerSync(
                 RemoteFailure.INVALID, RemoteFailure.QUOTA_EXCEEDED, RemoteFailure.ACCOUNT_UNAVAILABLE -> BookFileProblem.UNAVAILABLE
                 else -> BookFileProblem.FAILED
             }
+        } catch (failure: NotStoredException) {
+            unreadable(checkNotNull(failure.cause)) ?: BookFileProblem.FAILED
         } catch (_: Exception) {
             BookFileProblem.FAILED
         }
@@ -1077,6 +1247,13 @@ class BookLockerSync(
             val format = LocalBooks.parse(novelUrl)?.format ?: return null
             val name = title?.replace('/', '-')?.replace('\\', '-')?.trim()?.ifEmpty { null } ?: return null
             return LocalBooks.fileName("$name.${format.wire}")
+        }
+
+        /** Why the right file is no book, or null when something else kept it from being stored. */
+        fun unreadable(failure: Throwable): BookFileProblem? = when (bookImportFailure(failure, BookImportFailure.ADD_FAILED)) {
+            BookImportFailure.NO_TEXT -> BookFileProblem.NO_TEXT
+            BookImportFailure.INVALID_EPUB, BookImportFailure.UNSUPPORTED_FILE -> BookFileProblem.UNREADABLE
+            else -> null
         }
 
         private const val ROWS_OF_NOVEL = "SELECT n.id FROM novels n JOIN sync_novels s ON s.sourceId=n.sourceId AND s.url=n.url WHERE s.id=?"

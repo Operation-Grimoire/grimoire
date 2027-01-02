@@ -88,8 +88,8 @@ internal fun bookLockerCardState(view: BookFileView): BookLockerCardState {
         return BookLockerCardState(BookLockerLine.NOT_UPLOADED, failed.problem, showManageAccount = true)
     }
     val state = when {
-        view.source && view.cloudOnly -> BookLockerCardState(BookLockerLine.CLOUD_ONLY, failed?.problem)
         transfer == BookTransfer.Downloading -> BookLockerCardState(BookLockerLine.DOWNLOADING)
+        view.source && view.cloudOnly -> BookLockerCardState(BookLockerLine.CLOUD_ONLY, failed?.problem)
         transfer == BookTransfer.Uploading -> BookLockerCardState(BookLockerLine.UPLOADING)
         view.cloudOnly -> BookLockerCardState(
             BookLockerLine.CLOUD_ONLY,
@@ -271,6 +271,8 @@ internal val BookFileProblem.messageRes: Int
         BookFileProblem.UNAVAILABLE -> R.string.book_locker_error_unavailable
         BookFileProblem.NOT_FOUND -> R.string.book_locker_error_not_found
         BookFileProblem.DAMAGED -> R.string.book_locker_error_damaged
+        BookFileProblem.UNREADABLE -> R.string.book_import_invalid_epub
+        BookFileProblem.NO_TEXT -> R.string.book_import_no_text
         BookFileProblem.FAILED -> R.string.book_locker_error_failed
     }
 

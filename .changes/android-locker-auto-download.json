@@ -1,0 +1,13 @@
+{
+  "android": [
+    {
+      "category": "feature",
+      "text": "Missing books from your Book Locker can now download automatically on unmetered networks. You can turn this off in Account & sync."
+    },
+    {
+      "category": "feature",
+      "text": "If your Book Locker has the same file, you can delete an imported book’s download and keep the book in your library."
+    }
+  ],
+  "desktop": []
+}

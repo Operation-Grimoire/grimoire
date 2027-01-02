@@ -13,11 +13,16 @@ internal fun installCheckpointTriggers(db: SupportSQLiteDatabase) {
         "BEGIN DELETE FROM reading_checkpoints WHERE chapterId IN (SELECT id FROM chapters WHERE novelId=NEW.id); END")
 }
 
-/** Empty expansion only; legacy anchors, bodies, download state and history are untouched. */
+/**
+ * Version 34 restored the first item and pixels. Its fraction counted through the last visible item,
+ * even on a page the reader never moved. Only a marked finish means the same in both readers.
+ */
 internal val MIGRATION_34_35 = object : Migration(34, 35) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS reading_checkpoints (chapterId INTEGER NOT NULL, state TEXT NOT NULL, " +
             "PRIMARY KEY(chapterId), FOREIGN KEY(chapterId) REFERENCES chapters(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
         installCheckpointTriggers(db)
+        // Keep the item and pixels. Zero leaves them in charge and gives sync no old place to send.
+        db.execSQL("UPDATE chapters SET readProgress=0 WHERE readProgress!=0 AND (read=0 OR readProgress!=1)")
     }
 }

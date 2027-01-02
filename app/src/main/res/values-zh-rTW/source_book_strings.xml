@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">你的 Book Locker 中有這本書的其他版本。閱讀位置和標記將保留。</string>
     <string name="source_book_missing">找不到這本書的檔案</string>
     <string name="source_book_no_space">請先釋出裝置的儲存空間，然後再試一次。</string>
+    <string name="book_locker_auto_download">自動下載 Book Locker 的書籍</string>
+    <string name="book_locker_auto_download_full">已停止自動下載。這部裝置的儲存空間快滿了。</string>
 </resources>

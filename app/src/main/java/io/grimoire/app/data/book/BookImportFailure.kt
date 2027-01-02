@@ -27,6 +27,9 @@ class UnreadableBookException(val failure: BookImportFailure, detail: String) : 
 /** What [BookImporter] fails with. Its [message] is the sentence of [failure] in the app's language. */
 class BookImportException(val failure: BookImportFailure, message: String, cause: Throwable) : Exception(message, cause)
 
+/** A book that was to come by itself may not come any more. Nothing of it was kept, and it is no failure. */
+internal class BookNotWantedException : Exception()
+
 /** [fallback] is what an unexpected failure means at the step it came from. */
 internal fun bookImportFailure(cause: Throwable, fallback: BookImportFailure): BookImportFailure = when (cause) {
     is BookImportException -> cause.failure

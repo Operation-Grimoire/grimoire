@@ -56,7 +56,7 @@ import java.util.zip.ZipOutputStream
 class BookImporterTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val root = File(context.cacheDir, "book-importer-test-${UUID.randomUUID()}").apply { mkdirs() }
-    private val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(DOWNLOAD_SCHEMA_CALLBACK).build()
+    private val database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).addCallback(DOWNLOAD_SCHEMA_CALLBACK).addCallback(SYNC_SCHEMA_CALLBACK).build()
     private val files = BookFileStore(File(root, "books"))
     private val images = ChapterImageStore(context)
     private val importer = BookImporter(context, database, images, files)
@@ -108,7 +108,6 @@ class BookImporterTest {
 
     @Test fun aNewImportUsesTheHiddenCategoryOfARemovedBookBeforeAnySync() = runBlocking {
         val sql = database.openHelper.writableDatabase
-        SYNC_SCHEMA_CALLBACK.onCreate(sql)
         val hidden = database.categoryDao().upsert(CategoryEntity(name = "Private", isHidden = true))
         sql.execSQL("INSERT INTO sync_category_rows (localId, id) VALUES ($hidden, 'cat_private')")
         val store = SqlSyncStore(RoomSyncDatabase(database))
@@ -163,7 +162,7 @@ class BookImporterTest {
         database.chapterDao().setRead(before.first().id, true)
         database.chapterDao().setReadProgress(before.last().id, .4f)
         importer.deleteSourceDownload(source, url, "b".repeat(64), confirmed = true)
-        assertEquals(BookLockerSync.DeleteWarning.UNKNOWN, importer.deleteSourceDownload(source, url, file.sha256()))
+        assertEquals(BookLockerSync.DeleteWarning.UNKNOWN, importer.deleteSourceDownload(source, url, file.sha256())?.warning)
         assertTrue(files.original(key) != null)
         importer.deleteSourceDownload(source, url, file.sha256(), confirmed = true)
         assertTrue(files.original(key) == null)
@@ -438,7 +437,6 @@ class BookImporterTest {
     /** The Book Locker holds the same file, so nothing is asked, unless that changes before the file goes. */
     @Test fun aSourceDownloadGoesWithoutAQuestionOnlyWhileTheCloudKeepsTheSameFile() = runBlocking {
         val sql = database.openHelper.writableDatabase
-        SYNC_SCHEMA_CALLBACK.onCreate(sql)
         val bytes = epubEdition("One" to "The first text.")
         val novel = importer.importEpubBytes(bytes, 44, "/book").getOrThrow().novelId
         database.novelDao().upsert(database.novelDao().getById(novel)!!.copy(favorite = true))
@@ -472,7 +470,7 @@ class BookImporterTest {
             "the file here changed" to { files.original(original.storedAs)!!.appendText("x") },
         )) {
             meanwhile = change
-            assertEquals(name, BookLockerSync.DeleteWarning.UNKNOWN, delete())
+            assertEquals(name, BookLockerSync.DeleteWarning.UNKNOWN, delete()?.warning)
             assertEquals(name, original, database.novelDao().original(novel))
             assertTrue(name, files.original(original.storedAs) != null)
             files.original(original.storedAs)!!.writeBytes(bytes)

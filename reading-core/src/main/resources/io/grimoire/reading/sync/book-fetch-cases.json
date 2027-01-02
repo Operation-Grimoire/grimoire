@@ -1,0 +1,65 @@
+{
+  "about": "Cases for BookFetchRule, which Android and Desktop both check. Times are epoch milliseconds. 'synced' is when a sync last succeeded, 0 when none did. 'random' is the random number from 0 to 1 that a wait uses. A book without 'seq' has record 1.",
+  "order": [
+    {"name": "the later of read and added counts, newest first", "now": 1767225600000, "synced": 1, "books": [{"id": "a", "read": 50, "added": 10}, {"id": "b", "read": 0, "added": 60}, {"id": "c", "read": 70, "added": 20}], "order": ["c", "b", "a"]},
+    {"name": "read last goes before a newer record that was read earlier", "now": 1767225600000, "synced": 1, "books": [{"id": "a", "read": 10, "added": 90}, {"id": "b", "read": 100, "added": 1}], "order": ["b", "a"]},
+    {"name": "equal times go by the sync id", "now": 1767225600000, "synced": 1, "books": [{"id": "novel_b", "read": 0, "added": 5}, {"id": "novel_c", "read": 5, "added": 0}, {"id": "novel_a", "read": 5, "added": 5}], "order": ["novel_a", "novel_b", "novel_c"]},
+    {"name": "a resting book is left out and the next one goes on", "now": 1767225600000, "synced": 1, "books": [{"id": "a", "read": 9, "added": 0, "rest": {"reason": "UNREADABLE", "tries": 1, "since": 1767225599999, "seq": 1}}, {"id": "b", "read": 5, "added": 0}], "order": ["b"]}
+  ],
+  "due": [
+    {"name": "nothing failed", "now": 1767225600000, "synced": 0, "due": true},
+    {"name": "a wrong file waits for a sync", "rest": {"reason": "WRONG_FILE", "tries": 1, "since": 1766448000000, "seq": 1}, "now": 1767225600000, "synced": 1766361600000, "due": false},
+    {"name": "a wrong file gets one try after a sync", "rest": {"reason": "WRONG_FILE", "tries": 1, "since": 1767225599990, "seq": 1}, "now": 1767225600000, "synced": 1767225599995, "due": true},
+    {"name": "wrong again: not before an hour", "rest": {"reason": "WRONG_FILE", "tries": 2, "since": 1767222000001, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "wrong again: after an hour", "rest": {"reason": "WRONG_FILE", "tries": 2, "since": 1767222000000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "wrong a third time: not before a day", "rest": {"reason": "WRONG_FILE", "tries": 3, "since": 1767139200001, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "wrong a third time: after a day", "rest": {"reason": "WRONG_FILE", "tries": 3, "since": 1767139200000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "wrong a fourth time: not before seven days", "rest": {"reason": "WRONG_FILE", "tries": 4, "since": 1766620800001, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "wrong a fourth time: after seven days", "rest": {"reason": "WRONG_FILE", "tries": 4, "since": 1766620800000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "wrong a fifth time: only by hand", "rest": {"reason": "WRONG_FILE", "tries": 5, "since": 1759449600000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "cut short: not before an hour", "rest": {"reason": "CUT_SHORT", "tries": 1, "since": 1767222000001, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "cut short: after an hour", "rest": {"reason": "CUT_SHORT", "tries": 1, "since": 1767222000000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "cut short twice: after a day", "rest": {"reason": "CUT_SHORT", "tries": 2, "since": 1767139200000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "cut short three times: after seven days", "rest": {"reason": "CUT_SHORT", "tries": 3, "since": 1766620800000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "cut short four times: only by hand", "rest": {"reason": "CUT_SHORT", "tries": 4, "since": 1759449600000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "a file that is no book: only by hand", "rest": {"reason": "UNREADABLE", "tries": 1, "since": 1759449600000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "gone: the same record", "rest": {"reason": "GONE", "tries": 1, "since": 1759449600000, "seq": 7}, "seq": 7, "now": 1767225600000, "synced": 1767225600000, "due": false},
+    {"name": "gone: the record changed", "rest": {"reason": "GONE", "tries": 1, "since": 1767225599999, "seq": 7}, "seq": 8, "now": 1767225600000, "synced": 1767225600000, "due": true},
+    {"name": "a rest from a clock that ran ahead does not hold", "rest": {"reason": "CUT_SHORT", "tries": 1, "since": 1769817600000, "seq": 1}, "now": 1767225600000, "synced": 1767225600000, "due": true}
+  ],
+  "rest": [
+    {"name": "first failure", "reason": "WRONG_FILE", "tries": 1},
+    {"name": "the same again", "before": {"reason": "WRONG_FILE", "tries": 1, "since": 1767225599995, "seq": 1}, "reason": "WRONG_FILE", "tries": 2},
+    {"name": "another reason counts from the start", "before": {"reason": "CUT_SHORT", "tries": 3, "since": 1767225599995, "seq": 1}, "reason": "WRONG_FILE", "tries": 1}
+  ],
+  "space": [
+    {"name": "exactly enough", "size": 100000000, "free": 1300000000, "fits": true},
+    {"name": "one byte short", "size": 100000000, "free": 1299999999, "fits": false},
+    {"name": "a small book on a full device", "size": 1, "free": 1000000002, "fits": false}
+  ],
+  "pause": [
+    {"name": "first failure", "reason": "BUSY", "random": 1, "wait": 2000, "tries": 1},
+    {"name": "at least half of it", "reason": "BUSY", "random": 0, "wait": 1000, "tries": 1},
+    {"name": "second failure", "before": {"reason": "BUSY", "tries": 1}, "reason": "BUSY", "random": 1, "wait": 4000, "tries": 2},
+    {"name": "third failure", "before": {"reason": "BUSY", "tries": 2}, "reason": "BUSY", "random": 1, "wait": 8000, "tries": 3},
+    {"name": "five minutes at most", "before": {"reason": "BUSY", "tries": 40}, "reason": "BUSY", "random": 1, "wait": 300000, "tries": 41},
+    {"name": "another reason counts from the start", "before": {"reason": "UNAVAILABLE", "tries": 3}, "reason": "BUSY", "random": 1, "wait": 2000, "tries": 1},
+    {"name": "Retry-After", "before": {"reason": "BUSY", "tries": 9}, "reason": "BUSY", "retryAfter": 90, "random": 0, "wait": 90000, "tries": 10},
+    {"name": "Retry-After, a little later at random", "reason": "BUSY", "retryAfter": 90, "random": 1, "wait": 91000, "tries": 1},
+    {"name": "Retry-After is a day at most", "reason": "BUSY", "retryAfter": 9999999, "random": 0, "wait": 86400000, "tries": 1},
+    {"name": "no Book Locker now", "reason": "UNAVAILABLE", "random": 0, "wait": 900000, "tries": 1},
+    {"name": "refused: until a sync succeeds", "reason": "REFUSED", "random": 0, "wait": null, "tries": 1}
+  ],
+  "paused": [
+    {"name": "before its end", "since": 1767225599990, "until": 1767225600001, "now": 1767225600000, "synced": 1767225600000, "paused": true},
+    {"name": "at its end", "since": 1767225599990, "until": 1767225600000, "now": 1767225600000, "synced": 0, "paused": false},
+    {"name": "set by a clock that ran ahead", "since": 1767312000000, "until": 1767398400000, "now": 1767225600000, "synced": 0, "paused": false},
+    {"name": "refused, no sync since", "since": 1767225599990, "until": null, "now": 1767225600000, "synced": 1767225599990, "paused": true},
+    {"name": "refused, a sync since", "since": 1767225599990, "until": null, "now": 1767225600000, "synced": 1767225599991, "paused": false}
+  ],
+  "beginning": [
+    {"name": "new device", "update": false, "random": 1, "wait": 60000},
+    {"name": "new device, at once", "update": false, "random": 0, "wait": 0},
+    {"name": "after the update", "update": true, "random": 1, "wait": 3600000}
+  ]
+}

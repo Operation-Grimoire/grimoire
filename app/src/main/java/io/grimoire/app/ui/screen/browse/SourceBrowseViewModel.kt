@@ -153,11 +153,12 @@ class SourceBrowseViewModel @Inject constructor(
      */
     val gridState = LazyGridState()
 
-    private val _query = MutableStateFlow("")
+    private val searchText = SourceSearchText()
+    private val _query = searchText.draft
     val query: StateFlow<String> = _query.asStateFlow()
 
     /** The query currently submitted to [pager], or null before a search has been sent. */
-    private val _submittedQuery = MutableStateFlow<String?>(null)
+    private val _submittedQuery = searchText.submitted
     val submittedQuery: StateFlow<String?> = _submittedQuery.asStateFlow()
 
     /**
@@ -325,22 +326,28 @@ class SourceBrowseViewModel @Inject constructor(
         if (loaded?.source == null) {
             return SourcePageRequest.Unavailable(localizedContext.getString(R.string.error_source_not_available))
         }
-        val submitted = _submittedQuery.value
         val filters = _activeFilters.value
         return when (_mode.value) {
             BrowseMode.POPULAR -> SourcePageRequest.Fetch { popularSource?.getPopularNovels(it).orEmpty() }
             BrowseMode.LATEST -> SourcePageRequest.Fetch { latestSource?.getLatestUpdates(it).orEmpty() }
-            // Always page and retry from the submitted query, never an unsubmitted draft.
             // A blank, unfiltered search has nothing to browse: wait for the user to
             // type instead of auto-firing an empty query (which some sources answer
             // with a seeded browse).
             BrowseMode.SEARCH -> {
-                val query = submittedSearchPageQuery(submitted, filters.isNotEmpty())
+                val query = searchText.pageQuery(filters.isNotEmpty())
                 if (query == null) SourcePageRequest.Nothing
                 else SourcePageRequest.Fetch { searchSource?.searchNovels(query, it, filters).orEmpty() }
             }
         }
     }
+}
+
+/** What is typed in the search field, and what was last sent. Pages and retries go by what was sent, never by the draft. */
+internal class SourceSearchText {
+    val draft = MutableStateFlow("")
+    val submitted = MutableStateFlow<String?>(null)
+
+    fun pageQuery(hasActiveFilters: Boolean): String? = submittedSearchPageQuery(submitted.value, hasActiveFilters)
 }
 
 /** Query string sent by search pagination and retry, derived solely from the submitted search. */

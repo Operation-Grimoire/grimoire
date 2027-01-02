@@ -48,6 +48,12 @@ internal const val REQUEST_DOWNLOADS = """
 
 @Dao
 interface ChapterDao {
+    @Query(OLD_PLACE_IDS)
+    suspend fun oldPlaceIds(novelId: Long): List<Long>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM chapters c WHERE c.id = :id AND $OLD_READING_PLACE)")
+    suspend fun hasOldPlace(id: Long): Boolean
+
     @Query(CHAPTER_METADATA_IN_READING_ORDER_QUERY)
     fun getChapters(novelId: Long): Flow<List<ChapterEntity>>
 

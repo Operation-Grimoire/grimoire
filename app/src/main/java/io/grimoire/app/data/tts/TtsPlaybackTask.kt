@@ -1,6 +1,7 @@
 package io.grimoire.app.data.tts
 
 import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.app.util.isReaderItem
 import io.grimoire.reading.place.TextPlaces
 import io.grimoire.reading.place.TopOfPage
 import io.grimoire.reading.place.effectivePlace
@@ -43,6 +44,22 @@ internal class SpokenPlaces(pages: List<NovelPage>, private val utterances: List
     /** After [index] was spoken. */
     fun after(index: Int): Double =
         utterances.getOrNull(index + 1)?.let { places.placeAt(TopOfPage.Text(it.ordinal, it.letter)) } ?: 1.0
+
+    /** Older places count visible items from one (zero is the title). Audio has no pixel offsets. */
+    fun start(read: Boolean, place: Double, startIndex: Int?, pages: List<NovelPage>, oldItem: Int?): Int {
+        if (startIndex != null || oldItem == null) return start(read, place, startIndex)
+        var item: Int = oldItem
+        for ((ordinal, page) in pages.withIndex()) {
+            if (!page.isReaderItem()) continue
+            item--
+            if (item > 0) continue
+            // An image or separator has no speech. Begin at the next spoken paragraph.
+            val first = utterances.indexOfFirst { it.ordinal >= ordinal }
+            if (first >= 0) return first
+            break
+        }
+        return utterances.lastIndex.coerceAtLeast(0)
+    }
 
     /** Where to begin: at [startIndex], or with what holds [place]. A chapter that is finished begins again. */
     fun start(read: Boolean, place: Double, startIndex: Int?): Int {

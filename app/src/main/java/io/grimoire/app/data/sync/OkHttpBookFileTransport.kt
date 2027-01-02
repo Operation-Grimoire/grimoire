@@ -1,7 +1,11 @@
 package io.grimoire.app.data.sync
 
 import io.grimoire.reading.sync.BookFileTransport
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
@@ -67,11 +71,19 @@ class OkHttpBookFileTransport(client: OkHttpClient) : BookFileTransport {
     }
 
     override suspend fun <T> get(url: String, read: suspend (status: Int, length: Long?, body: InputStream) -> T): T {
-        val response = execute(client.newCall(Request.Builder().url(url).get().build()))
-        return response.use {
+        val call = client.newCall(Request.Builder().url(url).get().build())
+        return execute(call).use {
             val body = it.body
             val stream = body?.byteStream() ?: java.io.ByteArrayInputStream(ByteArray(0))
-            withContext(Dispatchers.IO) { read(it.code, body?.contentLength()?.takeIf { size -> size >= 0 }, stream) }
+            coroutineScope {
+                // Reading blocks. Whoever stops the download does not wait for the rest of it, or for a silent server.
+                val stop = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
+                try {
+                    withContext(Dispatchers.IO) { read(it.code, body?.contentLength()?.takeIf { size -> size >= 0 }, stream) }
+                } finally {
+                    stop.cancel()
+                }
+            }
         }
     }
 

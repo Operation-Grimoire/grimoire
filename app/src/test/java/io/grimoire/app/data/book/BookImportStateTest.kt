@@ -124,6 +124,9 @@ class BookImportStateTest {
         assertTrue(isSameBook(rows, book, listOf(10, 20)))
         assertFalse(isSameBook(rows.take(2), book, listOf(10, 20)))
         assertEquals(listOf(listOf(2L, 0L), listOf(1L)), previousRows(rows, book).map { same -> same.map { it.id } })
+        val kept = rows.last().copy(read = false, readAnchorItemOffset = 23)
+        assertEquals(rows.first(), previousRows(rows.take(2) + kept, book).first().first())
+        assertEquals(kept, previousRows(rows.take(2) + kept, book, setOf(kept.id)).first().first())
     }
 
     private companion object {

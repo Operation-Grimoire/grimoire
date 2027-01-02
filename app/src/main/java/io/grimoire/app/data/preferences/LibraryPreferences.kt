@@ -6,6 +6,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 internal const val AUTO_UPLOAD_SOURCE_BOOKS = "auto_upload_source_books"
+internal const val AUTO_DOWNLOAD_LOCKER_BOOKS = "auto_download_locker_books"
 
 enum class LibraryDisplayMode { GRID, LIST }
 
@@ -57,6 +58,8 @@ private const val FILTER_SET_MARKER = "!"
 @Singleton
 class LibraryPreferences @Inject constructor(store: PreferenceStore) {
     val autoUploadSourceBooks = store.getBoolean(AUTO_UPLOAD_SOURCE_BOOKS, false)
+    /** A failed read counts as off: nobody who turned it off gets books because of it. */
+    val autoDownloadLockerBooks = store.getBoolean(AUTO_DOWNLOAD_LOCKER_BOOKS, true, readErrorValue = false)
     val displayMode = store.getEnum("library_display_mode", LibraryDisplayMode.GRID)
     val gridColumns = store.gridColumns("library_grid_columns")
     val showAllTab = store.getBoolean("library_show_all_tab", true)

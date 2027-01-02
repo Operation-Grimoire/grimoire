@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">يحتوي Book Locker الخاص بك على طبعة أخرى من هذا الكتاب. سيُحفظ موضع القراءة وعلاماتك.</string>
     <string name="source_book_missing">ملف هذا الكتاب مفقود</string>
     <string name="source_book_no_space">وفّر مساحة على هذا الجهاز وحاول مرة أخرى.</string>
+    <string name="book_locker_auto_download">تنزيل كتب Book Locker تلقائيًا</string>
+    <string name="book_locker_auto_download_full">توقفت التنزيلات التلقائية. هذا الجهاز ممتلئ تقريبًا.</string>
 </resources>

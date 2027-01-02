@@ -128,9 +128,16 @@ internal class LibraryDatabase(
     init {
         // What a new install has before sync: version 36.
         sql.execute("PRAGMA foreign_keys = ON")
-        if (version == null) room.createAllTables(Driver(connection)) else exported(version).forEach { sql.execute(it) }
-        DOWNLOAD_SCHEMA_CALLBACK.onCreate(support)
-        if (version != null && version < 46) sql.execute("DROP TRIGGER numbered_mark_answered")
+        if (version == 34) {
+            // Frozen database including its own triggers, from before the Room exports.
+            File("src/androidTest/assets/chapter-codec/v34.sql").forEachLine {
+                if (it.isNotBlank() && !it.startsWith("--")) sql.execute(it)
+            }
+        } else {
+            if (version == null) room.createAllTables(Driver(connection)) else exported(version).forEach { sql.execute(it) }
+            DOWNLOAD_SCHEMA_CALLBACK.onCreate(support)
+            if (version != null && version < 46) sql.execute("DROP TRIGGER numbered_mark_answered")
+        }
         sql.execute("INSERT INTO categories (name, `order`, isDefault, isHidden) VALUES ('Default', 0, 1, 0)")
     }
 

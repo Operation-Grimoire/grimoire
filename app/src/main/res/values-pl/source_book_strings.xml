@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">W Twoim Book Locker jest inne wydanie tej książki. Miejsce w tekście i oznaczenia zostaną zachowane.</string>
     <string name="source_book_missing">Brakuje pliku tej książki</string>
     <string name="source_book_no_space">Zwolnij miejsce na tym urządzeniu i spróbuj ponownie.</string>
+    <string name="book_locker_auto_download">Automatycznie pobieraj książki z Book Locker</string>
+    <string name="book_locker_auto_download_full">Automatyczne pobieranie zostało zatrzymane. To urządzenie jest prawie pełne.</string>
 </resources>

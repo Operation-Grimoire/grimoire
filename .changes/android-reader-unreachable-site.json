@@ -1,0 +1,6 @@
+{
+  "android": [
+    {"category": "fix", "text": "When a chapter’s website is unreachable, the reader no longer says you’re offline if your phone is connected."}
+  ],
+  "desktop": []
+}

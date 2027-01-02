@@ -49,7 +49,7 @@ class ChapterCodecMigrationTest {
     private val key = ChapterKey(NovelKey(409, "/book"), "/legacy")
     private val metadata = ChapterEntity(id = 1, novelId = 1, url = "/legacy", name = "Legacy",
         uploadDate = 1234, chapterNumber = 1.5f, translator = "T", read = true,
-        readProgress = 0.625f, readAnchorItemIndex = 2, readAnchorItemOffset = 17,
+        readProgress = 0f, readAnchorItemIndex = 2, readAnchorItemOffset = 17,
         downloadStatus = 3, queueOrder = 9, firstReadAt = 789, wordCount = 2)
 
     @After fun cleanup() {

@@ -1,0 +1,9 @@
+{
+  "android": [
+    {
+      "category": "fix",
+      "text": "Updating from Android 1.0.6 or restoring an older backup now keeps saved scroll positions. Listen starts at the saved paragraph or the next one it can read."
+    }
+  ],
+  "desktop": []
+}

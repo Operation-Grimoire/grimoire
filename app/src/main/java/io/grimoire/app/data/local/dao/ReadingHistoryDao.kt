@@ -5,11 +5,13 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.local.entity.ReadingHistoryEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ReadingHistoryDao {
+    /** Without its saved text (status 3, 5, 6 or 7) an entry of an import has no `chapterId`: it leads to the page of the book. */
     @Query("""
         WITH events AS (SELECT id,novelId,novelUrl,chapterUrl,chapterId FROM reading_history $EVENT_OWNERS
         SELECT h.id,h.sourcePackage,h.novelId,h.novelUrl,h.novelTitle,h.novelThumbnailUrl,
@@ -17,6 +19,7 @@ interface ReadingHistoryDao {
         FROM reading_history h JOIN targets t ON t.eventId=h.id
         LEFT JOIN chapters c ON c.id=t.target AND c.novelId=h.novelId
             AND c.url=h.chapterUrl AND c.id NOT IN ($UNLISTED_CHAPTERS)
+            AND (h.sourcePackage!='$LOCAL_PKG' OR c.downloadStatus IN (3,5,6,7))
         WHERE $HISTORY_SHOWN ORDER BY h.openedAt DESC
     """)
     fun getAll(excludeHidden: Boolean): Flow<List<ReadingHistoryEntity>>

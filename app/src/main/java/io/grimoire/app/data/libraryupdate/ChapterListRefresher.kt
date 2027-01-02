@@ -109,7 +109,8 @@ class ChapterListRefresher @Inject constructor(
             val dao = database.chapterProtectionDao()
             val ledger = dao.ledger(book.chapterBook)
             var evidence = emptyMap<Long, StoredEvidence>()
-            val checked = protectedChapterPlan(novelId, existing, fetched, ledger) { ids ->
+            val oldPlaces = chapterDao.oldPlaceIds(novelId).toSet()
+            val checked = protectedChapterPlan(novelId, existing, fetched, ledger, oldPlaces) { ids ->
                 ids.chunked(900).flatMap { dao.evidence(it) }.associateBy { it.id }.also { evidence = it }
             }
             val plan = checked.result

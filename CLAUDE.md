@@ -208,6 +208,7 @@ merge or validate does not authorize publishing stable. See CONTRIBUTING's
 | Storing a parsed book (rows stay, the saved place moves), and new text for books already in the library | `data/book/BookChapterWriter.kt`, `BookText.kt` + `BookTextTest`, `BookTextUpdater.kt` |
 | The name to show for a category ("Uncategorized" for the built-in one until the user names it; never show `CategoryEntity.name`) | `ui/component/CategoryName.kt` + `CategoryNameTest` |
 | Which imported books are in the Book Locker only | `data/library/CloudBooks.kt` |
+| Books that download by themselves from the Book Locker: the rule for both apps, what is missing here, when it runs, and what was deleted or waits | `reading-core`'s `sync/BookFetchRule.kt` + `BookFetchRuleTest` (cases in `book-fetch-cases.json`), `data/sync/LockerShelf.kt` + `LockerShelfTest`, `LockerDownloads.kt`, `LockerMarks.kt` ([`docs/sync.md`](docs/sync.md)) |
 | Why a book was not imported (typed failure → localized text) | `data/book/BookImportFailure.kt` |
 | TTS playback | `data/tts/TtsPlaybackManager.kt` + `TtsPlaybackService.kt` |
 | GitHub OAuth | `auth/github/*` and `di/GitHubAuthModule.kt` |

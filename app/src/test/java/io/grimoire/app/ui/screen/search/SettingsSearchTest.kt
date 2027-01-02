@@ -156,6 +156,14 @@ class SettingsSearchTest {
         assertEquals(setOf(SettingNeed.SignedIn), met(signedIn = true))
         assertEquals(setOf(SettingNeed.NoPin), met(hasPin = false))
         assertEquals(setOf(SettingNeed.HiddenUnlocked), met(unlocked = true))
+        assertEquals(
+            setOf(SettingNeed.SignedIn, SettingNeed.LockerBooks, SettingNeed.NoPin),
+            metNeeds(dynamicColor = false, gitHub = false, signedIn = true, hasPin = false, unlocked = false, lockerBooks = true),
+        )
+        assertEquals(
+            setOf(SettingNeed.NoPin),
+            metNeeds(dynamicColor = false, gitHub = false, signedIn = false, hasPin = false, unlocked = false, lockerBooks = true),
+        )
         // Without a PIN there is nothing to unlock.
         assertEquals(setOf(SettingNeed.NoPin), met(hasPin = false, unlocked = true))
     }

@@ -96,7 +96,8 @@ internal class SourceEdition private constructor(
             val chapters = byChapter()
             val reading = sql.query(CHAPTERS_WITH_READING_QUERY.replace(":novelId", "?"), listOf(novel.id)) { it.long(0)!! }.toHashSet()
             val (aside, gone) = rows.filter { chapterOf[it.id] == null }.partition { it.id in reading }
-            val moved = ChapterMove(sql, novel).move(
+            val mover = ChapterMove(sql, novel)
+            val moved = mover.move(
                 parsed.chapters.mapIndexed { at, chapter -> ChapterRows(file.addresses[at], chapter.title, at + 1f, chapters[at].orEmpty()) }, aside, gone,
             )
             for (row in aside) {
@@ -119,7 +120,7 @@ internal class SourceEdition private constructor(
             val writers = NumberWriters(sql)
             val doubted = chapters.entries.mapNotNullTo(HashSet()) { (at, rows) ->
                 // The row that says what the one left says.
-                val row = rows.maxWith(compareBy<ChapterEntity> { it.read }.thenBy { it.readProgress })
+                val row = rows.maxWith(compareBy<ChapterEntity> { it.read }.thenBy { it.readProgress }.thenBy { it.id in mover.oldPlaces })
                 moved.rows.getValue(file.addresses[at]).id.takeIf { row.id in inDoubt || row.id in reading && numbered.isDoubted(row, moved.each[row.id], writers) }
             }
             // Also beside the list: another edition can bring the chapter back.

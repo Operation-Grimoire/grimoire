@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">Book Locker của bạn có một ấn bản khác của cuốn sách này. Vị trí đọc và các dấu của bạn sẽ được giữ lại.</string>
     <string name="source_book_missing">Không tìm thấy tệp của sách này</string>
     <string name="source_book_no_space">Hãy giải phóng dung lượng trên thiết bị này rồi thử lại.</string>
+    <string name="book_locker_auto_download">Tự động tải sách từ Book Locker</string>
+    <string name="book_locker_auto_download_full">Đã dừng tải xuống tự động. Thiết bị này gần đầy.</string>
 </resources>

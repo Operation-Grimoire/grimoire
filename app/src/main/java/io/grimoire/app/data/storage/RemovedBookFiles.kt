@@ -13,21 +13,22 @@ import io.grimoire.app.data.local.AppDatabase
 import io.grimoire.app.data.reading.ActiveReaderTracker
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.BookTransfer
-import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.reading.sync.BookFileBlockedException
 import io.grimoire.reading.sync.BookNotFoundException
 import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.tts.TtsPlaybackManager
 import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.SyncRemoteException
 import io.grimoire.reading.sync.SyncSql
 import io.grimoire.reading.sync.SyncSqlDatabase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -212,14 +213,17 @@ class RemovedBookFiles internal constructor(
     }
 
     /** One observer serializes sweeps. Storage can measure or explicitly clear during a network call. */
-    internal suspend fun sweep(ready: Boolean = true, afterSync: Boolean = true): Boolean {
+    internal suspend fun sweep(ready: Boolean = true, waits: ConfirmationWaits = ConfirmationWaits()): Boolean {
         install()
         // A crash after the text commit can leave a perfectly good original on an offline device.
-        for (book in returned()) restore(book, ready, afterSync)
+        for (book in returned()) restore(book)
         if (!ready) return false
         var deferred = false
         val copies = locker.copyChecks(signedInAs)
-        for (book in pending()) {
+        val pending = pending()
+        waits.retain(copies.accountId, pending.mapTo(HashSet()) { it.serial })
+        for (book in pending) {
+            if (waits.waiting(book.serial)) continue
             if (!db.transaction { book.available(it) }) {
                 if (db.transaction { book.inUse(it) }) deferred = true
                 continue
@@ -237,8 +241,9 @@ class RemovedBookFiles internal constructor(
                     null
                 } catch (_: BookFileBlockedException) {
                     null
-                } catch (_: Exception) {
-                    // A network failure proves nothing. Wait for the next sync.
+                } catch (failure: Exception) {
+                    // Unrelated transfers can wake this observer many times before the next sync.
+                    waits.failed(book.serial, (failure as? SyncRemoteException)?.retryAfterSeconds)
                     continue
                 }
             } else null
@@ -292,62 +297,106 @@ class RemovedBookFiles internal constructor(
         }
     }
 
-    private suspend fun restore(book: Removal, readyForCloud: Boolean, afterSync: Boolean) {
-        val ready = if (files.original(book.original) != null) {
-            db.transaction { sql ->
-                sql.query("SELECT 1 FROM chapter_content cc JOIN chapters c ON c.id=cc.chapterId WHERE c.novelId=? LIMIT 1",
-                    listOf(book.id)) { true }.isNotEmpty()
-            } || if (book.fromSource) repairSource(book.source, book.url) else repair(book.url)
-        } else {
-            if (!readyForCloud) return
-            val view = locker.view(book.url, book.source) ?: return
-            val retry = afterSync && view.transfer == BookTransfer.Failed(BookFileProblem.FAILED, upload = false)
-            view.inCloud && view.syncing && (view.transfer == null || retry) && locker.download(book.transfer)
-        }
+    /** A file that is gone comes from the Book Locker as that of any other book does: by itself, or when a person asks. */
+    private suspend fun restore(book: Removal) {
+        if (files.original(book.original) == null) return
+        val ready = db.transaction { sql ->
+            sql.query("SELECT 1 FROM chapter_content cc JOIN chapters c ON c.id=cc.chapterId WHERE c.novelId=? LIMIT 1",
+                listOf(book.id)) { true }.isNotEmpty()
+        } || if (book.fromSource) repairSource(book.source, book.url) else repair(book.url)
         if (ready) db.transaction { it.execute("DELETE FROM removed_book_files WHERE serial=?", listOf(book.serial)) }
     }
 }
 
+/** One observer owns these waits. A new removal has a different serial, even for the same file. */
+internal class ConfirmationWaits(private val now: () -> Long = System::currentTimeMillis) {
+    private class Wait(val until: Long, var synced: Boolean = false)
+    private val failed = mutableMapOf<Long, Wait>()
+    private var account: String? = null
+
+    fun retain(owner: String?, pending: Set<Long>) {
+        if (account != owner) failed.clear()
+        account = owner
+        failed.keys.retainAll(pending)
+    }
+
+    fun failed(serial: Long, seconds: Long?) {
+        val start = now()
+        val until = seconds?.let { start + it.coerceIn(0L, (Long.MAX_VALUE - start) / 1000) * 1000 }
+        failed[serial] = Wait(until ?: 0L)
+    }
+
+    fun synced() {
+        failed.values.forEach { it.synced = true }
+    }
+
+    fun waiting(serial: Long): Boolean {
+        val wait = failed[serial] ?: return false
+        if (!wait.synced || now() < wait.until) return true
+        failed.remove(serial)
+        return false
+    }
+
+    // A sync during Retry-After allows one check at expiry. A further failure needs another sync.
+    fun next() = failed.values.asSequence().filter { it.synced }.minOfOrNull { it.until }
+}
+
 @Singleton
-class RemovedBookObserver @Inject constructor(
+class RemovedBookObserver internal constructor(
     private val files: RemovedBookFiles,
-    private val database: AppDatabase,
-    private val removal: LibraryRemoval,
     private val books: BookLockerSync,
-    private val sync: SyncRunner,
-    private val account: AccountSync,
+    private val ready: Flow<Boolean>,
+    private val synced: Flow<Unit>,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
+    @Inject constructor(
+        files: RemovedBookFiles, database: AppDatabase, removal: LibraryRemoval,
+        books: BookLockerSync, sync: SyncRunner, account: AccountSync,
+    ) : this(
+        files, books, combine(
+            database.novelDao().getFavoriteKeys().distinctUntilChanged(),
+            removal.removed, sync.live, account.state.map { it.account }.distinctUntilChanged(),
+        ) { _, _, live, state ->
+            state == AccountState.SignedOut || (state is AccountState.SignedIn && live?.session?.accountId == state.account.subject)
+        }, sync.synced,
+    )
+
     suspend fun observe() = coroutineScope {
         try {
             files.reclaim()
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // Unreadable database: leave all originals in place and retry at the next startup.
         }
         val retry = MutableStateFlow(0L)
-        var lastSync = 0L
-        val readiness = combine(
-            database.novelDao().getFavoriteKeys().distinctUntilChanged(),
-            removal.removed, books.version, sync.live, account.state.map { it.account }.distinctUntilChanged(),
-        ) { _, _, _, live, state ->
-            state == AccountState.SignedOut || (state is AccountState.SignedIn && live?.session?.accountId == state.account.subject)
-        }
+        val waits = ConfirmationWaits(now)
+        // Carry the last successful sync through conflation, even if a transfer changes at the same time.
+        val successes = synced.map { Any() }.onStart { emit(Any()) }
+        var seen: Any? = null
         var wake: kotlinx.coroutines.Job? = null
-        combine(readiness, sync.synced.scan(0L) { count, _ -> count + 1 }, retry) { ready, count, _ ->
-            ready to count
-        }.conflate().collect { (ready, count) ->
-            try {
-                val afterSync = count != lastSync
-                if (ready) lastSync = count
-                if (files.sweep(ready, afterSync) && wake?.isActive != true) {
-                    wake = launch { delay(5_000); retry.value++ }
+        var retryAt = Long.MAX_VALUE
+        combine(ready, books.version, successes, retry) { active, _, success, _ -> active to success }
+            .conflate().collect { (active, success) ->
+                if (seen !== success) {
+                    waits.synced()
+                    seen = success
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // A full disk must not prevent startup. The journal survives for the next change.
+                try {
+                    val busy = files.sweep(active, waits)
+                    val next = if (active) waits.next() else null
+                    val at = minOf(if (busy) now() + 5_000L else Long.MAX_VALUE, next ?: Long.MAX_VALUE)
+                    // Transfers must not keep moving a busy book's five-second check into the future.
+                    if (at == Long.MAX_VALUE || at < retryAt || wake?.isActive != true) {
+                        wake?.cancel()
+                        retryAt = at
+                        if (at != Long.MAX_VALUE) wake = launch { delay(at - now()); retry.value++ }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A full disk must not prevent startup. The journal survives for the next change.
+                }
             }
-        }
     }
 }

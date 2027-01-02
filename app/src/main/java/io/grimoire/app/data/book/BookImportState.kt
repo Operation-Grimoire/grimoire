@@ -78,8 +78,11 @@ internal fun isSameBook(previous: List<ChapterEntity>, parsed: ParsedBook, wordC
  * [isSameBook] holds: more than one for a document the reading order lists twice. The
  * one read furthest comes first.
  */
-internal fun previousRows(previous: List<ChapterEntity>, parsed: ParsedBook): List<List<ChapterEntity>> {
+internal fun previousRows(
+    previous: List<ChapterEntity>, parsed: ParsedBook, oldPlaces: Set<Long> = emptySet(),
+): List<List<ChapterEntity>> {
     val rows = List(parsed.chapters.size) { ArrayList<ChapterEntity>() }
     previous.sortedBy { it.chapterNumber }.zip(parsed.readingOrder()).forEach { (chapter, entry) -> entry.chapter?.let { rows[it] += chapter } }
-    return rows.map { same -> same.sortedWith(compareByDescending<ChapterEntity> { it.read }.thenByDescending { it.readProgress }) }
+    val order = compareByDescending<ChapterEntity> { it.read }.thenByDescending { it.readProgress }.thenByDescending { it.id in oldPlaces }
+    return rows.map { same -> same.sortedWith(order) }
 }

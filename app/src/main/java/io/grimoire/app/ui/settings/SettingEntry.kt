@@ -60,6 +60,9 @@ internal enum class SettingNeed {
     /** The service takes the files of source books, or the setting is on. */
     SourceBooks,
 
+    /** The account has a Book Locker, as far as is known. */
+    LockerBooks,
+
     /** No PIN for hidden categories yet. */
     NoPin,
 
@@ -148,6 +151,7 @@ internal enum class SettingEntry(
     ),
 
     SaveSourceBooks(SettingsPage.Account, R.string.source_book_auto, needs = SettingNeed.SourceBooks),
+    DownloadLockerBooks(SettingsPage.Account, R.string.book_locker_auto_download, needs = SettingNeed.LockerBooks),
     SyncExtensions(SettingsPage.Account, R.string.extsync_title, needs = SettingNeed.ExtensionSync),
     SyncNow(SettingsPage.Account, R.string.account_sync_now, needs = SettingNeed.SignedIn),
     SignOut(

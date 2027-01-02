@@ -442,6 +442,7 @@ class BackupManager @Inject constructor(
                 effectiveId, novel.chapters, RestoreOrigin(
                     digest, index, repeated, importedAt, occurrences, NumberingApp.ofBackup(backup.appVersionName),
                     epub = sources.firstOrNull { it.id == novel.sourceId }?.epub,
+                    progressKind = backup.progressKind,
                 ),
             )
             chapterCount += accepted

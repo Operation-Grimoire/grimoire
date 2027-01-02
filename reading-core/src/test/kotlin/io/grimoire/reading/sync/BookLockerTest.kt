@@ -383,6 +383,11 @@ class BookLockerTest {
         assertNull(failure<BookTransferException> { locker.download(novelId, target) }.status)
         files.fail = false
 
+        // The device could not write it, which says nothing of the network.
+        wire.answer(download("https://store.example/live/a"))
+        val noFolder = folder.newFile("taken").resolve("book.epub")
+        failure<BookNotWrittenException> { locker.download(novelId, noFolder) }
+
         // Not the file asked for, or not of this novel.
         wire.answer(download("https://store.example/live/a"))
         failure<BookFileMismatchException> { locker.download(novelId, target, expected = file.copy(size = 1)) }
@@ -393,6 +398,25 @@ class BookLockerTest {
         wire.answer(download("http://store.example/live/a"))
         assertEquals(RemoteFailure.UNAVAILABLE, failure<SyncRemoteException> { locker.download(novelId, target) }.failure)
         assertEquals(fetched, files.gets.size)
+    }
+
+    /** Wi-Fi can go between the two. */
+    @Test fun aDownloadAsksRightBeforeEachOfItsRequests() = runBlocking {
+        val wire = Wire()
+        val files = Files()
+        val locker = HttpBookLocker("https://sync.example", { "secret-token" }, wire, files)
+        val target = folder.root.resolve("books/$sha.epub")
+        files.body = bytes
+        wire.answer(download("https://store.example/live/a"))
+        val asked = ArrayList<Pair<Int, Int>>()
+        locker.download(novelId, target, file) { asked += wire.requests.size to files.gets.size }
+        assertEquals(listOf(0 to 0, 1 to 0), asked)
+
+        wire.answer(download("https://store.example/live/a"))
+        failure<IllegalStateException> { locker.download(novelId, target, file) { check(wire.requests.size < 2) } }
+        assertEquals("The address came, and no byte", 2 to 1, wire.requests.size to files.gets.size)
+        failure<IllegalStateException> { locker.download(novelId, target, file) { error("Mobile data") } }
+        assertEquals(2, wire.requests.size)
     }
 
     @Test fun aDownloadsErrorsAreTyped() = runBlocking {

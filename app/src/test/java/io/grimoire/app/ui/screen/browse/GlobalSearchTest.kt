@@ -7,8 +7,13 @@ import io.grimoire.api.model.novel.Novel
 import io.grimoire.api.source.feature.SearchSource
 import io.grimoire.app.data.preferences.Preference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -378,5 +383,36 @@ class GlobalSearchTest {
         runCurrent()
         assertFalse(clearedSearch.isSearching.value)
         assertEquals(emptyList<GlobalSearchResult>(), clearedSearch.searchResults.value)
+    }
+
+    /** On the main thread a retry can end within its own cancel, and then takes itself out of the list of retries. */
+    @Test fun aNewSearchOrClearStopsSeveralRetriesThatEndAtOnce() {
+        for (stop in listOf<(GlobalSearch) -> Unit>({ it.submitSearch(pinnedOnly = false) }, { it.clearSearch() }, { it.setQuery("") })) {
+            val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+            var ended = 0
+            val targets = listOf("one", "two", "three").map { pkg ->
+                scriptedTarget(pkg) { _, attempt ->
+                    if (attempt == 1) throw RuntimeException("timeout")
+                    if (attempt > 2) emptyList() else try {
+                        awaitCancellation()
+                    } finally {
+                        ended++
+                    }
+                }
+            }
+            saved.tryEmit(emptySet())
+            val search = GlobalSearch(scope, pins, {}, { targets }, { "Timed out" })
+            search.setQuery("Harbor")
+            search.submitSearch(pinnedOnly = false)
+            assertEquals(3, search.searchResults.value.count { it.error != null })
+            for (target in targets) search.retrySource(target.packageName)
+            assertEquals(3, search.searchResults.value.count { it.isLoading })
+
+            stop(search)
+            assertEquals(3, ended)
+            assertFalse(search.isSearching.value)
+            assertTrue(search.searchResults.value.none { it.isLoading || it.error != null })
+            scope.cancel()
+        }
     }
 }

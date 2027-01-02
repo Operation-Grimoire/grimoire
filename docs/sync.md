@@ -932,10 +932,78 @@ pass the stated size, and size and hash must match before the file is moved into
 The book is then imported from it as if the user had opened the file, keeping its
 title and reading state.
 
+**By itself.** With "Download Book Locker books automatically" on, which it is unless somebody turns it off on this
+device, every book of the library whose file the Book Locker holds comes by itself when this device has nothing of it:
+no file, no chapter's text, no mark of a deletion. A book that is here in any way is never repaired, replaced or changed;
+that takes a tap. Chapters of web novels never come. `BookFetchRule` and `BookFetchQueue` in `:reading-core` say which book is next, when there is room and
+how long something waits after a failure, for Android and Desktop; both apps check the rule against
+`book-fetch-cases.json` in its resources. An app gives the queue a `BookFetchShelf`, which needs nothing of Android. Here
+that is `LockerShelf` (the tables), and `LockerDownloads` runs it with WorkManager.
+
+One question decides, `MissingBook.find`: the same account with its complete library, this very file in the record, in the
+library on both sides, no deletion, nothing here, and a category that is known. It chooses the book, comes again before the
+request, and a last time in the transaction that stores the book (`BookImporter.importByItself`), under the lock of the files.
+If the answer changed, the download is thrown away and the queue chooses again. The last time is also for a transfer that a
+tap took over, and for one whose run was stopped: reading a book can be cancelled, only the short storing step cannot. The
+chapters of an import are stored before its file takes its place: closed in between, the app has a book that opens, and its original comes with a tap.
+
+- *Order*: newest first, by the later of when the book was read last on any device and the stamp of its record; then by sync id. It is
+  worked out again before each book. One automatic transfer at a time, at least 250 ms apart.
+- *When*: after each sync, also one that failed if the library was complete before, on an unmetered network, with the
+  battery neither low nor in battery saver. The network is looked at again right before each of the two requests, and a run
+  ends with its call when Wi-Fi goes. About every 12 hours the
+  system wakes a closed app to look; a new process begins with its ordinary sync, which can also send what waits. A run
+  begins nothing new after 4 minutes, and the next run goes on, because the system ends a run after 10. Without a Book
+  Locker in the account nothing is scheduled.
+- *Start*: after a wait at random of up to a minute on a new device, and of up to an hour after the update that brought this.
+- *Space*: 1 GB and three times the size of the file have to be free. Otherwise all automatic downloads stop until a
+  later sync or start finds room, and the switch says so. While hidden categories are locked, it says so only if a book that can
+  be seen waits.
+- *Hidden and locked*: these books come too. No screen, notification or log names one. A book whose category a later page
+  of the pull can still bring waits for that page, as it could be a hidden one.
+- *By hand*: a tap always works at once, on any network. Is that very book on its way by itself, the tap takes the
+  transfer over (`BookLockerSync.takeOver`). If the record of a source book names another file by the end, that one is fetched.
+  If the Book Locker answers with another file than the one asked for, the tap fails like any download by hand, and the next one gets it.
+- *Several books at once*: the list is that of the tap. At its turn, a book that can be read by now, or that was deleted here
+  since the tap, is left alone (`CloudBooks`). Text that can be read is replaced only from the page of that one book.
+- *Stopping*: the switch and a sign-out end the running automatic transfer and all that wait. What came stays. A transfer that
+  a tap took over is one by hand: the switch does not end it, a sign-out does.
+- *Left alone*: `lastUpdated` of the book, History and Updates. A title stays, unless none was known: then the book takes that
+  of its file. The library keeps its order, but sorting by chapter counts follows the real counts once they are here. Where the account was
+  reading before the file came is for Continue only (`LockerMarks.isOldNews`); what is read after that counts as ever.
+
+`locker_marks` is a table outside Room, made when the database opens (`LockerMarks`). It remembers what the reader deleted here with
+"Delete download", by the sync id of the book and the hash of the file, without the account: the file that was here and the one the Book
+Locker had, also when the question before the deletion named another one. It is written in the transaction that deletes the
+text. The original of an import goes after it: if the app is closed in between, the next start deletes it
+(`BookFileStore.reclaim`). When the record was not known to be fresh, the next pull that runs to its end names the file. If
+the account has no file of the book, the mark waits for one that has. The mark outlives the switch, a sign-out, another account and the book leaving the library. It
+ends with a download or an import by hand, also when that fails, and says nothing of another file. A new database begins
+with the table. One without it is from before automatic downloads: its source books with chapters, and with neither file nor
+text, in the library or not, were deleted there and stay away: for the file of the record if that is known, and for the one
+that the first complete pull names, as the record can be older than the deletion. The same table holds the waits, which end in the transaction that signs out:
+
+| What happened | What waits |
+| --- | --- |
+| No network | Nothing: the next run begins when one is back |
+| 429, 5xx, no answer | All: `Retry-After`, or 2 seconds, doubled up to 5 minutes, varied at random |
+| 503, no Book Locker storage | All, for 15 minutes at least |
+| 401, the account or the device refused | All, until a sync succeeds |
+| 404, blocked | This book, until its record changes |
+| Not the file of the record | This book: once more after a sync, then after 1 hour, 1 day and 7 days |
+| Ended by the system's time limit | This book: 1 hour, 1 day, 7 days |
+| The right file, and no book that can be read | This book, until there is another file |
+
+Only a file that was wrong twice, or that cannot be read, is told on the page of the book.
+
+"Delete download" of an import is offered while the Book Locker gives a fresh answer that it holds the same file. Chapters,
+marks and the place stay, and the text is filled in again when the file comes back.
+
 **One call is one request.** A `BookFileTransport` sends exactly one request for each call, whatever
 the store answers: no connecting again, no following of `Retry-After`, no body sent twice. An upload
-is not repeated before the next sync. A download is asked for once more after a connection fault only,
-and only when everything that was checked before the first request still holds.
+is not repeated before the next sync. A download is asked for once more, with a new address, after a 403 of the store
+only, and only when everything that was checked before the first request still holds. One that a person asked for is
+also repeated after a connection fault.
 
 **Remove from cloud.** `DELETE /v1/books/{novelId}/file` removes the stored file and
 clears `file` on the record. The book and its copy on each device stay. `book_locker_files`
@@ -1585,7 +1653,8 @@ not ask with nothing to send: Android opens the network for the job and closes i
 few seconds after, so each job would lead to the next. For the same reason it does not ask
 in Incognito, where the job ends at once with everything still waiting. What cannot be
 sent, as at the daily limit, makes the job try again after a wait that doubles. An upload
-that the closed network cut off goes with the next sync.
+that the closed network cut off gets no job: the file of a book from a source goes with the
+next sync, that of an imported book after a tap or at the next start of the app.
 
 **When someone comes to look,** the app asks for what other devices changed with
 `refresh`: when the process comes to the foreground (`SyncOnForeground`, on
@@ -1784,6 +1853,7 @@ and session expiry leave its runner and pending edits alone. Account sign-in and
 
    Optional: `--es account <name>` (the account on this device, `local` by
    default) and `--es interval <seconds>` (at least 10; 15 minutes by default).
+   Books of the Book Locker download by themselves for this connection too.
 
 Other commands, with the same `-n`:
 

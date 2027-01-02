@@ -2,6 +2,7 @@ package io.grimoire.app.ui.screen.browse
 
 import io.grimoire.app.R
 import io.grimoire.app.data.sync.BookFileView
+import io.grimoire.app.data.sync.BookTransfer
 import io.grimoire.app.data.download.ChapterDownloadStatus
 import io.grimoire.app.data.local.entity.ChapterEntity
 import androidx.annotation.StringRes
@@ -122,6 +123,11 @@ internal fun showEpubDownload(
 ): Boolean = action == SourceBookAction.DOWNLOAD ||
     installed && action == SourceBookAction.READ && !showBookLocker ||
     canRedownloadBook(file, installed) && (state is BookDownloadState.Downloading || state is BookDownloadState.Error)
+
+/** Whether the main button waits for the download of the book. One that began by itself leaves it to the reader:
+ * their tap takes it over, and opens the book when it is here. */
+internal fun waitsForDownload(file: BookFileView?, tapped: Boolean): Boolean =
+    tapped || file?.transfer == BookTransfer.Downloading && !file.byItself
 
 /** Before a first download the resume label can arrive ahead of all the chapters. */
 internal fun cloudReadLabel(view: BookFileView, bookTitle: String = ""): ReadButtonLabel {

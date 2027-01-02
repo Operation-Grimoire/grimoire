@@ -27,6 +27,7 @@ import io.grimoire.app.data.local.dao.ReadingHistoryDao
 import io.grimoire.app.data.local.dao.ReadingPlaceDao
 import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.api.model.lang.Language
+import io.grimoire.app.data.library.LibraryAccess
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.sharesAddressIn
 import io.grimoire.app.data.local.entity.ReaderTextAlign
@@ -38,6 +39,7 @@ import io.grimoire.reading.anchor.ReaderViewport
 import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncRecord
 import io.grimoire.app.data.book.BookTextUpdater
+import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.book.SourceBookMover
 import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.book.UpToDateSavedChapterDao
@@ -118,16 +120,23 @@ private const val KNOWN_OPENING = "knownOpening"
 /** The longest a page waits for changes from other devices that are being written right now. */
 private const val APPLIED_MILLIS = 1_000L
 
+/** Room can announce chapters before the local mirror gets to them. Read them afresh before activating one. */
+internal suspend fun LibraryAccess.openingChapters(novelId: Long, importer: BookImporter): List<ChapterEntity> {
+    importer.awaitPlaces(novelId)
+    return classifiedList(novelId).filter { it.url.isNotBlank() }
+}
+
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val extensionManager: ExtensionManager,
     private val chapterDao: ChapterDao,
-    private val access: io.grimoire.app.data.library.LibraryAccess,
+    private val access: LibraryAccess,
     private val acceptedReading: io.grimoire.app.data.reading.AcceptedReadingWrites,
     readingStateDao: RoomReadingStateDao,
     books: BookTextUpdater,
     private val sourceBooks: SourceBookMover,
+    private val bookImporter: BookImporter,
     private val novelDao: NovelDao,
     internal val hiddenCategories: io.grimoire.app.domain.auth.HiddenCategoriesAuthManager,
     private val readingHistoryDao: ReadingHistoryDao,
@@ -548,7 +557,7 @@ class ReaderViewModel @Inject constructor(
             // No page may hold an address that the book is about to leave.
             if (novel != null && novel.sourceId != LOCAL_SOURCE_ID) sourceBooks.moveForReader(novel.id)
             // Look in the current edition. Only metadata is needed until loadPages reads the body.
-            val chapters = novel?.let { access.classifiedList(it.id) }.orEmpty().filter { it.url.isNotBlank() }
+            val chapters = novel?.let { access.openingChapters(it.id, bookImporter) }.orEmpty()
             var chapterId = initialChapterId
             if (novel != null && chapters.none { it.url == initialChapterUrl }) {
                 val now = sourceBooks.addressNow(novel.id, novel.url, initialChapterUrl)

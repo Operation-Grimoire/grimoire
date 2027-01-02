@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">आपके Book Locker में इस किताब का दूसरा संस्करण है। आप जहाँ तक पढ़ चुके हैं और आपके लगाए निशान सेव रहेंगे।</string>
     <string name="source_book_missing">इस किताब की फ़ाइल नहीं मिली</string>
     <string name="source_book_no_space">इस डिवाइस पर जगह खाली करें और फिर से कोशिश करें।</string>
+    <string name="book_locker_auto_download">Book Locker की किताबें अपने आप डाउनलोड करें</string>
+    <string name="book_locker_auto_download_full">अपने आप होने वाले डाउनलोड रुक गए हैं। यह डिवाइस लगभग भर गया है।</string>
 </resources>

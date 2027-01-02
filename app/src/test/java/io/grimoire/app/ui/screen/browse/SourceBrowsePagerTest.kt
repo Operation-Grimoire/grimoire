@@ -143,13 +143,13 @@ class SourceBrowsePagerTest {
     }
 
     @Test fun `pagination and retry keep using the submitted query after the draft changes`() = runTest {
-        var submitted: String? = "Harbor"
-        @Suppress("UNUSED_VALUE")
-        var draft = "Harbor"
+        val text = SourceSearchText()
+        text.draft.value = "Harbor"
+        text.submitted.value = "Harbor"
         var failPageTwo = true
         val sent = mutableListOf<Pair<String, Int>>()
         val pager = pager {
-            val q = submittedSearchPageQuery(submitted, hasActiveFilters = false)
+            val q = text.pageQuery(hasActiveFilters = false)
             if (q == null) SourcePageRequest.Nothing
             else SourcePageRequest.Fetch { page ->
                 sent += q to page
@@ -160,8 +160,7 @@ class SourceBrowsePagerTest {
 
         pager.reload()
         // User types a new draft without submitting; pagination and retry must still ask for "Harbor".
-        draft = "Unsubmitted Draft"
-        assertEquals("Unsubmitted Draft", draft)
+        text.draft.value = "Unsubmitted Draft"
         pager.loadMore()
         failPageTwo = false
         pager.retry()
@@ -169,7 +168,7 @@ class SourceBrowsePagerTest {
         assertEquals(listOf("Harbor-1", "Harbor-2"), pager.titles)
 
         // Submitting a new search switches subsequent requests to the new submitted value.
-        submitted = "Dracula"
+        text.submitted.value = "Dracula"
         pager.reload()
         assertEquals(listOf("Harbor" to 1, "Harbor" to 2, "Harbor" to 2, "Dracula" to 1), sent)
     }
