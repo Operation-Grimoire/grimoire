@@ -8,4 +8,6 @@
     <string name="source_book_no_space">이 기기에서 저장 공간을 확보한 후 다시 시도하세요.</string>
     <string name="book_locker_auto_download">Book Locker의 책 자동 다운로드</string>
     <string name="book_locker_auto_download_full">자동 다운로드가 중지되었습니다. 이 기기의 저장 공간이 거의 찼습니다.</string>
+    <string name="book_not_here">이 책은 이 기기에 없어요.</string>
+    <string name="book_import_file">파일 가져오기</string>
 </resources>

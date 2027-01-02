@@ -8,4 +8,6 @@
     <string name="source_book_no_space">Hãy giải phóng dung lượng trên thiết bị này rồi thử lại.</string>
     <string name="book_locker_auto_download">Tự động tải sách từ Book Locker</string>
     <string name="book_locker_auto_download_full">Đã dừng tải xuống tự động. Thiết bị này gần đầy.</string>
+    <string name="book_not_here">Sách này không có trên thiết bị này.</string>
+    <string name="book_import_file">Nhập tệp</string>
 </resources>

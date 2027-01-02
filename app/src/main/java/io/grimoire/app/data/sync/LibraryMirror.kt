@@ -1639,14 +1639,21 @@ class LibraryMirror(
 
         // A pre-sync place has no fraction to send. Give its opening the same clock as queueAsDone.
         private suspend fun ChapterRow.keepsItemOver(record: SyncRecord.ChapterState?): Boolean {
-            if (!oldPlace || record?.progress == null) return false
+            if (!oldPlace || record == null) return false
+            val fraction = record.progress?.fraction ?: return false
             val opened = openings(novelLocalId)[url] ?: return false
             // A remote resume can have arrived first and replaced the time in History.
             val mirrored = if (hasMirroredResumesTable()) readMirroredResume(novelLocalId) else null
             val local = if (mirrored != null && mirrored.chapterUrl == url && mirrored.openedAt == opened && (mirrored.historyRowId ?: 0L) > 0) {
                 mirrored.previousOpenedAt ?: return false
             } else opened
-            return stampOfDone(local)?.let { it > record.hlc } == true
+            // A mark or a label can advance the chapter stamp without moving the reader.
+            // Use the same comparison on arrival and on replay of a cached chapter.
+            val placed = sql.query(
+                "SELECT progressHlc FROM sync_chapter_states WHERE id=? AND progress=?",
+                listOf(record.chapterId, fraction),
+            ) { it.text(0)?.let(::decodeHlc) }.firstOrNull() ?: record.hlc
+            return stampOfDone(local)?.let { it > placed } == true
         }
 
         // Adoption and edition matching may run without show(). Treat the item as a local

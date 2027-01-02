@@ -8,4 +8,6 @@
     <string name="source_book_no_space">Bu cihazda yer açıp tekrar deneyin.</string>
     <string name="book_locker_auto_download">Book Locker kitaplarını otomatik indir</string>
     <string name="book_locker_auto_download_full">Otomatik indirmeler durdu. Bu cihaz neredeyse dolu.</string>
+    <string name="book_not_here">Bu kitap bu cihazda değil.</string>
+    <string name="book_import_file">Dosya içe aktar</string>
 </resources>

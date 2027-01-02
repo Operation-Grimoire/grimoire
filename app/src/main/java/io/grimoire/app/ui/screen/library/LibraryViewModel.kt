@@ -8,11 +8,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import android.net.Uri
 import io.grimoire.api.source.epub.EpubSource
 import io.grimoire.app.data.book.BookImporter
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
-import io.grimoire.app.data.book.StagedBook
 import io.grimoire.app.data.download.DownloadManager
 import io.grimoire.app.data.libraryupdate.LibraryUpdateScheduler
 import io.grimoire.app.data.local.FavoriteSnapshot
@@ -43,7 +41,6 @@ import io.grimoire.ui.library.CloudBookState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -61,14 +58,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private const val KEY_SEARCH_QUERY = "library_search_query"
-
-internal sealed interface LibraryImportMessage {
-    /** [url] is the book's key, to open it with. */
-    data class Imported(val title: String?, val url: String, val alreadyInLibrary: Boolean) : LibraryImportMessage
-
-    /** [text] is a localized sentence from [BookImporter]; the raw error only goes to the log. */
-    data class Failed(val text: String) : LibraryImportMessage
-}
 
 /**
  * Which badges covers and rows carry, and how their counts treat locked chapters. [read] is the
@@ -101,7 +90,7 @@ class LibraryViewModel @Inject constructor(
     private val extensionManager: ExtensionManager,
     private val libraryPreferences: LibraryPreferences,
     private val authManager: HiddenCategoriesAuthManager,
-    private val bookImporter: BookImporter,
+    bookImporter: BookImporter,
     private val downloadManager: DownloadManager,
     private val libraryUpdateScheduler: LibraryUpdateScheduler,
     private val cloud: CloudBooks,
@@ -133,86 +122,9 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    // True while the picked file is being read/parsed for the preview.
-    private val _staging = MutableStateFlow(false)
-    val staging: StateFlow<Boolean> = _staging.asStateFlow()
+    internal val bookImport = BookImportFlow(viewModelScope, bookImporter, access)
 
-    // True while a confirmed import is being written to the library.
-    private val _importing = MutableStateFlow(false)
-    val importing: StateFlow<Boolean> = _importing.asStateFlow()
-
-    // True once that import can no longer be left. Before, it may wait for sync.
-    private val _writingImport = MutableStateFlow(false)
-    val writingImport: StateFlow<Boolean> = _writingImport.asStateFlow()
-
-    // The parsed book awaiting the user's "Add to library" confirmation.
-    private val _pendingImport = MutableStateFlow<StagedBook?>(null)
-    val pendingImport: StateFlow<StagedBook?> = _pendingImport.asStateFlow()
-
-    private val _importMessage = MutableStateFlow<LibraryImportMessage?>(null)
-    internal val importMessage: StateFlow<LibraryImportMessage?> = _importMessage.asStateFlow()
-
-    private var stagingJob: Job? = null
-    private var importJob: Job? = null
-
-    /** Parse the picked book and surface its metadata for confirmation. */
-    fun stageBook(uri: Uri) {
-        if (_staging.value || _pendingImport.value != null) return
-        _staging.value = true
-        stagingJob = viewModelScope.launch {
-            bookImporter.stage(uri).fold(
-                onSuccess = { _pendingImport.value = it },
-                onFailure = { _importMessage.value = importFailed(it) },
-            )
-            _staging.value = false
-        }
-    }
-
-    /** Stops waiting for the picked book; [BookImporter.stage] lets go of what it has read. */
-    fun cancelStaging() {
-        stagingJob?.cancel()
-        _staging.value = false
-    }
-
-    /** Discard the staged book without adding it to the library. */
-    fun cancelImport() {
-        // A book being written still needs its file. One that only waits lets go of it when it is cancelled.
-        if (!_importing.value) _pendingImport.value?.let(bookImporter::discard)
-        else if (!_writingImport.value) importJob?.cancel()
-        _pendingImport.value = null
-    }
-
-    override fun onCleared() = cancelImport()
-
-    /** Persist the staged book as a favorited, just-read local book. */
-    fun confirmImport() {
-        val staged = _pendingImport.value ?: return
-        if (_importing.value) return
-        _importing.value = true
-        importJob = viewModelScope.launch {
-            try {
-                val result = bookImporter.commit(staged) { _writingImport.value = true }
-                _importMessage.value = result.fold(
-                    onSuccess = { result ->
-                        // The message can outlive an unlock. Open goes through the normal PIN prompt.
-                        val title = result.title.takeIf { novelDao.catalogBook(result.novelId)?.hidden == false }
-                        LibraryImportMessage.Imported(title, staged.url, result.alreadyInLibrary)
-                    },
-                    onFailure = ::importFailed,
-                )
-                _pendingImport.value = null
-            } finally {
-                _writingImport.value = false
-                _importing.value = false
-            }
-        }
-    }
-
-    private fun importFailed(error: Throwable) = LibraryImportMessage.Failed(error.message.orEmpty())
-
-    fun consumeImportMessage() {
-        _importMessage.value = null
-    }
+    override fun onCleared() = bookImport.cancel()
 
     val isUnlocked: StateFlow<Boolean> = authManager.isUnlocked
 

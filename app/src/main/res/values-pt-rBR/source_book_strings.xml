@@ -8,4 +8,6 @@
     <string name="source_book_no_space">Libere espaço neste dispositivo e tente de novo.</string>
     <string name="book_locker_auto_download">Baixar livros do Book Locker automaticamente</string>
     <string name="book_locker_auto_download_full">Os downloads automáticos pararam. Este dispositivo está quase cheio.</string>
+    <string name="book_not_here">Este livro não está neste dispositivo.</string>
+    <string name="book_import_file">Importar arquivo</string>
 </resources>

@@ -317,6 +317,19 @@ pull. A null value uses the wall time of the stored record. This gives existing 
 a baseline without rewriting them. The first snapshot of a chapter has only one
 stamp, so a device cannot recover the times of earlier edits it never saw.
 
+Android 1.0.6 saved a line as an item and a pixel offset. Until the reader moves,
+Android can share the opening but has no percentage for that line. It compares the
+local opening of this chapter with the stamp of the first record it saw with the
+current percentage. A read or unread mark, first-read date, title or number can
+change while that stamp stays the same. The store keeps it in
+`sync_chapter_states.progressHlc` across pulls and restarts. Null uses the record stamp.
+A changed percentage, including a return to zero, gets the new record stamp.
+The book’s latest opening alone says nothing about movement within a chapter.
+A move away and back to the same percentage between pulls is invisible.
+Only a separate timestamp from the service could date that move or the percentage
+on first sign-in exactly. Without a local opening time the account place wins.
+Once the phone saves a new text place, the ordinary rules apply.
+
 | Case | What happens |
 | --- | --- |
 | The second device opens the chapter before its fetch ended | It waits up to 1.5 s and opens at the newer place, and says so. If the answer comes later the page stays, and a clearly further place is offered. |
@@ -735,8 +748,9 @@ request settles. It is safe to run again after an interrupted migration or inter
 
 Desktop must run `SyncSchema.upgrade(sql)` in a transaction on each existing sync
 database before using the updated store, including databases already using the
-0.9.0 schema. New files use `SyncSchema.statements`. Adding `readingAt` alone does
-not schedule a full pull. Android runs the upgrade in Room migration 43 to 44.
+0.9.0 schema. New files use `SyncSchema.statements`. Adding `readingAt` or `progressHlc`
+alone does not schedule a full pull. Android runs the upgrade in Room migration
+43 to 44 and adds `progressHlc` on open for databases already at 44 through 46.
 
 **No downgrade compatibility:** once upgraded to Android database version 43 (or the
 corresponding Desktop schema using `reading-core` 0.9.0), older versions of the apps cannot
@@ -997,7 +1011,15 @@ that the first complete pull names, as the record can be older than the deletion
 Only a file that was wrong twice, or that cannot be read, is told on the page of the book.
 
 "Delete download" of an import is offered while the Book Locker gives a fresh answer that it holds the same file. Chapters,
-marks and the place stay, and the text is filled in again when the file comes back.
+marks and the place stay, and the text is filled in again when the file comes back. If it is not deleted, the app says so, with
+the reason when the Book Locker lacks the file, holds another one, or cannot be reached.
+
+The page of an import without text here says in one sentence that the book is not on this device (`bookNotHere`). Signed
+out it offers to sign in or to import the file; signed in, and with the account's whole library here, a record without a
+file asks for the file. Before that, the page waits for the rest of the library. Why a download or an import failed takes the
+place of the sentence, with "Download" where the same file can still come and "Import file" where it cannot. The file of this
+very book is stored without a question and keeps its marks and places; any other file is an import as from the library
+(`BookImportFlow`). Its preview closes when hidden categories lock, whatever the file is, there and in the library.
 
 **One call is one request.** A `BookFileTransport` sends exactly one request for each call, whatever
 the store answers: no connecting again, no following of `Retry-After`, no body sent twice. An upload

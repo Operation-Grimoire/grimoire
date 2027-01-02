@@ -169,17 +169,25 @@ class ReadingPlacesTest {
         private val reader: ActiveReaderTracker = ActiveReaderTracker(),
         /** Chapters of a second novel, numbered on from the first one's. */
         more: Int = 0,
+        oldLine: Boolean = false,
     ) : LibraryInstall(account, Random(++seed), Random(++seed), deferIfChapterActive = reader::deferIfActive, isChapterOpen = reader::isActive, clock = clock) {
         private var current: Pair<SqlSyncStore, SyncEngine> = store to engine
         private var closing: LibraryMirror = mirror
 
         init {
-            install()
+            if (!oldLine) install()
             val novel = save(NovelEntity(sourceId = 17, url = "/n/1", title = "Novel", favorite = true))
             for (n in 1..chapters) save(ChapterEntity(novelId = novel, url = "/c/$n", name = "Chapter $n", chapterNumber = n.toFloat()))
             if (more > 0) {
                 val second = save(NovelEntity(sourceId = 17, url = "/n/2", title = "Second", favorite = true))
                 for (n in chapters + 1..chapters + more) save(ChapterEntity(novelId = second, url = "/c/$n", name = "Chapter $n", chapterNumber = n.toFloat()))
+            }
+            if (oldLine) {
+                // After 34 → 35, before first sign-in. The old 29.6% is gone. Its exact line stays.
+                exec("UPDATE chapters SET readAnchorItemIndex=55, readAnchorItemOffset=231 WHERE id=1")
+                open(novel, "/c/1", clock.now)
+                tick()
+                install()
             }
             sync()
         }
@@ -248,6 +256,154 @@ class ReadingPlacesTest {
 
     /** Changes made one after the other are never of the same millisecond. */
     private fun assertPlace(expected: Double, actual: Double) = assertEquals(expected, actual, 1e-6)
+
+    private fun Device.assertLine(item: Long = 55, pixels: Long = 231, fraction: Double = 0.0) {
+        assertEquals(item, long("SELECT readAnchorItemIndex FROM chapters WHERE id=1"))
+        assertEquals(pixels, long("SELECT readAnchorItemOffset FROM chapters WHERE id=1"))
+        assertPlace(fraction, place())
+    }
+
+    private fun oldLine(check: (phone: Device, desktop: Device) -> Unit) {
+        val desktop = Device(chapters = 2)
+        desktop.read(.10)
+        desktop.sync()
+        clock.now += 60_000
+        val phone = Device(chapters = 2, oldLine = true)
+        try {
+            phone.assertLine()
+            assertPlace(.10, account.chapter(1)!!.progress!!.fraction)
+            desktop.sync()
+            check(phone, desktop)
+        } finally {
+            phone.database.close()
+            desktop.database.close()
+        }
+    }
+
+    @Test fun aReadMarkAndThenUnreadKeepTheUnsentLineAcrossRestarts() = oldLine { phone, desktop ->
+        for (read in listOf(true, false)) {
+            phone.restart()
+            desktop.mark(read, 1..1)
+            desktop.sync()
+            phone.sync()
+            assertEquals(read, 1L in phone.readChapters())
+            assertPlace(.10, account.chapter(1)!!.progress!!.fraction)
+            phone.assertLine()
+        }
+    }
+
+    @Test fun aReadAndUnreadBetweenPullsChangesTheDateButKeepsTheLine() = oldLine { phone, desktop ->
+        desktop.mark(true, 1..1)
+        desktop.sync()
+        desktop.mark(false, 1..1)
+        desktop.sync()
+        phone.sync()
+        assertTrue(phone.readChapters().isEmpty())
+        assertTrue(phone.long("SELECT firstReadAt FROM chapters WHERE id=1") != null)
+        phone.assertLine()
+    }
+
+    @Test fun readAndUnreadBeforeTheDesktopSendsStillKeepsTheLine() = oldLine { phone, desktop ->
+        desktop.mark(true, 1..1)
+        desktop.mark(false, 1..1)
+        desktop.sync()
+        phone.sync()
+        assertTrue(phone.readChapters().isEmpty())
+        assertTrue(phone.long("SELECT firstReadAt FROM chapters WHERE id=1") != null)
+        phone.assertLine()
+    }
+
+    @Test fun aNewTitleCarriesTheOldFractionEvenOnAFullPull() = oldLine { phone, desktop ->
+        desktop.exec("UPDATE chapters SET name='Renamed' WHERE id=1")
+        desktop.sync()
+        account.expireCursors()
+        phone.sync()
+        assertEquals("Renamed", phone.text("SELECT chapterTitle FROM sync_chapter_states WHERE chapterUrl='/c/1'"))
+        phone.assertLine()
+    }
+
+    @Test fun aNewChapterNumberDoesNotMoveTheLine() = oldLine { phone, desktop ->
+        // Opening this chapter on the other device also changes History, without moving in it.
+        desktop.open(1, "/c/1", clock.now)
+        desktop.sync()
+        phone.sync()
+        desktop.exec("UPDATE chapters SET chapterNumber=3 WHERE id=1")
+        desktop.sync()
+        phone.sync()
+        assertEquals(3L, phone.long("SELECT chapterNumber FROM sync_chapter_states WHERE chapterUrl='/c/1'"))
+        phone.assertLine()
+    }
+
+    @Test fun aNeighbourAndAnUnchangedListLeaveTheLineAlone() = oldLine { phone, desktop ->
+        desktop.mark(true, 2..2)
+        desktop.sync()
+        phone.sync()
+        assertEquals(listOf(2L), phone.readChapters())
+        phone.assertLine()
+        desktop.exec("UPDATE chapters SET name=name, chapterNumber=chapterNumber")
+        desktop.sync()
+        phone.exec("UPDATE chapters SET name=name, chapterNumber=chapterNumber")
+        phone.restart()
+        phone.sync()
+        phone.assertLine()
+    }
+
+    @Test fun removingAndAddingTheBookKeepsTheLineWithOrWithoutASync() = oldLine { phone, _ ->
+        for (between in listOf(false, true)) {
+            phone.exec("UPDATE novels SET favorite=0")
+            if (between) phone.sync()
+            phone.exec("UPDATE novels SET favorite=1")
+            phone.sync()
+            assertEquals(1L, phone.long("SELECT favorite FROM novels"))
+            phone.assertLine()
+        }
+    }
+
+    @Test fun aMarkWhileTheBookIsAwayDoesNotMoveTheLineOnReentry() = oldLine { phone, desktop ->
+        phone.exec("UPDATE novels SET favorite=0")
+        desktop.mark(true, 1..1)
+        desktop.sync()
+        phone.sync()
+        assertEquals(0L, phone.long("SELECT favorite FROM novels"))
+        assertEquals(1L, phone.long("SELECT read FROM sync_chapter_states WHERE chapterUrl='/c/1'"))
+        phone.restart()
+        phone.exec("UPDATE novels SET favorite=1")
+        phone.sync()
+        assertEquals(listOf(1L), phone.readChapters())
+        phone.assertLine()
+    }
+
+    @Test fun aNewerMoveAfterAMarkStillWins() = oldLine { phone, desktop ->
+        desktop.mark(true, 1..1)
+        desktop.sync()
+        phone.sync()
+        phone.assertLine()
+        phone.restart()
+        desktop.read(.08)
+        desktop.sync()
+        phone.sync()
+        phone.assertLine(0, 0, .08)
+    }
+
+    @Test fun goingBackToTheBeginningIsANewPlace() = oldLine { phone, desktop ->
+        desktop.read(0.0)
+        desktop.sync()
+        phone.restart()
+        phone.sync()
+        phone.assertLine(0, 0)
+    }
+
+    @Test fun movingOnThePhoneSendsItsPlaceAndEndsTheProtection() = oldLine { phone, desktop ->
+        phone.open(1, "/c/1", clock.now)
+        phone.read(.34)
+        phone.sync()
+        desktop.sync()
+        assertPlace(.34, desktop.place())
+        desktop.read(.10)
+        desktop.sync()
+        phone.sync()
+        phone.assertLine(0, 0, .10)
+    }
 
     // Opening a chapter is no move in it.
 

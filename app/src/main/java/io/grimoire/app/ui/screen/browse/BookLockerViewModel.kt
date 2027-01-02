@@ -72,6 +72,11 @@ class BookLockerViewModel @Inject constructor(
         .map { it is BookFileLookup.Ready }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** What helps an imported book that is not here, or null. */
+    internal val notHere: StateFlow<BookNotHere?> = combine(lookup, account.state) { found, state ->
+        bookNotHere((found as? BookFileLookup.Ready)?.view, state.account)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     fun download() {
         viewModelScope.launch { books.download(key) }
     }

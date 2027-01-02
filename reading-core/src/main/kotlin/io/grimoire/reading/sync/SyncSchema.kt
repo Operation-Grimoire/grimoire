@@ -160,7 +160,8 @@ object SyncSchema {
             generation INTEGER NOT NULL,
             chapterTitle TEXT,
             chapterNumber REAL,
-            readingAt INTEGER
+            readingAt INTEGER,
+            progressHlc TEXT
         )
         """,
         // One for each novel: `id` is the novel's.
@@ -245,6 +246,7 @@ object SyncSchema {
         Triple("sync_chapter_states", "chapterTitle", "TEXT"),
         Triple("sync_chapter_states", "chapterNumber", "REAL"),
         Triple("sync_chapter_states", "readingAt", "INTEGER"),
+        Triple("sync_chapter_states", "progressHlc", "TEXT"),
         // A Book Locker file: all five, or none.
         Triple("sync_novels", "fileSha256", "TEXT"),
         Triple("sync_novels", "fileSize", "INTEGER"),

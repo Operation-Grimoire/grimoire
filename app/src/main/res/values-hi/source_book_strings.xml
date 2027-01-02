@@ -8,4 +8,6 @@
     <string name="source_book_no_space">इस डिवाइस पर जगह खाली करें और फिर से कोशिश करें।</string>
     <string name="book_locker_auto_download">Book Locker की किताबें अपने आप डाउनलोड करें</string>
     <string name="book_locker_auto_download_full">अपने आप होने वाले डाउनलोड रुक गए हैं। यह डिवाइस लगभग भर गया है।</string>
+    <string name="book_not_here">यह किताब इस डिवाइस पर नहीं है।</string>
+    <string name="book_import_file">फ़ाइल इंपोर्ट करें</string>
 </resources>
