@@ -131,7 +131,7 @@ android {
     }
     packaging {
         // For the tests of both apps.
-        resources.excludes += "/io/grimoire/reading/epub/epub-chapters.json"
+        resources.excludes += setOf("/io/grimoire/reading/epub/epub-chapters.json", "/io/grimoire/reading/sync/book-fetch-cases.json")
     }
     buildFeatures {
         compose = true

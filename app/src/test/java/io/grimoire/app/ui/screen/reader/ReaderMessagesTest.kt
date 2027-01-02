@@ -14,6 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -29,8 +30,6 @@ class ReaderMessagesTest {
     }
 
     @Test fun `a chapter that did not load says why in the reader's terms`() {
-        assertEquals(ReaderLoadError.OFFLINE, readerLoadError(UnknownHostException("example.org")))
-        assertEquals(ReaderLoadError.OFFLINE, readerLoadError(IOException("wrapped", UnknownHostException("example.org"))))
         assertEquals(ReaderLoadError.TIMEOUT, readerLoadError(SocketTimeoutException("timeout")))
         assertEquals(ReaderLoadError.SOURCE_MISSING, readerLoadError(ChapterLoadException(ChapterLoadFailure.SOURCE_UNAVAILABLE)))
         assertEquals(ReaderLoadError.NO_TEXT, readerLoadError(ChapterLoadException(ChapterLoadFailure.PAGES_UNSUPPORTED)))
@@ -41,6 +40,20 @@ class ReaderMessagesTest {
         assertEquals(R.string.reader_offline_not_downloaded_body, ReaderLoadError.OFFLINE.message)
         assertEquals(R.string.reader_error_load, ReaderLoadError.FAILED.message)
         assertNull(ReaderLoadError.FAILED.title)
+    }
+
+    @Test fun `a website that cannot be reached is only called offline when the phone is`() {
+        val unreachable = listOf(
+            UnknownHostException("example.org"), ConnectException("refused"), IOException("wrapped", UnknownHostException("example.org")),
+        )
+        for (failure in unreachable) {
+            val connected = readerLoadError(failure, offline = false)
+            assertEquals("$failure", ReaderLoadError.FAILED, connected)
+            assertTrue("$failure", connected.showsWebViewAction())
+            val offline = readerLoadError(failure, offline = true)
+            assertEquals("$failure", ReaderLoadError.OFFLINE, offline)
+            assertFalse("$failure", offline.showsWebViewAction())
+        }
     }
 
     @Test fun `open website is omitted when offline or when the chapter is missing`() {

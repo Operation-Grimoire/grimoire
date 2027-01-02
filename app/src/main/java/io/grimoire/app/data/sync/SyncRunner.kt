@@ -699,6 +699,7 @@ class SyncRunner(
         stopSession()
         database.transaction { sql ->
             LibraryMirror(random).uninstall(sql)
+            LockerMarks.signedOut(sql)
             sql.execute("DELETE FROM extension_pending")
             val active = sql.query("SELECT account FROM sync_state") { it.text(0) }.isNotEmpty()
             // A repeated leave after process death must preserve the first snapshot.

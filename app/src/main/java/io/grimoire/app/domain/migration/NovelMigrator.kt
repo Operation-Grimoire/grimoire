@@ -60,7 +60,7 @@ class NovelMigrator @Inject constructor(
     suspend fun matchReadProgress(fromNovelId: Long, toNovelId: Long): List<ChapterEntity> {
         val source = chapterDao.getChaptersOnce(fromNovelId)
         val target = chapterDao.getChapterMetadataOnce(toNovelId)
-        return matchMigratedChapters(source, target)
+        return matchMigratedChapters(source, target, chapterDao.oldPlaceIds(fromNovelId).toSet())
     }
 
     /**
@@ -88,7 +88,9 @@ class NovelMigrator @Inject constructor(
                 }
                 val targetChapters = chapterDao.getChapterMetadataOnce(toNovelId)
                 val targetHadFirstRead = targetChapters.filter { it.firstReadAt != null }.mapTo(HashSet()) { it.id }
-                val migrated = migratedChapters(chapterDao.getChaptersOnce(fromNovelId), targetChapters)
+                val migrated = migratedChapters(
+                    chapterDao.getChaptersOnce(fromNovelId), targetChapters, chapterDao.oldPlaceIds(fromNovelId).toSet(),
+                )
                 if (migrated.isNotEmpty()) {
                     chapterDao.upsertAll(migrated.map { it.chapter })
                     recordMigratedReadReceipts(

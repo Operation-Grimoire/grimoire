@@ -2,6 +2,8 @@ package io.grimoire.app.data.sync
 
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
+import io.grimoire.reading.sync.BookRest
+import io.grimoire.reading.sync.FetchPause
 import io.grimoire.reading.sync.Hlc
 import io.grimoire.reading.sync.RemoteFailure
 import io.grimoire.reading.sync.SyncClock
@@ -150,6 +152,19 @@ class SyncRunnerSendingTest {
         assertEquals(START_TIMEOUT, testScheduler.currentTime - before)
         assertEquals(emptyList<String>(), remote.calls)
         assertEquals(0, enqueued)
+    }
+
+    @Test fun signingOutForgetsTheWaitsOfAutomaticDownloadsAndNoDeletion() = runTest {
+        val runner = synced()
+        LockerMarks.deleted(install.database.sql, "nvl_deleted", here = "a".repeat(64), known = true)
+        LockerMarks.setPause(install.database.sql, FetchPause(FetchPause.Reason.REFUSED, 1, 5, null))
+        install.exec(
+            "INSERT INTO sync_novels (id, sourceId, url, inLibrary, membershipRevision, overrides, seq, hlc, generation) VALUES ('nvl_bad', 7, '/bad', 1, 1, 0, 1, '1', 1)",
+        )
+        LockerMarks.rest(install.database.sql, "nvl_bad", "b".repeat(64), BookRest(BookRest.Reason.UNREADABLE, 1, 5, 1))
+        assertEquals(3L, count("locker_marks"))
+        runner.leave()
+        assertEquals(listOf("nvl_deleted"), install.database.sql.query("SELECT novelId FROM locker_marks") { it.text(0) })
     }
 
     @Test fun leavingOfflineLeavesItToTheSystem() = runTest {

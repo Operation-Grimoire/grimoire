@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">Book Locker에 이 책의 다른 판이 있습니다. 읽던 위치와 읽음 표시는 유지됩니다.</string>
     <string name="source_book_missing">이 책의 파일을 찾을 수 없습니다</string>
     <string name="source_book_no_space">이 기기에서 저장 공간을 확보한 후 다시 시도하세요.</string>
+    <string name="book_locker_auto_download">Book Locker의 책 자동 다운로드</string>
+    <string name="book_locker_auto_download_full">자동 다운로드가 중지되었습니다. 이 기기의 저장 공간이 거의 찼습니다.</string>
 </resources>

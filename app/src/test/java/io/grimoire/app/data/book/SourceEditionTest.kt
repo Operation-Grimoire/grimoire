@@ -198,6 +198,39 @@ class SourceEditionTest {
         sync { put(SyncRecord.Novel(novelId, 7, URL, true, 1, seq = 1, hlc = stamp), 1) }
     }
 
+    @Test fun joiningTwoOldAddressesKeepsTheRowWithAnItemAtZeroProgress() {
+        val phone = device()
+        try {
+            val book = phone.novel()
+            val empty = chapter(0, "Forest")
+            val kept = chapter(1, "Forest").copy(readAnchorItemIndex = 60, readAnchorItemOffset = 15)
+            phone.save(empty)
+            phone.save(kept)
+            val together = ChapterRows(empty.url, empty.name, 1f, listOf(empty, kept))
+            val moved = ChapterMove(phone.database.sql, book).move(listOf(together))
+            assertEquals(kept.id, moved.rows.getValue(empty.url).id)
+            assertEquals(1L, phone.long("SELECT COUNT(*) FROM chapters WHERE readProgress=0 AND readAnchorItemIndex=60 AND readAnchorItemOffset=15"))
+        } finally {
+            phone.database.close()
+        }
+    }
+
+    @Test fun anAnchoredFirstParagraphDoesNotBreakATieBetweenOldAddresses() {
+        val phone = device()
+        try {
+            val book = phone.novel()
+            val first = chapter(0, "Forest")
+            val second = chapter(1, "Forest").copy(readAnchorItemIndex = 1)
+            phone.save(first)
+            phone.checkpoint(phone.save(second))
+            val together = ChapterRows(first.url, first.name, 1f, listOf(first, second))
+            val moved = ChapterMove(phone.database.sql, book).move(listOf(together))
+            assertEquals(first.id, moved.rows.getValue(first.url).id)
+        } finally {
+            phone.database.close()
+        }
+    }
+
     @Test fun aDownloadOf417IsProtectedRightAfterTheUpgrade() {
         val phone = device(version = 43)
         phone.novel()

@@ -369,13 +369,19 @@ private fun NovelDetailContent(
     }
     val savedChapters = chapters.any { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
     val damagedEdition by viewModel.damagedEdition.collectAsState()
-    val action = if (sourceBook) sourceBookAction(
-        continueChapter?.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS,
-        bookFile, viewModel.isEpubSource, isFavorite, damagedEdition,
-    ) else null
+    // An import has no text until its file is here. It may have its chapters already, when it was deleted here.
+    val importGone = viewModel.isLocal && bookFile?.local == false && !savedChapters
+    val action = when {
+        sourceBook -> sourceBookAction(
+            continueChapter?.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS,
+            bookFile, viewModel.isEpubSource, isFavorite, damagedEdition,
+        )
+        importGone && isFavorite && bookFile?.cloudOnly == true && bookFile?.syncing == true -> SourceBookAction.FETCH
+        else -> null
+    }
     val cloudBook = bookFile?.takeIf { action == SourceBookAction.FETCH }
     val canRead = when (action) {
-        null -> continueChapter != null && (!sourceMissing || savedChapters || viewModel.isLocal)
+        null -> continueChapter != null && !importGone && (!sourceMissing || savedChapters || viewModel.isLocal)
         SourceBookAction.READ, SourceBookAction.RESTORE, SourceBookAction.FETCH -> true
         else -> false
     }
@@ -713,15 +719,18 @@ private fun NovelDetailContent(
                                         coroutineScope.launch {
                                             val hash = shown?.localHash
                                             val account = shown?.account
-                                            viewModel.deleteSourceDownload(hash, account)?.let { warning ->
-                                                deleteLocal = warning to {
-                                                    coroutineScope.launch { viewModel.deleteSourceDownload(hash, account, confirmed = true) }
+                                            viewModel.deleteSourceDownload(hash, account)?.let { question ->
+                                                deleteLocal = question.warning to {
+                                                    coroutineScope.launch { viewModel.deleteSourceDownload(hash, account, question) }
                                                 }
                                             }
                                         }
                                     })
                                 }
                                 bookFile?.let { file ->
+                                    if (isFavorite && canRemoveFromBookLocker(file)) {
+                                        add(MenuAction(stringResource(R.string.downloads_delete_download)) { viewModel.deleteImportDownload(file.account) })
+                                    }
                                     if (canUploadToBookLocker(file)) {
                                         add(MenuAction(stringResource(R.string.book_locker_upload), onClick = bookLocker::uploadAgain))
                                     }
@@ -748,7 +757,7 @@ private fun NovelDetailContent(
                         else -> ReadButtonLabel(R.string.novel_continue)
                     }
                     val continueDownloading = !locked &&
-                        (cloudBook?.transfer == BookTransfer.Downloading || (openingBook && openingAction == SourceBookAction.FETCH))
+                        waitsForDownload(cloudBook, tapped = openingBook && openingAction == SourceBookAction.FETCH)
                     val continueBusy = !locked && (openingBook || continueDownloading)
                     val missingSourceTarget = continueNeedsMissingSource(action, viewModel.isLocal, sourceMissing, chapter)
                     NovelContinueButton(
@@ -766,7 +775,7 @@ private fun NovelDetailContent(
                                         val next = when (action) {
                                             SourceBookAction.RESTORE -> viewModel.restoreOriginal(bookFile?.localHash)
                                             SourceBookAction.FETCH -> if (bookLocker.fetchToRead()) viewModel.afterDownload() else null
-                                            else -> chapter
+                                            else -> viewModel.continueAfterImport(chapter, readableBook = isBook && savedChapters)
                                         }
                                         if (next != null) onContinue(viewModel.pkg, viewModel.novelUrl, next)
                                     } finally {
@@ -1014,7 +1023,7 @@ private fun NovelDetailContent(
                                         else remember(chapters) { downloadSummary(chapters) },
                                         onDownloads = if (sourceMissing || sourceBook) null else ({ withAccess { showDownloadsSheet = true } }),
                                         // Without its file the chapters of an EPUB are counted, and not listed.
-                                        showTools = (chapters.isNotEmpty() || isLoadingChapters) && (!sourceBook || savedChapters),
+                                        showTools = (chapters.isNotEmpty() || isLoadingChapters) && (!sourceBook && !importGone || savedChapters),
                                         toolsEnabled = chapters.isNotEmpty(),
                                         sort = chapterSort,
                                         hasUploadDates = hasUploadDates,
@@ -1072,7 +1081,7 @@ private fun NovelDetailContent(
                         // chapters that share a URL (e.g. paid Madara rows all
                         // serve href="#"), and Compose crashes the screen with
                         // IllegalArgumentException once a duplicate key composes.
-                        if (hasNovel && (!sourceBook || savedChapters)) items(displayedChapters, key = { it.id }) { chapter ->
+                        if (hasNovel && (!sourceBook && !importGone || savedChapters)) items(displayedChapters, key = { it.id }) { chapter ->
                             val onDevice = !locked && (chapter.url in heldLinks || chapter.url in shared ||
                                 chapter.url.isBlank() || chapter.url.trimStart().startsWith('#'))
                             val keptHere = onDevice && (chapter.read || chapter.firstReadAt != null ||

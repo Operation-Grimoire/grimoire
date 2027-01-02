@@ -65,6 +65,18 @@ class MigrationStateTransferTest {
             listOf(chapter("Opening", -1f))).isEmpty())
     }
 
+    @Test fun aChangeOfSourceKeepsAnItemOrPixelsEvenWithoutAFraction() {
+        val original = chapter("Chapter 1", 1f)
+        val target = original.copy(id = 24, novelId = 2, url = "new-url")
+        for ((item, pixels) in listOf(60 to 0, 0 to 25, 60 to 25)) {
+            val old = original.copy(readAnchorItemIndex = item, readAnchorItemOffset = pixels)
+            assertTrue(matchMigratedChapters(listOf(old), listOf(target)).isEmpty())
+            val moved = matchMigratedChapters(listOf(old), listOf(target), setOf(old.id)).single()
+            assertEquals(target.copy(readAnchorItemIndex = item, readAnchorItemOffset = pixels), moved)
+        }
+        assertTrue(matchMigratedChapters(listOf(original), listOf(target)).isEmpty())
+    }
+
     @Test fun partialProgressCarriesAnchorsWithoutChangingTargetIdentity() {
         val source = chapter("Chapter 1", 1f).copy(readProgress = 0.4f,
             readAnchorItemIndex = 8, readAnchorItemOffset = 25, firstReadAt = 100)

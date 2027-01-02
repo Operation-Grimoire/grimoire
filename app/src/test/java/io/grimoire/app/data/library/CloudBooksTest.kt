@@ -1,11 +1,13 @@
 package io.grimoire.app.data.library
 
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
+import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookTransfer
 import io.grimoire.app.data.sync.LOCKER_FILES
 import io.grimoire.app.data.sync.LibraryInstall
+import io.grimoire.app.data.sync.LockerMarks
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.SyncIds
@@ -27,6 +29,7 @@ class CloudBooksTest {
     private val files = mutableSetOf<String>()
     private val failures = mutableMapOf<String, BookFileProblem?>()
     private val asked = mutableListOf<String>()
+    private var during: (String) -> Unit = {}
 
     private val books = ('a'..'e').map { LocalBooks.novelUrl(LocalBookFormat.EPUB.wire, "$it".repeat(64)) }
     private val favorites = MutableStateFlow<List<NovelEntity>?>(
@@ -36,6 +39,7 @@ class CloudBooksTest {
     )
     private val cloud = CloudBooks(favorites, MutableStateFlow(0L), transfers, install.database, { it in files }) { url ->
         asked += url
+        during(url)
         if (url in failures) {
             failures[url]?.let { transfers.value += url to BookTransfer.Failed(it, upload = false) }
             false
@@ -103,15 +107,64 @@ class CloudBooksTest {
         assertNull(cloud.download(books))
         assertEquals(books, asked)
 
+        // What is here now is not asked for again.
+        asked.clear()
+        assertNull(cloud.download(books))
+        assertEquals(emptyList<String>(), asked)
+        files.clear()
+
+        // One on its way by itself is theirs now, and so is how it ends. One that another tap waits for goes on.
+        transfers.value = mapOf(books[2] to BookTransfer.Downloading)
+        failures[books[2]] = BookFileProblem.DAMAGED
+        assertEquals(BookFileProblem.DAMAGED, cloud.download(listOf(books[2])))
+        transfers.value = mapOf(books[2] to BookTransfer.Downloading)
+        failures[books[2]] = null
+        assertNull(cloud.download(listOf(books[2])))
+        failures.clear()
+
+        files.clear()
         asked.clear()
         failures += mapOf(books[1] to BookFileProblem.NOT_FOUND, books[3] to BookFileProblem.UNAVAILABLE)
         transfers.value = mapOf(books[0] to BookTransfer.Downloading)
         assertEquals(BookFileProblem.NOT_FOUND, cloud.download(books))
-        // One book that is gone does not stop the others; a Book Locker that does not answer does.
-        assertEquals(books.subList(1, 4), asked)
+        // One book that is gone does not stop the others; a Book Locker that does not answer does. One that is on its
+        // way by itself is asked for too, so that it no longer waits for a free network.
+        assertEquals(books.subList(0, 4), asked)
 
         // Signed out: no reason is kept for the book.
         failures[books[4]] = null
         assertEquals(BookFileProblem.FAILED, cloud.download(listOf(books[4])))
+    }
+
+    private fun delete(url: String) =
+        LockerMarks.deleted(install.database.sql, LocalBooks.parse(url)!!.novelId, here = "a".repeat(64), known = true)
+
+    /** The list is that of the tap. What happens to a book before its turn is newer than the tap. */
+    @Test fun `a book that came or was deleted since the tap is left alone`() = runBlocking {
+        delete(books[0])
+        during = { url ->
+            if (url == books[0]) {
+                delete(books[1])
+                files += books[2]
+            }
+        }
+        assertNull(cloud.download(books.take(4)))
+        assertEquals("The tap ends a deletion from before it", listOf(books[0], books[3]), asked)
+    }
+
+    /** Text without its file, from an earlier version. Only the page of that book replaces it. */
+    @Test fun `text that can be read is not replaced with several books`() = runBlocking {
+        for ((url, hasText) in listOf("/n1" to true, "/n2" to false)) {
+            val novel = install.save(NovelEntity(sourceId = 7, url = url, title = "Novel", favorite = true))
+            install.exec(
+                "INSERT INTO sync_novels (id, sourceId, url, inLibrary, membershipRevision, overrides, seq, hlc, generation, fileSha256, fileFormat) " +
+                    "VALUES (?, 7, ?, 1, 1, 0, 5, '1', 1, ?, 'epub')",
+                SyncIds.novelId(7, url), url, "a".repeat(64),
+            )
+            val chapter = install.save(ChapterEntity(novelId = novel, name = "One", url = "$url/1"))
+            if (hasText) install.exec("INSERT INTO chapter_content(chapterId,content) VALUES(?,'text')", chapter)
+        }
+        assertNull(cloud.download(listOf(SyncIds.novelId(7, "/n1"), SyncIds.novelId(7, "/n2"))))
+        assertEquals(listOf(SyncIds.novelId(7, "/n2")), asked)
     }
 }

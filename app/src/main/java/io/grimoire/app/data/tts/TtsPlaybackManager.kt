@@ -391,9 +391,12 @@ class TtsPlaybackManager @Inject constructor(
         }
         currentCoroutineContext().ensureActive()
         val locale = languageResolver.resolveLocale(novelLanguage)
-        val (spoken, places) = withContext(Dispatchers.Default) {
+        val oldItem = if (startIndex == null && chapter.readProgress == 0f && chapter.readAnchorItemIndex > 0 &&
+            chapterDao.hasOldPlace(chapter.id)) chapter.readAnchorItemIndex else null
+        val (spoken, places, first) = withContext(Dispatchers.Default) {
             val spoken = TtsTextChunker.chunk(input.spokenPages, locale)
-            spoken to SpokenPlaces(input.spokenPages, spoken)
+            val places = SpokenPlaces(input.spokenPages, spoken)
+            Triple(spoken, places, places.start(chapter.read, chapter.readProgress.toDouble(), startIndex, input.pages, oldItem))
         }
         currentCoroutineContext().ensureActive()
         utterances = spoken
@@ -405,7 +408,7 @@ class TtsPlaybackManager @Inject constructor(
             return fail(TtsFailure.NO_TEXT)
         }
 
-        utteranceIndex = places.start(chapter.read, chapter.readProgress.toDouble(), startIndex)
+        utteranceIndex = first
         configureEngine(locale)
         currentCoroutineContext().ensureActive()
         if (opening.canRecordIn(privacy.value) && input.observation != null) completionWriter.bind(input)

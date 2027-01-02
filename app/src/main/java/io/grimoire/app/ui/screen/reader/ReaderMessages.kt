@@ -35,7 +35,8 @@ internal class PositionUnsavedException : Exception("An earlier reading position
 
 /**
  * [offline] tells that the chapter is not on the device and the phone has no connection. It needs one before
- * anything else, so then that is the reason, whatever failed first.
+ * anything else, so then that is the reason, whatever failed first. With a connection, a website that cannot be
+ * reached is a chapter that did not load.
  */
 internal fun readerLoadError(failure: Throwable, offline: Boolean = false): ReaderLoadError = when {
     failure is PositionUnsavedException -> ReaderLoadError.POSITION_UNSAVED
@@ -43,9 +44,8 @@ internal fun readerLoadError(failure: Throwable, offline: Boolean = false): Read
     offline || failure is ChapterLoadException && failure.reason == ChapterLoadFailure.OFFLINE -> ReaderLoadError.OFFLINE
     failure is ChapterLoadException && failure.reason == ChapterLoadFailure.SOURCE_UNAVAILABLE -> ReaderLoadError.SOURCE_MISSING
     else -> when (failure.connectionFailure()) {
-        ConnectionFailure.OFFLINE -> ReaderLoadError.OFFLINE
         ConnectionFailure.TIMEOUT -> ReaderLoadError.TIMEOUT
-        null -> ReaderLoadError.FAILED
+        ConnectionFailure.OFFLINE, null -> ReaderLoadError.FAILED
     }
 }
 

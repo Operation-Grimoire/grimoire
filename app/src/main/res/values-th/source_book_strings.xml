@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">Book Locker ของคุณมีหนังสือเล่มนี้ฉบับอื่น ตำแหน่งที่อ่านและเครื่องหมายจะยังคงอยู่</string>
     <string name="source_book_missing">ไม่พบไฟล์ของหนังสือเล่มนี้</string>
     <string name="source_book_no_space">เพิ่มพื้นที่ว่างในอุปกรณ์นี้แล้วลองอีกครั้ง</string>
+    <string name="book_locker_auto_download">ดาวน์โหลดหนังสือจาก Book Locker อัตโนมัติ</string>
+    <string name="book_locker_auto_download_full">การดาวน์โหลดอัตโนมัติหยุดแล้ว อุปกรณ์นี้ใกล้เต็มแล้ว</string>
 </resources>

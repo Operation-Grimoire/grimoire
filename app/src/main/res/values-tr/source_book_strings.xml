@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">Book Locker’ınızda bu kitabın başka bir baskısı var. Kaldığınız yer ve işaretleriniz korunacak.</string>
     <string name="source_book_missing">Bu kitabın dosyası bulunamadı</string>
     <string name="source_book_no_space">Bu cihazda yer açıp tekrar deneyin.</string>
+    <string name="book_locker_auto_download">Book Locker kitaplarını otomatik indir</string>
+    <string name="book_locker_auto_download_full">Otomatik indirmeler durdu. Bu cihaz neredeyse dolu.</string>
 </resources>

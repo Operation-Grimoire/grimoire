@@ -10,6 +10,14 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ChapterMergeTest {
+    @Test fun anUnfinishedItemOrPixelOffsetCountsAsReaderState() {
+        val row = entity(1, "/one", "One")
+        val item = row.copy(readAnchorItemIndex = 1)
+        assertFalse(item.hasReaderState(emptySet()))
+        assertTrue(item.hasReaderState(setOf(row.id)))
+        assertTrue(row.copy(readAnchorItemOffset = 23).hasReaderState(setOf(row.id)))
+    }
+
     @Test fun addingAPrologueBeforeStableAddressesDoesNotFreezeAnOrdinaryBook() {
         val old = (1..3000).map { n ->
             entity(n.toLong(), "/story/$n", LongNovel.title(n), read = n <= 2000).copy(chapterNumber = n.toFloat())

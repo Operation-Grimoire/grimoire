@@ -10,14 +10,18 @@ import io.grimoire.app.auth.account.AccountState
 import io.grimoire.app.auth.account.AccountSync
 import io.grimoire.app.auth.account.CellStore
 import io.grimoire.app.auth.account.FakeIdentity
+import io.grimoire.reading.sync.BookFetchResult
+import io.grimoire.reading.sync.FetchPause
 import io.grimoire.reading.sync.BookFileChangedException
 import io.grimoire.reading.sync.BookFileConflict
 import io.grimoire.reading.sync.SyncBootstrap
 import io.grimoire.reading.sync.SyncClock
 import io.grimoire.reading.sync.SyncFeatures
 import io.grimoire.reading.sync.SyncState
+import io.grimoire.reading.sync.WantedBook
 import io.grimoire.app.data.book.BookFileStore
 import io.grimoire.app.data.storage.RemovedBookFiles
+import io.grimoire.app.data.storage.RemovedBookObserver
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.reading.sync.SyncRemote
 import io.grimoire.reading.sync.SyncDevice
@@ -66,11 +70,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -120,6 +127,12 @@ class BookLockerSyncTest {
         },
         session = { session },
         changed = { changes++ },
+        importedByItself = { _, url, temp, file, wanted ->
+            check(install.database.transaction { wanted(it) })
+            imported += url to file.fileName
+            check(temp.renameTo(place(url)!!))
+            Result.success(Unit)
+        },
     )
 
     private fun place(url: String): File? = LocalBooks.parse(url)?.let { File(books, "${it.sha256}.${it.format.wire}") }
@@ -139,6 +152,11 @@ class BookLockerSyncTest {
     }
 
     private fun keep(content: ByteArray = bytes, url: String = this.url) = place(url)!!.writeBytes(content)
+
+    private val wanted get() = WantedBook(novelId, sha, file.size, 0, 1, seq)
+
+    /** With all of the account's library here. */
+    private fun signedIn() = install.sync { saveState(SyncState("owner", "device", cursor = "c", fullResync = false)) }
 
     private fun upload(): List<SyncEdit> = runBlocking {
         val queued = ArrayList<SyncEdit>()
@@ -865,6 +883,89 @@ class BookLockerSyncTest {
         assertFalse("delete $novelId" in locker.calls)
     }
 
+    @Test fun unrelatedTransfersDoNotRetryAFailedRemovalCheck() = runTest {
+        removedBook()
+        row(url = url2)
+        record(file.copy(sha256 = sha2, size = bytes2.size.toLong(), format = "txt", mediaType = "text/plain"), url = url2)
+        val synced = MutableSharedFlow<Unit>()
+        val observer = RemovedBookObserver(removed, sync, flowOf(true), synced) { testScheduler.currentTime }
+        afterConfirmation = { throw SyncRemoteException(RemoteFailure.UNAVAILABLE, retryAfterSeconds = 90) }
+        backgroundScope.launch { observer.observe() }
+        runCurrent()
+        assertEquals(1, locker.calls.count { it == "check" })
+        repeat(3) {
+            assertTrue(sync.download(url2))
+            runCurrent()
+            sync.fetchFailed()
+            runCurrent()
+        }
+        synced.emit(Unit)
+        advanceTimeBy(89_999)
+        runCurrent()
+        assertEquals(1, locker.calls.count { it == "status" })
+        assertEquals(1, locker.calls.count { it == "check" })
+        assertTrue(place(url)!!.isFile)
+        afterConfirmation = {}
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, locker.calls.count { it == "check" })
+        assertFalse(place(url)!!.exists())
+    }
+
+    @Test fun aLastingRemovalFailureWaitsForSync() = lastingRemovalFailure(null)
+
+    @Test fun aLastingRemovalFailureHonorsTheServiceWaitOncePerSync() = lastingRemovalFailure(90L)
+
+    private fun lastingRemovalFailure(retryAfter: Long?) = runTest {
+        removedBook()
+        val synced = MutableSharedFlow<Unit>()
+        val observer = RemovedBookObserver(removed, sync, flowOf(true), synced) { testScheduler.currentTime }
+        afterConfirmation = { throw SyncRemoteException(RemoteFailure.UNAVAILABLE, retryAfterSeconds = retryAfter) }
+        backgroundScope.launch { observer.observe() }
+        runCurrent()
+        assertEquals(1, locker.calls.count { it == "check" })
+        if (retryAfter != null) {
+            synced.emit(Unit)
+            advanceTimeBy(retryAfter * 1000)
+            assertEquals(1, locker.calls.count { it == "check" })
+            runCurrent() // The one retry permitted by this sync also fails.
+        }
+        val attempts = if (retryAfter == null) 1 else 2
+        advanceTimeBy(3_600_000)
+        runCurrent()
+        assertEquals(attempts, locker.calls.count { it == "check" })
+        assertTrue(place(url)!!.isFile)
+        afterConfirmation = {}
+        synced.emit(Unit)
+        runCurrent()
+        assertEquals(attempts + 1, locker.calls.count { it == "check" })
+        assertFalse(place(url)!!.exists())
+    }
+
+    @Test fun syncCanRetryButAnOldWaitCannotFollowAReaddedBook() = runTest {
+        removedBook()
+        val synced = MutableSharedFlow<Unit>()
+        val observer = RemovedBookObserver(removed, sync, flowOf(true), synced) { testScheduler.currentTime }
+        afterConfirmation = { throw SyncRemoteException(RemoteFailure.UNAVAILABLE) }
+        backgroundScope.launch { observer.observe() }
+        runCurrent()
+        sync.fetchFailed()
+        runCurrent()
+        assertEquals(1, locker.calls.count { it == "check" })
+        synced.emit(Unit)
+        runCurrent()
+        assertEquals(2, locker.calls.count { it == "check" })
+        install.exec("UPDATE novels SET favorite=1")
+        afterConfirmation = {}
+        assertTrue(place(url)!!.isFile)
+        // No sweep saw the return. Only the new removal serial distinguishes this request.
+        install.exec("UPDATE novels SET favorite=0")
+        sync.fetchFailed()
+        runCurrent()
+        assertEquals(3, locker.calls.count { it == "check" })
+        assertFalse(place(url)!!.exists())
+    }
+
     @Test fun anOlderRemovalIsCheckedOnceAndOnlyItsFilesGo() = runBlocking {
         removedBook()
         removed.install()
@@ -1006,21 +1107,35 @@ class BookLockerSyncTest {
         assertTrue(locker.calls.isEmpty())
     }
 
-    @Test fun failedRedownloadRetriesAfterSyncButNeverOnItsOwnTransferEvents() = runBlocking {
-        removedBook()
-        removed.sweep()
-        record(file)
-        install.exec("UPDATE novels SET favorite=1")
-        locker.downloadFailure = BookTransferException(null, "Offline")
-        removed.sweep()
-        locker.downloadFailure = null
-        removed.sweep(afterSync = false)
-        // The broken connection was tried once more at once.
-        assertEquals(2, locker.calls.count { it.startsWith("download ") })
-        assertFalse(place(url)!!.isFile)
-        removed.sweep(afterSync = true)
-        assertTrue(place(url)!!.isFile)
-        assertEquals(3, locker.calls.count { it.startsWith("download ") })
+    @Test fun onlyAnOldAddressIsReplacedAtOnceAndOnlyOnAFreeNetwork() = runBlocking {
+        row(); record(file)
+        signedIn()
+        var free = true
+        suspend fun requests(
+            failure: BookTransferException, byHand: Boolean = false, result: BookFetchResult = BookFetchResult.Pauses(FetchPause.Reason.BUSY),
+        ): Int {
+            locker.calls.clear()
+            locker.downloadFailure = failure
+            if (byHand) assertFalse(sync.download(url))
+            else {
+                assertEquals(result, sync.fetchByItself(wanted) { free })
+                // The screen says nothing of a book that nobody asked for.
+                assertNull(view().transfer)
+            }
+            assertFalse(place(url)!!.isFile)
+            return locker.calls.count { it.startsWith("download ") }
+        }
+        val expired = BookTransferException(403, "Expired")
+        val offline = BookTransferException(null, "Offline")
+        assertEquals(2, requests(expired))
+        locker.onDownload = { free = false }
+        assertEquals("On mobile data nobody asked for it", 1, requests(expired, result = BookFetchResult.Stopped))
+        assertEquals(0, requests(expired, result = BookFetchResult.Stopped))
+        locker.onDownload = {}
+        free = true
+        assertEquals("All of them wait now", 1, requests(offline))
+        assertEquals(2, requests(expired, byHand = true))
+        assertEquals(2, requests(offline, byHand = true))
     }
 
     @Test fun incompletePullAndUncommittedUploadCannotSettleARemoval() = runBlocking {
@@ -1058,13 +1173,17 @@ class BookLockerSyncTest {
         assertTrue(place(url)!!.isFile)
     }
 
-    @Test fun aClearedBookThatReturnsDownloadsAgainAndKeepsItsPlace() = runBlocking {
+    @Test fun aClearedBookThatReturnsComesLikeAnyOtherAndKeepsItsPlace() = runBlocking {
         removedBook()
         removed.install()
         removed.sweep()
         assertFalse(place(url)!!.exists())
         record(file)
         install.exec("UPDATE novels SET favorite=1")
+        removed.sweep()
+        assertFalse("A clean-up asks for no file", place(url)!!.isFile)
+        signedIn()
+        assertEquals(BookFetchResult.Fetched, sync.fetchByItself(wanted))
         removed.sweep()
         assertTrue(place(url)!!.isFile)
         assertEquals(38L, install.long("SELECT ROUND(readProgress * 100) FROM chapters"))

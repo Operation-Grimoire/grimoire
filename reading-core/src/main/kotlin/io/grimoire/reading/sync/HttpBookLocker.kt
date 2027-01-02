@@ -3,6 +3,8 @@ package io.grimoire.reading.sync
 import io.grimoire.reading.sync.SyncHttpClient.Companion.number
 import io.grimoire.reading.sync.SyncHttpClient.Companion.text
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -131,8 +133,10 @@ class HttpBookLocker private constructor(
         return true
     }
 
-    override suspend fun prepareDownload(novelId: String): BookDownload =
-        http.read(http.call("GET", "/v1/books/${SyncHttpClient.percent(novelId)}/download", special = { bookError(it, upload = false) })) { json ->
+    override suspend fun prepareDownload(novelId: String): BookDownload = prepareDownload(novelId, null)
+
+    private suspend fun prepareDownload(novelId: String, beforeSend: (suspend () -> Unit)?): BookDownload =
+        http.read(http.call("GET", "/v1/books/${SyncHttpClient.percent(novelId)}/download", null, beforeSend) { bookError(it, upload = false) }) { json ->
             val answer = readBookDownload(json)
             if (!SyncUrls.isPresignedUrl(answer.downloadUrl, loopbackService)) {
                 throw IllegalArgumentException("A download address that is not HTTPS")
@@ -140,8 +144,13 @@ class HttpBookLocker private constructor(
             answer
         }
 
-    override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile {
-        val download = prepareDownload(novelId)
+    override suspend fun download(novelId: String, target: File, expected: NovelFile?): NovelFile = fetch(novelId, target, expected, null)
+
+    override suspend fun download(novelId: String, target: File, expected: NovelFile?, beforeRequest: suspend () -> Unit): NovelFile =
+        fetch(novelId, target, expected, beforeRequest)
+
+    private suspend fun fetch(novelId: String, target: File, expected: NovelFile?, beforeRequest: (suspend () -> Unit)?): NovelFile {
+        val download = prepareDownload(novelId, beforeRequest)
         val file = download.file
         if (SyncIds.novelId(LocalBooks.SOURCE_ID, file.novelUrl) != novelId &&
             (expected == null || file.format != LocalBookFormat.EPUB.wire)
@@ -153,16 +162,18 @@ class HttpBookLocker private constructor(
         }
         val folder = target.absoluteFile.parentFile ?: throw IOException("No folder for $target")
         return withContext(Dispatchers.IO) {
+            val running = currentCoroutineContext()
             folder.mkdirs()
             val temp = File(folder, ".${target.name}.${UUID.randomUUID()}.part")
             try {
                 val (size, sha256) = try {
+                    beforeRequest?.invoke()
                     files.get(download.downloadUrl) { status, length, body ->
                         if (status !in 200..299) throw BookTransferException(status, "The store refused the download (HTTP $status)")
                         if (length != null && length != file.size) {
                             throw BookFileMismatchException("The store sent $length bytes for a file of ${file.size}")
                         }
-                        copyChecked(body, temp, file.size)
+                        copyChecked(body, temp, file.size) { running.ensureActive() }
                     }
                 } catch (_: IOException) {
                     throw BookTransferException(null, "Download failed at ${URI(download.downloadUrl).host}")
@@ -191,22 +202,30 @@ class HttpBookLocker private constructor(
 
     private companion object {
         /** Copies at most [limit] bytes to [target], and hashes them. More than [limit] is no copy of the file. */
-        fun copyChecked(body: InputStream, target: File, limit: Long): Pair<Long, String> {
+        fun copyChecked(body: InputStream, target: File, limit: Long, goOn: () -> Unit): Pair<Long, String> {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
-            target.outputStream().use { out ->
+            writing { target.outputStream() }.use { out ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
+                    goOn()
                     val read = body.read(buffer)
                     if (read < 0) break
                     size += read
                     if (size > limit) throw BookFileMismatchException("The store sent more than the file's $limit bytes")
                     digest.update(buffer, 0, read)
-                    out.write(buffer, 0, read)
+                    writing { out.write(buffer, 0, read) }
                 }
-                out.fd.sync()
+                writing { out.fd.sync() }
             }
             return size to LocalBooks.hex(digest.digest())
+        }
+
+        /** A full disk is no failure of the network. */
+        inline fun <T> writing(write: () -> T): T = try {
+            write()
+        } catch (failure: IOException) {
+            throw BookNotWrittenException(failure)
         }
 
         fun move(from: File, to: File) {

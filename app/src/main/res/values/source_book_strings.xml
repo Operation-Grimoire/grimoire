@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">Your Book Locker has another edition of this book. Your reading place and marks will stay.</string>
     <string name="source_book_missing">This book’s file is missing</string>
     <string name="source_book_no_space">Free up space on this device and try again.</string>
+    <string name="book_locker_auto_download">Download Book Locker books automatically</string>
+    <string name="book_locker_auto_download_full">Automatic downloads stopped. This device is almost full.</string>
 </resources>

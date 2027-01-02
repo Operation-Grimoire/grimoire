@@ -143,7 +143,7 @@ class BookLockerCardTest {
         assertEquals("15", cloudReadLabel(remote).chapter)
         for (transfer in listOf(null, BookTransfer.Downloading, BookTransfer.Failed(BookFileProblem.FAILED, false))) {
             val state = bookLockerCardState(remote.copy(transfer = transfer))
-            assertEquals(BookLockerLine.CLOUD_ONLY, state.line)
+            assertEquals(if (transfer == BookTransfer.Downloading) BookLockerLine.DOWNLOADING else BookLockerLine.CLOUD_ONLY, state.line)
             assertEquals(null, state.action)
             assertEquals((transfer as? BookTransfer.Failed)?.problem, state.problem)
         }
@@ -236,6 +236,15 @@ class BookLockerCardTest {
             BookLockerCardState(BookLockerLine.CLOUD_ONLY, null, BookLockerAction.SIGN_IN),
             bookLockerCardState(view(local = false, inCloud = true, syncing = false)),
         )
+    }
+
+    @Test fun theMainButtonTakesADownloadOverThatBeganByItself() {
+        val download = view(local = false, inCloud = true, transfer = BookTransfer.Downloading)
+        assertTrue(waitsForDownload(download, tapped = false))
+        assertFalse(waitsForDownload(download.copy(byItself = true), tapped = false))
+        assertTrue(waitsForDownload(download.copy(byItself = true), tapped = true))
+        assertFalse(waitsForDownload(download.copy(transfer = null), tapped = false))
+        assertFalse(waitsForDownload(null, tapped = false))
     }
 
     @Test fun theOtherStates() {

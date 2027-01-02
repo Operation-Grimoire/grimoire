@@ -6,6 +6,7 @@ import io.grimoire.app.data.book.PASSED
 import io.grimoire.app.data.book.hasLastingAddress
 import io.grimoire.app.data.book.syncedChapterUrl
 import io.grimoire.app.data.local.dao.HISTORY_LISTED
+import io.grimoire.app.data.local.dao.OLD_READING_PLACE
 import io.grimoire.reading.Reason
 import io.grimoire.reading.epub.NumberingApp
 import io.grimoire.reading.place.PlaceArrival
@@ -865,6 +866,7 @@ class LibraryMirror(
         val novelLocalId: Long,
         val rawName: String,
         val rawChapterNumber: Double,
+        val oldPlace: Boolean,
     )
 
     /** What a chapter is called. The source may give no title, no number, or neither. */
@@ -1037,6 +1039,7 @@ class LibraryMirror(
             row.long(7)!!,
             row.text(4).orEmpty(),
             row.double(5) ?: -1.0,
+            row.long(8) == 1L,
         )
 
         /** The app keeps a Float: 12.1 is sent as 12.1, and not as the nearest Float written out in full. */
@@ -1292,7 +1295,8 @@ class LibraryMirror(
                 val place = placed?.let(::placeIn)
                 // A mark the reader made for this device alone stays, until the account says the same. A place says nothing of it.
                 val newerMark = mark != null && markAt != null && (marked == null || markAt > marked) && (!private || mark.read == row.read)
-                val newerPlace = place != null && (before?.place?.let { placed.hlc > it } ?: (doubted || place > (row.progress ?: 0.0)))
+                val newerPlace = place != null && !row.keepItemAndOffer(placed) &&
+                    (before?.place?.let { placed.hlc > it } ?: (doubted || row.oldPlace || place > (row.progress ?: 0.0)))
                 if (!newerMark && !newerPlace) continue
                 if (private && newerMark) {
                     endOnlyHere(row.localId)
@@ -1300,7 +1304,7 @@ class LibraryMirror(
                 }
                 val read = if (mark != null && newerMark) mark.read else row.read
                 val first = if (private) row.firstReadAt else records.fold(row.firstReadAt) { first, record -> earliest(first, record.firstReadAt) }
-                val progress = place?.takeIf { newerPlace && it != row.progress && !isIncognitoProgress(row.localId) }
+                val progress = place?.takeIf { newerPlace && (it != row.progress || row.oldPlace) && !isIncognitoProgress(row.localId) }
                 // An open page does not move. It takes the place when it is closed, if it was not read on by then.
                 val open = progress != null && deferIfChapterActive(row.localId, false)
                 if (progress != null && !open) writeChapterState(row.localId, read, first, progress)
@@ -1309,8 +1313,8 @@ class LibraryMirror(
                 )
                 if (read != row.read) wroteRead(row.localId)
                 sources.endDoubt(row.localId)
-                val now = row.copy(read = read, firstReadAt = first, progress = progress ?: row.progress)
-                rows.getValue(url)[0] = if (open) now.copy(progress = row.progress) else now
+                val now = row.copy(read = read, firstReadAt = first, progress = progress ?: row.progress, oldPlace = progress == null && row.oldPlace)
+                rows.getValue(url)[0] = if (open) now.copy(progress = row.progress, oldPlace = row.oldPlace) else now
                 val said = SourceChapters.Decision(markAt?.takeIf { newerMark } ?: marked, placed?.hlc?.takeIf { newerPlace }, url)
                 sources.decided(novel, row.localId, said)
                 // Of a private mark nothing goes out, also not that there is one.
@@ -1621,7 +1625,7 @@ class LibraryMirror(
          * it, and it was opened since. Any other chapter at its title may only never have been read here.
          */
         private suspend fun isBackAtTitle(row: ChapterRow, told: Told?): Boolean {
-            if (row.progress != 0.0 || (told?.fraction ?: 0.0) <= 0.0) return false
+            if (row.oldPlace || row.progress != 0.0 || (told?.fraction ?: 0.0) <= 0.0) return false
             val since = signedOutWith(told) ?: return false
             return openings(row.novelLocalId)[row.url]?.let { it > since } == true
         }
@@ -1632,6 +1636,36 @@ class LibraryMirror(
         /** When this device signed out, if what sync was [told] is from before that: the account was not asked since. */
         private suspend fun signedOutWith(told: Told?): Long? = if (told == null || !hasOpenings || settled()) null else
             sql.query("SELECT since FROM $SIGNED_OUT WHERE since > 0") { it.long(0)!! }.firstOrNull()
+
+        // A pre-sync place has no fraction to send. Give its opening the same clock as queueAsDone.
+        private suspend fun ChapterRow.keepsItemOver(record: SyncRecord.ChapterState?): Boolean {
+            if (!oldPlace || record?.progress == null) return false
+            val opened = openings(novelLocalId)[url] ?: return false
+            // A remote resume can have arrived first and replaced the time in History.
+            val mirrored = if (hasMirroredResumesTable()) readMirroredResume(novelLocalId) else null
+            val local = if (mirrored != null && mirrored.chapterUrl == url && mirrored.openedAt == opened && (mirrored.historyRowId ?: 0L) > 0) {
+                mirrored.previousOpenedAt ?: return false
+            } else opened
+            return stampOfDone(local)?.let { it > record.hlc } == true
+        }
+
+        // Adoption and edition matching may run without show(). Treat the item as a local
+        // place that is staying, so an older but further account place can still be chosen.
+        private suspend fun ChapterRow.keepItemAndOffer(record: SyncRecord.ChapterState?): Boolean {
+            if (record == null || !keepsItemOver(record)) return false
+            val before = kept(localId)
+            val offer = PlaceRule.arrived(
+                before,
+                PlaceArrival(
+                    local = progress, localWaits = true, readBefore = read, readAfter = record.read,
+                    known = null, arriving = record.place(), device = sync.state()?.deviceId.orEmpty(),
+                    open = isChapterOpen(localId), incognito = isIncognitoProgress(localId),
+                ),
+                clock.wallMillis(),
+            )
+            if (before != offer) keep(localId, offer)
+            return true
+        }
 
         /** When each chapter of the novel was last opened, by its address. Read once for a book: there can be thousands. */
         private fun openings(novel: Long): Map<String, Long> = openedAt.getOrPut(novel) {
@@ -1644,19 +1678,24 @@ class LibraryMirror(
          * The chapter was marked on a device with another edition, later than here: its row says so now. What nobody
          * decided here takes nothing from the place, and neither does the same mark: the further one counts then.
          */
-        private fun takeDecision(row: ChapterRow, record: SyncRecord.ChapterState, undecided: Boolean): ChapterRow {
+        private suspend fun takeDecision(row: ChapterRow, record: SyncRecord.ChapterState, undecided: Boolean): ChapterRow {
             // A record without a place says nothing of the one here, and neither does one from before that.
             val moved = sources.decision(row.novelLocalId, row.localId)?.place
-            val there = record.progress?.fraction?.asProgress()?.takeUnless { moved != null && moved > record.hlc } ?: row.progress ?: 0.0
-            val place = (if (undecided || record.read == row.read) maxOf(there, row.progress ?: 0.0) else there)
-                .takeIf { it != (row.progress ?: 0.0) && !isIncognitoProgress(row.localId) && !deferIfChapterActive(row.localId, false) }
+            val arriving = record.progress?.fraction?.asProgress()?.takeUnless {
+                moved != null && moved > record.hlc || row.keepItemAndOffer(record)
+            }
+            val here = row.progress ?: 0.0
+            val there = arriving ?: here
+            val place = (if (undecided || record.read == row.read) maxOf(there, here) else there)
+                .takeIf { (it != here || row.oldPlace && arriving != null) &&
+                    !isIncognitoProgress(row.localId) && !deferIfChapterActive(row.localId, false) }
             val first = earliest(row.firstReadAt, record.firstReadAt)
             if (place != null) writeChapterState(row.localId, record.read, first, place) else sql.execute(
                 "UPDATE chapters SET read = ?, firstReadAt = ? WHERE id = ?", listOf(if (record.read) 1L else 0L, first, row.localId),
             )
             wroteRead(row.localId)
             sources.decided(row.novelLocalId, row.localId, sources.decisionOf(record))
-            return row.copy(read = record.read, firstReadAt = first, progress = place ?: row.progress)
+            return row.copy(read = record.read, firstReadAt = first, progress = place ?: row.progress, oldPlace = place == null && row.oldPlace)
         }
 
         /**
@@ -2155,7 +2194,7 @@ class LibraryMirror(
                     listOf(novel.localId, after, novel.novelId, pageLimit.toLong()),
                 ) { row ->
                     val chapter = chapterRow(row)
-                    if (chapter.hasPlace(row.double(8))) cleared += chapter.localId
+                    if (chapter.hasPlace(row.double(9))) cleared += chapter.localId
                     chapter
                 }
                 // A pending place protects just the place. A hand mark protects
@@ -2288,7 +2327,7 @@ class LibraryMirror(
                 val shareable = row.progress?.takeIf { row.localId !in incogProgress }
                 // A list says nothing of places: another one than sync has goes with its chapter.
                 val hasProgressWork = (shareable != null && shareable > 0 && fraction?.asProgress() != shareable) ||
-                    (fraction != null && (row.progress == null || row.progress == 0.0) && fraction.asProgress() != row.progress)
+                    (fraction != null && (row.progress == null || row.progress == 0.0) && (fraction.asProgress() != row.progress || row.oldPlace))
                 val relabelWork = !row.label.isEmpty && (record != null || waiting.isNotEmpty()) && label.isEmpty
                 if (readKnown || hasProgressWork || relabelWork || refused.isNotEmpty()) {
                     singleIds += row.localId
@@ -2438,7 +2477,7 @@ class LibraryMirror(
                     "WHERE c.id = ? AND n.favorite = 1 AND ${synced("n.")}",
                 listOf(localId),
             ) { row ->
-                chapterRow(row) to SyncLimits.url(row.text(9))?.let { url -> wireSource(row.long(8)!!, url)?.let { SyncIds.novelId(it, url) } }
+                chapterRow(row) to SyncLimits.url(row.text(10))?.let { url -> wireSource(row.long(9)!!, url)?.let { SyncIds.novelId(it, url) } }
             }.firstOrNull() ?: return movedBeforeLeaving(localId)
             chapterChanged(
                 found.second ?: return, found.first, fields, at,
@@ -2654,7 +2693,7 @@ class LibraryMirror(
             val wantsAdopt = normalizedFraction?.takeIf {
                 enteringChapter && !suppressProgressGap && !differs && PROGRESS !in fields && !backAtTitle &&
                     (row.progress == null || row.progress == 0.0 || (NEW in fields && it > row.progress)) &&
-                    it != row.progress && !isIncognitoProgress(row.localId)
+                    (it != row.progress || row.oldPlace) && !isIncognitoProgress(row.localId) && !row.keepItemAndOffer(record)
             }
             val adoptedProgress = wantsAdopt?.takeUnless { deferIfChapterActive(row.localId, false) }
             // The label goes with whatever else there is to say. By itself it goes when the source
@@ -2774,7 +2813,9 @@ class LibraryMirror(
             val all = replaces || !hasLastingAddress(row.url)
             return copy(
                 read = read ?: ReadIntent(row.read, ReadCause.EXPLICIT).takeIf { all || row.read || decision.mark != null },
-                progress = progress ?: ChapterProgress(place ?: 0.0).takeIf { all || decision.place != null || it.fraction > 0.0 },
+                progress = progress ?: ChapterProgress(place ?: 0.0).takeIf {
+                    !row.oldPlace && (all || decision.place != null || it.fraction > 0.0)
+                },
             )
         }
 
@@ -2927,7 +2968,7 @@ class LibraryMirror(
                         "ON c.novelId = h.novelId AND c.url = h.chapterUrl " +
                         "WHERE h.novelId = ? AND h.$HISTORY_LISTED ORDER BY h.openedAt <= ? DESC, h.openedAt DESC, h.id DESC LIMIT 1",
                     listOf(localId, latestOpening()),
-                ) { row -> Triple(chapterRow(row), row.long(8)!!, row.long(9)) }.firstOrNull()?.let { (row, opened, known) ->
+                ) { row -> Triple(chapterRow(row), row.long(9)!!, row.long(10)) }.firstOrNull()?.let { (row, opened, known) ->
                     // A time ahead of the clock is never sent.
                     openedAt = minOf(opened, clock.wallMillis())
                     datedAhead = opened > latestOpening()
@@ -3041,7 +3082,7 @@ class LibraryMirror(
                     "WHERE c.novelId = ? AND c.readProgress > 0 AND a.at <= ? ORDER BY h.openedAt, h.id", listOf(latest, novel, latest),
             ) { row ->
                 val chapter = chapterRow(row)
-                MovedOutside(chapter, openedAt = row.long(8), movedAt = row.long(9)!!, known = chapter.read && row.long(10) == 1L)
+                MovedOutside(chapter, openedAt = row.long(9), movedAt = row.long(10)!!, known = chapter.read && row.long(11) == 1L)
             }
                 // Of several openings the last one counts. While signed out no move is noted: who did not open the chapter
                 // before this one, or opened it again after, can have read on since, and then this is not when.
@@ -3645,7 +3686,7 @@ class LibraryMirror(
             sources.isOfAnother(row.novelLocalId, row.localId, title, hlc)
 
         private fun ChapterRow.hasPlace(fraction: Double?): Boolean =
-            progress != null && fraction != null && abs(progress - fraction) < 1e-6
+            !oldPlace && progress != null && fraction != null && abs(progress - fraction) < 1e-6
 
         /** Another edition's chapter took the place of [previous]. That one was the last to say when its chapter was read here. */
         fun replaced(previous: SyncRecord.ChapterState, record: SyncRecord.ChapterState) {
@@ -3696,7 +3737,9 @@ class LibraryMirror(
                     else -> record.firstReadAt
                 }
                 val localWaits = waitingProgress || (respectUncollectedNotes && hasUncollectedNote(CHAPTER, localId, PROGRESS))
-                val wantsProgress = remoteProgress != null && !localWaits && remoteProgress != row.progress &&
+                val keepItem = row.keepsItemOver(record)
+                val wantsProgress = remoteProgress != null && !localWaits && !keepItem &&
+                    (remoteProgress != row.progress || row.oldPlace && record.progress != null) &&
                     (!reset || known == null || row.hasPlace(known.fraction)) &&
                     !isIncognitoProgress(localId)
                 val kept = kept(localId)
@@ -3704,7 +3747,7 @@ class LibraryMirror(
                     kept,
                     PlaceArrival(
                         local = row.progress,
-                        localWaits = localWaits,
+                        localWaits = localWaits || keepItem,
                         readBefore = row.read, readAfter = read, known = known, arriving = record.place(),
                         device = sync.state()?.deviceId.orEmpty(), open = isChapterOpen(localId),
                         incognito = isIncognitoProgress(localId),
@@ -3728,6 +3771,7 @@ class LibraryMirror(
                         read = if (readChanged) read else row.read,
                         firstReadAt = if (readChanged) firstReadAt else row.firstReadAt,
                         progress = if (applyProgress) remoteProgress else row.progress,
+                        oldPlace = !applyProgress && row.oldPlace,
                     )
                 }
                 if (readChanged) wroteRead(localId)
@@ -3800,6 +3844,7 @@ class LibraryMirror(
             respectUncollectedNotes: Boolean = false,
         ) {
             if (isIncognito() || !accepts(record, novelRow) || isOfAnother(chapter, record.chapterTitle, record.hlc)) return
+            if (LockerMarks.isOldNews(sql, record)) return
             if (waiting(record.ref).any { it is SyncEdit.PutResume }) return
             if (respectUncollectedNotes && hasUncollectedNote(RESUME, novelRow, OPENED)) return
             // Nobody knows when that was: it is no line of History. Continue follows it all the same.
@@ -4139,7 +4184,8 @@ class LibraryMirror(
             "CREATE TABLE IF NOT EXISTS $SIGNED_OUT (id INTEGER PRIMARY KEY NOT NULL, since INTEGER NOT NULL, until INTEGER, seen INTEGER NOT NULL DEFAULT 0)"
 
         /** What [Pass.chapterRow] reads, of `chapters c`. */
-        private const val CHAPTER_COLUMNS = "c.id, c.url, c.read, c.firstReadAt, c.name, c.chapterNumber, c.readProgress, c.novelId"
+        private const val CHAPTER_COLUMNS = "c.id, c.url, c.read, c.firstReadAt, c.name, c.chapterNumber, c.readProgress, c.novelId, " +
+            OLD_READING_PLACE
 
         internal fun defaultSourcePackageFor(sourceId: Long): String? =
             if (sourceId == LOCAL_SOURCE_ID) LOCAL_PKG else null

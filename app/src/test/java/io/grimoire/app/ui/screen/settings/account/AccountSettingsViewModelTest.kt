@@ -105,13 +105,13 @@ class AccountSettingsViewModelTest {
             File(tempDir.root, "book-settings.preferences_pb")
         }))
         val noOffers = ExtensionOfferAccess(backgroundScope, emptyFlow())
-        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers)
+        val settingsOnlyVm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers, { error("Not asked") })
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())
 
         // Open Account & sync while offline: must not make a guaranteed-to-fail status fetch.
         network.set(NetworkState.OFFLINE)
-        val vm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers)
+        val vm = AccountSettingsViewModel(accountSync, bookLocker, network, preferences, noOffers, { error("Not asked") })
         vm.onAccountScreenEntered()
         advanceUntilIdle()
         assertEquals(0, statusCalls.get())

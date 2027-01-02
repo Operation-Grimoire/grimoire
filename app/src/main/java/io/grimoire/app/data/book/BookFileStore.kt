@@ -2,6 +2,7 @@ package io.grimoire.app.data.book
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.grimoire.app.data.sync.LockerMarks
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBookKey
 import io.grimoire.reading.sync.LocalBooks
@@ -68,9 +69,12 @@ class BookFileStore internal constructor(private val root: File, private val rec
     internal suspend fun reclaim(database: SyncSqlDatabase) = changes.withLock {
         val candidates = startup
         val owned = database.transaction { sql ->
-            val imports = sql.query("SELECT url FROM novels WHERE sourceId=?", listOf(LOCAL_SOURCE_ID)) {
-                LocalBooks.parse(it.text(0)!!)?.let(::file)
-            }
+            // "Delete download" takes the text and marks the book before its file goes. Closed in between, the file is left.
+            val imports = sql.query(
+                "SELECT n.url, EXISTS (SELECT 1 FROM chapters c JOIN chapter_content t ON t.chapterId=c.id WHERE c.novelId=n.id) " +
+                    "FROM novels n WHERE n.sourceId=?", listOf(LOCAL_SOURCE_ID),
+            ) { LocalBooks.parse(it.text(0)!!) to (it.long(1) == 1L) }
+                .mapNotNull { (book, hasText) -> book?.takeIf { hasText || !LockerMarks.isDeletedHere(sql, it.novelId) }?.let(::file) }
             val sources = sql.query("SELECT storedAs FROM novel_files") { location(it.text(0)!!) }
             val marks = (imports + sources).filterNotNull().map { File(File(root, "text"), it.nameWithoutExtension) }
             (imports + sources + marks).toSet()

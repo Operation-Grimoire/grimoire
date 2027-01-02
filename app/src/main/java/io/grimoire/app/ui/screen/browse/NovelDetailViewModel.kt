@@ -133,6 +133,15 @@ internal suspend fun awaitChapterAccess(
     return current.novel.id == id && !current.locked(unlocked.value)
 }
 
+/** The displayed choice can still be stale after the import ends. Web chapters can open without saved text. */
+internal suspend fun BookImporter.continueAfterImport(
+    selected: ChapterEntity?, readableBook: Boolean, reselect: suspend () -> ChapterEntity?,
+): ChapterEntity? {
+    if (selected == null) return null
+    val waited = awaitPlaces(selected.novelId)
+    return if (waited || readableBook) reselect() else selected
+}
+
 @HiltViewModel
 class NovelDetailViewModel @Inject constructor(
     @ApplicationContext context: Context,
@@ -1188,7 +1197,10 @@ class NovelDetailViewModel @Inject constructor(
         _bookDownload.value = BookDownloadState.Downloading
         viewModelScope.launch {
             val owner = locker.uploadOwner()?.takeIf { libraryPreferences.autoUploadSourceBooks.changes().first() }
-            runCatching { src.getEpub(_novel.value) }
+            runCatching {
+                bookImporter.askedFor(canonicalSourceId, novelUrl)
+                src.getEpub(_novel.value)
+            }
                 .mapCatching { bytes -> bookImporter.importEpubBytes(bytes, canonicalSourceId, novelUrl, owner).getOrThrow() }
                 .onSuccess { result ->
                     cachedNovelId = result.novelId
@@ -1205,19 +1217,28 @@ class NovelDetailViewModel @Inject constructor(
         }
     }
 
-    /** Null when the file is gone, else what to ask first. */
+    /** Null when the file is gone, else what to ask first. It is [confirmed] once the reader said yes to that. */
     internal suspend fun deleteSourceDownload(
-        hash: String?, account: String?, confirmed: Boolean = false,
-    ): BookLockerSync.DeleteWarning? {
-        val warning = bookImporter.deleteSourceDownload(
-            canonicalSourceId, novelUrl, hash, confirmed, locker.copyChecks { it == account },
+        hash: String?, account: String?, confirmed: BookLockerSync.DeleteQuestion? = null,
+    ): BookLockerSync.DeleteQuestion? {
+        val question = bookImporter.deleteSourceDownload(
+            canonicalSourceId, novelUrl, hash, confirmed != null, locker.copyChecks { it == account }, confirmed?.holds,
         )
-        if (warning == null) {
+        if (question == null) {
             locker.localChanged(canonicalSourceId, novelUrl)
             _damagedEdition.value = null
             _bookDownload.value = BookDownloadState.Idle
         }
-        return warning
+        return question
+    }
+
+    /** Takes the file and the text of an import off this device. Says why when they have to stay. */
+    internal fun deleteImportDownload(account: String?) {
+        viewModelScope.launch {
+            val problem = bookImporter.deleteImportDownload(novelUrl, locker.copyChecks { it == account })
+            locker.localChanged(canonicalSourceId, novelUrl)
+            if (problem != null) _exportEvent.value = ExportEvent.Error(localizedContext.getString(problem.messageRes))
+        }
     }
 
     private val _damagedEdition = MutableStateFlow<String?>(null)
@@ -1237,12 +1258,16 @@ class NovelDetailViewModel @Inject constructor(
         return null
     }
 
+    /** The book page can already show the chapters while the local mirror is still choosing Continue. */
+    internal suspend fun continueAfterImport(chapter: ChapterEntity?, readableBook: Boolean): ChapterEntity? =
+        bookImporter.continueAfterImport(chapter, readableBook) { afterDownload(requireFavorite = false, requireOriginal = false) }
+
     /** Resolve from committed rows, without waiting for the debounced chapter list to catch up. */
-    internal suspend fun afterDownload(requireFavorite: Boolean = true): ChapterEntity? {
+    internal suspend fun afterDownload(requireFavorite: Boolean = true, requireOriginal: Boolean = true): ChapterEntity? {
         val book = novelDao.catalogBook(canonicalSourceId, novelUrl) ?: return null
         if (book.locked(isUnlocked.value)) return null
         val novel = book.novel
-        if ((requireFavorite && !novel.favorite) || locker.view(novelUrl, canonicalSourceId)?.local != true) return null
+        if ((requireFavorite && !novel.favorite) || requireOriginal && locker.view(novelUrl, canonicalSourceId)?.local != true) return null
         val list = chapterDao.getChaptersOnce(novel.id).filter { it.downloadStatus in ChapterDownloadStatus.HAS_CONTENT_ORDINALS }
         val target = syncRunner.resumeTargetFor(canonicalSourceId, novelUrl)
         val history = readingHistoryDao.latestForNovel(novel.id).first()

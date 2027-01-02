@@ -43,6 +43,7 @@ internal fun metNeeds(
     unlocked: Boolean,
     extensionSyncAvailable: Boolean = false,
     sourceBooks: Boolean = false,
+    lockerBooks: Boolean = false,
 ): Set<SettingNeed> = SettingNeed.entries.filterTo(mutableSetOf()) { need ->
     when (need) {
         SettingNeed.DynamicColor -> dynamicColor
@@ -50,6 +51,7 @@ internal fun metNeeds(
         SettingNeed.SignedIn -> signedIn
         SettingNeed.ExtensionSync -> signedIn && extensionSyncAvailable
         SettingNeed.SourceBooks -> signedIn && sourceBooks
+        SettingNeed.LockerBooks -> signedIn && lockerBooks
         SettingNeed.NoPin -> !hasPin
         SettingNeed.HiddenUnlocked -> hasPin && unlocked
     }

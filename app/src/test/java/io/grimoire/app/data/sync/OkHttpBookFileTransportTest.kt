@@ -1,6 +1,11 @@
 package io.grimoire.app.data.sync
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
@@ -54,6 +59,34 @@ class OkHttpBookFileTransportTest {
         assertEquals(1, client.connectionPool.idleConnectionCount())
         val status = runBlocking { OkHttpBookFileTransport(client).put(url, emptyMap(), 4) { "book".byteInputStream() } }
         assertEquals(200, status)
+        client.connectionPool.evictAll()
+    }
+
+    /** A download that is stopped does not wait for a server that went silent in the middle of the file. */
+    @Test fun aStoppedDownloadEndsWhileTheServerIsSilent() = ServerSocket(0, 5, InetAddress.getLoopbackAddress()).use { server ->
+        val silent = CompletableDeferred<Unit>()
+        thread(isDaemon = true) {
+            val socket = server.accept()
+            val lines = socket.getInputStream().bufferedReader()
+            while (!lines.readLine().isNullOrEmpty()) Unit
+            socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nbook".toByteArray())
+            socket.getOutputStream().flush()
+        }
+        val client = OkHttpClient()
+        runBlocking {
+            val download = launch(Dispatchers.Default) {
+                // It can end as a broken connection. BookLockerSync asks whether it was stopped (LockerShelfTest).
+                runCatching {
+                    OkHttpBookFileTransport(client).get("http://127.0.0.1:${server.localPort}/") { _, _, body ->
+                        repeat(4) { body.read() }
+                        silent.complete(Unit)
+                        body.read()
+                    }
+                }
+            }
+            withTimeout(5_000) { silent.await() }
+            withTimeout(5_000) { download.cancelAndJoin() }
+        }
         client.connectionPool.evictAll()
     }
 }

@@ -10,8 +10,11 @@ import io.grimoire.api.model.novel.NovelPage
 import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.epub.EpubParser
 import io.grimoire.app.data.txt.TxtParser
+import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.LockerMarks
 import io.grimoire.app.data.sync.SupportSyncSql
+import io.grimoire.app.data.sync.SyncRunner
 import io.grimoire.app.data.download.ChapterImageStore
 import io.grimoire.app.data.library.withReturningBook
 import io.grimoire.app.data.local.AppDatabase
@@ -22,20 +25,30 @@ import io.grimoire.app.data.local.entity.SourceChapterEntity
 import io.grimoire.app.data.local.entity.decodeChapterContent
 import io.grimoire.app.util.AppLocale
 import io.grimoire.reading.chapterWordCount
+import io.grimoire.reading.sync.BookNotFoundException
 import io.grimoire.reading.sync.LocalBookFormat
 import io.grimoire.reading.sync.LocalBooks
+import io.grimoire.reading.sync.NovelFile
+import io.grimoire.reading.sync.SyncIds
 import io.grimoire.reading.sync.SyncLimits
+import io.grimoire.reading.sync.SyncSql
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /** Outcome of a book import: the stored novel's id and title, and whether the library had it before. */
@@ -60,13 +73,64 @@ data class StagedBook(
 )
 
 @Singleton
-class BookImporter @Inject constructor(
-    @ApplicationContext private val context: Context,
+class BookImporter internal constructor(
+    private val context: Context,
     private val database: AppDatabase,
     private val chapterImageStore: ChapterImageStore,
     private val files: BookFileStore,
     private val writer: BookChapterWriter = BookChapterWriter(database, chapterImageStore),
+    private val applyPlaces: suspend () -> Unit = {},
 ) {
+    @Inject constructor(
+        @ApplicationContext context: Context, database: AppDatabase, images: ChapterImageStore,
+        files: BookFileStore, writer: BookChapterWriter, runner: Provider<SyncRunner>,
+    ) : this(context, database, images, files, writer, applyPlaces = { runner.get().chaptersArrived() })
+
+    // Register at the very end of the write, before Room can publish the chapters. Never wait for
+    // a download, a category, or another book. A failed write or a process restart leaves no wait.
+    private val arriving = ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
+
+    internal suspend fun awaitPlaces(novelId: Long): Boolean {
+        val done = arriving[novelId] ?: return false
+        done.await()
+        return true
+    }
+
+    private suspend fun publish(
+        sourceId: Long, url: String, favorite: Boolean, apply: Boolean, download: File?, write: suspend (Long?) -> Long,
+    ): Long {
+        if (!apply) return database.withReturningBook(sourceId, url, favorite, write)
+        val done = CompletableDeferred<Unit>()
+        var pending: Long? = null
+        try {
+            val id = database.withReturningBook(sourceId, url, favorite) { hidden ->
+                write(hidden).also {
+                    pending = it
+                    arriving[it] = done
+                }
+            }
+            // Keep the original immediately after commit, before processing even a long list of notes.
+            try {
+                if (download != null && !download.renameTo(checkNotNull(files.place(url)))) {
+                    throw IOException("The book file could not be kept")
+                }
+            } finally {
+                // The chapters can open even if the original could not be kept.
+                withContext(NonCancellable) {
+                    try {
+                        applyPlaces()
+                    } catch (failure: Exception) {
+                        Log.w("BookImporter", "Reading places wait for the next sync: ${failure.javaClass.simpleName}")
+                    }
+                }
+            }
+            return id
+        } finally {
+            pending?.let { arriving.remove(it, done) }
+            done.complete(Unit)
+        }
+    }
+
     private val novelDao get() = database.novelDao()
     private val chapterDao get() = database.chapterDao()
 
@@ -156,6 +220,7 @@ class BookImporter @Inject constructor(
      */
     suspend fun commit(staged: StagedBook, writing: () -> Unit = {}): Result<BookImportResult> = try {
         withContext(Dispatchers.IO) {
+            askedFor(LOCAL_SOURCE_ID, staged.url)
             // Other books must not wait for that category, so the wait ends before the lock. The write checks once more.
             importing(BookImportFailure.ADD_FAILED) { database.withReturningBook(LOCAL_SOURCE_ID, staged.url) {} }.onFailure {
                 discard(staged)
@@ -170,6 +235,13 @@ class BookImporter @Inject constructor(
         discard(staged)
         throw cancelled
     }
+
+    /** A person wants this book here, whatever they deleted before, and also when nothing comes of it now. */
+    internal suspend fun askedFor(sourceId: Long, url: String) = database.withTransaction {
+        LockerMarks.byHand(sql(), LocalBooks.parse(url)?.novelId ?: SyncIds.novelId(sourceId, url))
+    }
+
+    private fun sql() = SupportSyncSql(database.openHelper.writableDatabase)
 
     private suspend fun keepAndImport(staged: StagedBook): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {
@@ -257,20 +329,55 @@ class BookImporter @Inject constructor(
     /** Caller owns [BookFileStore.changes] through publication and rollback. */
     internal suspend fun importOriginal(novelUrl: String, originalName: String?): Result<BookImportResult> =
         importing(BookImportFailure.ADD_FAILED) {
-            val key = requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }
             val original = requireNotNull(files.original(novelUrl)) { "The book's file is not here" }
-            val parsed = parseOriginal(original, key.format, originalName)
-            val existing = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, novelUrl)
-            persist(
-                // A title the user or another device gave stays.
-                parsed = existing?.title?.takeIf { it.isNotBlank() && it != novelUrl }?.let { parsed.copy(title = it) } ?: parsed,
-                sourceId = LOCAL_SOURCE_ID,
-                url = novelUrl,
-                favorite = false,
-                markRead = false,
-                keyed = key.format,
-            )
+            importFrom(parseImport(original, novelUrl, originalName), novelUrl)
         }
+
+    private fun parseImport(file: File, novelUrl: String, name: String?): ParsedBook =
+        parseOriginal(file, requireNotNull(LocalBooks.parse(novelUrl)) { "Not a book kept by its file: $novelUrl" }.format, name)
+
+    private suspend fun importFrom(
+        parsed: ParsedBook, novelUrl: String, wanted: ((SyncSql) -> Boolean)? = null, download: File? = null,
+    ): BookImportResult {
+        val existing = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, novelUrl)
+        return persist(
+            // A title the user or another device gave stays.
+            parsed = existing?.title?.takeIf { it.isNotBlank() && it != novelUrl }?.let { parsed.copy(title = it) } ?: parsed,
+            sourceId = LOCAL_SOURCE_ID,
+            url = novelUrl,
+            favorite = false,
+            markRead = false,
+            keyed = LocalBooks.parse(novelUrl)?.format,
+            applyReading = true,
+            download = download,
+            wanted = wanted,
+        )
+    }
+
+    /**
+     * Stores a book that began to come by itself, of which nothing is here, from its checked [download]. [wanted] is asked
+     * again in the transaction that writes: when it says no, nothing is kept and it fails with a
+     * [BookNotWantedException]. Until then it can be cancelled. The book does not move in the library.
+     */
+    internal suspend fun importByItself(
+        sourceId: Long, url: String, download: File, file: NovelFile, wanted: (SyncSql) -> Boolean,
+    ): Result<BookImportResult> = withContext(Dispatchers.IO) {
+        importing(BookImportFailure.ADD_FAILED, quiet = true) {
+            files.changes.withLock {
+                // Before the work of reading it. What came by hand meanwhile had this lock.
+                if (!database.withTransaction { wanted(sql()) }) throw BookNotWantedException()
+                if (sourceId != LOCAL_SOURCE_ID) keepSource(StagedFile(download, file.sha256), sourceId, url, null, fromLocker = true, wanted)
+                else {
+                    val parsed = parseImport(download, url, file.fileName)
+                    currentCoroutineContext().ensureActive()
+                    // The file takes its place once its chapters are stored: closed in between, the app has a book that opens.
+                    withContext(NonCancellable) {
+                        importFrom(parsed, url, wanted, download)
+                    }
+                }
+            }
+        }
+    }
 
     /** The extension supplies bytes. Stage once and keep the exact file, including books above the upload limit. */
     suspend fun importEpubBytes(
@@ -331,7 +438,9 @@ class BookImporter @Inject constructor(
     }
 
     /** Only verified bytes from the locker reach this point. Never overwrite a concurrent source download. */
-    suspend fun importSourceFile(sourceId: Long, url: String, download: File, sha256: String): Result<BookImportResult> =
+    suspend fun importSourceFile(
+        sourceId: Long, url: String, download: File, sha256: String,
+    ): Result<BookImportResult> =
         withContext(Dispatchers.IO) {
             importing(BookImportFailure.ADD_FAILED) {
                 files.changes.withLock { keepSource(StagedFile(download, sha256), sourceId, url, null, fromLocker = true) }
@@ -339,7 +448,7 @@ class BookImporter @Inject constructor(
         }
 
     private suspend fun keepSource(
-        staged: StagedFile, sourceId: Long, url: String, uploadAccount: String?, fromLocker: Boolean,
+        staged: StagedFile, sourceId: Long, url: String, uploadAccount: String?, fromLocker: Boolean, wanted: ((SyncSql) -> Boolean)? = null,
     ): BookImportResult {
         require(sourceId != LOCAL_SOURCE_ID)
         val existing = novelDao.getBySourceUrl(sourceId, url)
@@ -369,7 +478,7 @@ class BookImporter @Inject constructor(
         )
         try {
             val result = persist(parsed, sourceId, url, favorite = false, markRead = false, original = metadata, fromLocker = fromLocker,
-                file = StagedFile(original, staged.sha256))
+                file = StagedFile(original, staged.sha256), wanted = wanted)
             if (old != null) files.original(old)?.delete()
             return result
         } catch (failure: Throwable) {
@@ -382,13 +491,14 @@ class BookImporter @Inject constructor(
     }
 
     /**
-     * Null when the file is gone. Else what the caller has to say before a person confirms. No cached mirror
-     * value alone authorizes deletion.
+     * Null when the file is gone. Else what the caller has to say before a person confirms, and to give back with the
+     * answer as [holds]: the other file that the Book Locker has, which is refused too. No cached mirror value alone
+     * authorizes deletion.
      */
     internal suspend fun deleteSourceDownload(
         sourceId: Long, url: String, expected: String?, confirmed: Boolean = false,
-        copies: BookLockerSync.CopyChecks? = null,
-    ): BookLockerSync.DeleteWarning? = withContext(Dispatchers.IO) {
+        copies: BookLockerSync.CopyChecks? = null, holds: String? = null,
+    ): BookLockerSync.DeleteQuestion? = withContext(Dispatchers.IO) {
         require(sourceId != LOCAL_SOURCE_ID)
         val asked = novelDao.getBySourceUrl(sourceId, url)?.let { novelDao.original(it.id) }?.takeIf { it.sha256 == expected }
         val original = asked?.let { files.original(it.storedAs) }
@@ -405,11 +515,11 @@ class BookImporter @Inject constructor(
             }
         } else null
         val proof = copy?.proof
-        val warning = copy?.warning ?: BookLockerSync.DeleteWarning.UNKNOWN
-        if (!confirmed && proof == null) return@withContext warning
+        val question = BookLockerSync.DeleteQuestion(copy?.warning ?: BookLockerSync.DeleteWarning.UNKNOWN, copy?.holds)
+        if (!confirmed && proof == null) return@withContext question
         files.changes.withLock {
             if (!confirmed && (original == null || original.length() != size ||
-                    runCatching { LocalBooks.sha256(original) }.getOrNull() != expected)) return@withLock warning
+                    runCatching { LocalBooks.sha256(original) }.getOrNull() != expected)) return@withLock question
             val id = database.withTransaction {
                 val row = novelDao.getBySourceUrl(sourceId, url) ?: return@withTransaction null
                 val current = novelDao.original(row.id)
@@ -417,15 +527,54 @@ class BookImporter @Inject constructor(
                 if (!confirmed && (current?.size != size ||
                         proof?.invoke(SupportSyncSql(database.openHelper.writableDatabase)) != true)) return@withTransaction null
                 noteTexts(row)
+                LockerMarks.deleted(SupportSyncSql(database.openHelper.writableDatabase), SyncIds.novelId(sourceId, url), expected, known = proof != null || holds != null, holds)
                 chapterDao.deleteAllDownloads(row.id)
                 novelDao.forgetOriginal(row.id)
                 row.id
-            } ?: return@withLock warning.takeUnless { confirmed }
+            } ?: return@withLock question.takeUnless { confirmed }
             withContext(NonCancellable) {
                 original?.delete()
                 chapterImageStore.deleteNovel(id)
             }
             null
+        }
+    }
+
+    /**
+     * Takes the import at [url] off this device and keeps its chapters, marks and place. Only while the Book Locker
+     * holds the same file, by a fresh answer. Null when it is gone, else why it stays. The file goes once the rest is
+     * committed: if the app is closed before that, its next start deletes it ([BookFileStore.reclaim]).
+     */
+    internal suspend fun deleteImportDownload(url: String, copies: BookLockerSync.CopyChecks): BookFileProblem? = withContext(Dispatchers.IO) {
+        val key = LocalBooks.parse(url) ?: return@withContext BookFileProblem.NOT_FOUND
+        val original = files.original(url) ?: return@withContext BookFileProblem.FAILED
+        val proof = try {
+            withTimeoutOrNull(5_000) { copies.confirm(url, original.length(), requireRemoved = false) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: BookNotFoundException) {
+            return@withContext BookFileProblem.NOT_FOUND
+        } catch (_: Exception) {
+            null
+        } ?: return@withContext BookFileProblem.FAILED
+        files.changes.withLock {
+            withContext(NonCancellable) {
+                try {
+                    val id = database.withTransaction {
+                        val sql = sql()
+                        val row = novelDao.getBySourceUrl(LOCAL_SOURCE_ID, url)?.takeIf { proof(sql) } ?: return@withTransaction null
+                        LockerMarks.deleted(sql, key.novelId, key.sha256, known = true)
+                        chapterDao.deleteAllDownloads(row.id)
+                        row.id
+                    } ?: return@withContext BookFileProblem.FAILED
+                    original.delete()
+                    chapterImageStore.deleteNovel(id)
+                    null
+                } catch (failure: Exception) {
+                    Log.w("BookImporter", "A download was not deleted", failure)
+                    BookFileProblem.FAILED
+                }
+            }
         }
     }
 
@@ -468,12 +617,14 @@ class BookImporter @Inject constructor(
     }
 
     /** Fails with a [BookImportException]: what a screen shows of a failure is always a plain sentence. */
-    private inline fun <T> importing(fallback: BookImportFailure, block: () -> T): Result<T> = try {
+    private inline fun <T> importing(fallback: BookImportFailure, quiet: Boolean = false, block: () -> T): Result<T> = try {
         Result.success(block())
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (cause: Throwable) {
-        Log.w("BookImporter", "Book was not imported", cause)
+        // Of a book that came by itself only the kind: it can be a hidden one.
+        if (quiet) Log.w("BookImporter", "Book was not imported: ${cause.javaClass.simpleName}")
+        else Log.w("BookImporter", "Book was not imported", cause)
         val failure = bookImportFailure(cause, fallback)
         Result.failure(BookImportException(failure, AppLocale.wrap(context).getString(failure.message), cause))
     }
@@ -505,7 +656,8 @@ class BookImporter @Inject constructor(
      * adds the book to the library and never removes it; [markRead] updates the
      * novel's last-read time. [keyed] is for a local book of that format: [url] is its
      * file's hash, and each chapter's URL is its place in the book. A book of a source has a [file] of its own instead.
-     * With [onlyChapters] what the library shows of the book stays as it is.
+     * With [onlyChapters] what the library shows of the book stays as it is. A book that nobody asked for comes with the
+     * question whether it is still [wanted], and does not move in the library.
      */
     private suspend fun persist(
         parsed: ParsedBook,
@@ -518,6 +670,9 @@ class BookImporter @Inject constructor(
         fromLocker: Boolean = false,
         file: StagedFile? = null,
         onlyChapters: Boolean = false,
+        applyReading: Boolean = favorite || original != null,
+        download: File? = null,
+        wanted: ((SyncSql) -> Boolean)? = null,
     ): BookImportResult {
         val addresses = file?.let { SourceAddresses.of(it.file, it.sha256, parsed) }
         val thumbnailUrl = parsed.cover?.takeUnless { onlyChapters }?.let { cover ->
@@ -536,16 +691,24 @@ class BookImporter @Inject constructor(
         var alreadyInLibrary = false
         var replaced = emptyList<BookChapterWriter.Replaced>()
         // One transaction: a book is never seen with its new key and its old chapters.
-        val novelId = database.withReturningBook(sourceId, url, returning = favorite) { hiddenId ->
+        val novelId = publish(sourceId, url, favorite, applyReading, download) { hiddenId ->
+            if (wanted != null && !wanted(sql())) throw BookNotWantedException()
             val existing = novelDao.getBySourceUrl(sourceId, url) ?: keyed?.let { unkeyed(it, parsed, wordCounts) }
+            // A book that left meanwhile gets no new row: it would be in the open, whatever category the book had.
             if (fromLocker) check(existing?.favorite == true)
             alreadyInLibrary = existing?.favorite == true
+            // Rekeying the book can retire its text anchors. Classify its rows before that.
+            val oldPlaces = if (existing != null && existing.url != url) chapterDao.oldPlaceIds(existing.id).toSet() else emptySet()
             if (!onlyChapters) {
-                val merged = mergeBookMetadata(existing, parsed, sourceId, url, thumbnailUrl, favorite, markRead,
-                    System.currentTimeMillis())
+                // By the title and this time the library is sorted.
+                val kept = existing?.takeIf { wanted != null }
+                val title = kept?.title?.takeIf { it.isNotBlank() && it != url } ?: parsed.title
+                val merged = mergeBookMetadata(existing, parsed.copy(title = title), sourceId, url, thumbnailUrl, favorite, markRead,
+                    now = kept?.lastUpdated ?: System.currentTimeMillis())
                 val hide = hiddenId != null && (existing == null || novelDao.catalogBook(existing.id)?.hidden != true)
                 novelDao.upsert(if (hide) merged.copy(categoryId = hiddenId) else merged)
             }
+            if (wanted != null) LockerMarks.arrived(sql(), LocalBooks.parse(url)?.novelId ?: SyncIds.novelId(sourceId, url))
             // @Upsert returns -1 on the update path, so the row is read back.
             val novel = novelDao.getBySourceUrl(sourceId, url) ?: error("Imported novel row not found after upsert")
             val rows = chapterDao.getChaptersOnce(novel.id)
@@ -557,7 +720,7 @@ class BookImporter @Inject constructor(
                 }
                 existing != null && existing.url != url -> {
                     // It was compared chapter by chapter already. Its rows take the addresses the file gives them.
-                    val before = previousRows(rows, parsed)
+                    val before = previousRows(rows, parsed, oldPlaces)
                     val kept = before.mapNotNullTo(HashSet()) { it.firstOrNull()?.id }
                     val urls = bookChapterUrls(url, parsed, keyed = true)
                     // It is in the library from here on, so it is no longer a book only looked at.

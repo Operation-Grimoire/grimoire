@@ -5,6 +5,7 @@ import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.txt.WrappedLines
 import io.grimoire.app.data.txt.isPlainText
 import io.grimoire.app.util.imageUrl
+import io.grimoire.app.util.isReaderItem
 import io.grimoire.app.util.isSeparator
 import io.grimoire.app.util.readableText
 import io.grimoire.app.util.text
@@ -101,7 +102,7 @@ internal fun androidReaderContent(
     val readable = mutableMapOf<Int, String>()
     val mapped = raw.mapIndexedNotNull { ordinal, page ->
         val prose = page.readableText()
-        if (prose.isBlank() && page.imageUrl == null && !page.isSeparator) return@mapIndexedNotNull null
+        if (!page.isReaderItem(prose)) return@mapIndexedNotNull null
         if (prose != page.text) readable[ordinal] = prose
         val rendered = if (loaded.origin == ChapterOrigin.SAVED && page.imageUrl != null) {
             localImage(page)?.let { page.copy(content = PageContent.Image(it)) } ?: page

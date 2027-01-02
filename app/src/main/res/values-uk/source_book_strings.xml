@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">У вашому Book Locker є інше видання цієї книги. Місце читання й позначки збережуться.</string>
     <string name="source_book_missing">Файл цієї книги не знайдено</string>
     <string name="source_book_no_space">Звільніть місце на цьому пристрої та спробуйте ще раз.</string>
+    <string name="book_locker_auto_download">Автоматично завантажувати книги з Book Locker</string>
+    <string name="book_locker_auto_download_full">Автоматичне завантаження зупинено. На цьому пристрої майже не залишилося місця.</string>
 </resources>

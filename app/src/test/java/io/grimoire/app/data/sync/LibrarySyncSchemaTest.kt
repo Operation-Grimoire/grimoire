@@ -62,6 +62,7 @@ class LibrarySyncSchemaTest {
             MIGRATION_39_40.migrate(it.support)
             MIGRATION_42_43.migrate(it.support)
             MIGRATION_43_44.migrate(it.support)
+            SYNC_SCHEMA_CALLBACK.onOpen(it.support)
         }
         SYNC_SCHEMA_CALLBACK.onCreate(database.support)
         assertEquals(upgraded.schema(), database.schema())

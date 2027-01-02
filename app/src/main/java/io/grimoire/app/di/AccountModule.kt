@@ -33,6 +33,7 @@ import io.grimoire.app.extension.ExtensionManager
 import io.grimoire.app.extension.syncedSourceNameFor
 import io.grimoire.app.data.sync.AndroidSyncNetwork
 import io.grimoire.app.data.sync.BookLockerSync
+import io.grimoire.app.data.sync.LockerDownloads
 import io.grimoire.app.data.sync.OkHttpBookFileTransport
 import io.grimoire.app.data.sync.OkHttpNudgeConnector
 import io.grimoire.app.data.sync.OkHttpSyncTransport
@@ -164,7 +165,10 @@ object AccountModule {
             fileChanges = files.changes,
             imported = { url, name -> importer.importOriginal(url, name) },
             sourceImported = { sourceId, url, file, sha ->
-                importer.importSourceFile(sourceId, url, file, sha).onSuccess { runner.get().chaptersArrived() }
+                importer.importSourceFile(sourceId, url, file, sha)
+            },
+            importedByItself = { sourceId, url, file, info, wanted ->
+                importer.importByItself(sourceId, url, file, info, wanted)
             },
             unlocked = { hidden.get().isUnlocked.value },
             session = { runner.get().connection?.session },
@@ -296,6 +300,13 @@ object AccountModule {
             }
         }
     }
+
+    /** Books of the Book Locker that are missing here come by themselves. */
+    @Provides
+    @IntoSet
+    fun startLockerDownloads(
+        @ApplicationContext context: Context, downloads: dagger.Lazy<LockerDownloads>, @SyncScope scope: CoroutineScope,
+    ): AppStartHook = AppStartHook { if (isMainProcess(context)) downloads.get().start(scope) }
 
     /** The hidden-categories PIN goes through the app's one runner. */
     @Provides

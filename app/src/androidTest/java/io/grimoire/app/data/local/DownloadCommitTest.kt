@@ -103,9 +103,10 @@ class DownloadCommitTest {
             legacy.execSQL("INSERT INTO chapter_content(chapterId,content,contentVersion) VALUES(3,'Keep refresh bytes',1)")
         }
         open()
-        assertEquals(metadata.copy(downloadStatus = 3), db.chapterDao().getByUrl(1, key.url))
-        assertEquals(metadata.copy(id = 2, url = "/locked-fresh", locked = true), db.chapterDao().getByUrl(1, "/locked-fresh"))
-        assertEquals(metadata.copy(id = 3, url = "/locked-refresh", locked = true, downloadStatus = 3), db.chapterDao().getByUrl(1, "/locked-refresh"))
+        val migrated = metadata.copy(readProgress = 0f)
+        assertEquals(migrated.copy(downloadStatus = 3), db.chapterDao().getByUrl(1, key.url))
+        assertEquals(migrated.copy(id = 2, url = "/locked-fresh", locked = true), db.chapterDao().getByUrl(1, "/locked-fresh"))
+        assertEquals(migrated.copy(id = 3, url = "/locked-refresh", locked = true, downloadStatus = 3), db.chapterDao().getByUrl(1, "/locked-refresh"))
         assertEquals(StoredChapterContent("Keep refresh bytes", 1), db.chapterDao().getContent(3))
         assertEquals(0, db.chapterDao().getPendingDownloadCount())
         assertEquals(0, db.chapterDao().getQueuedCount())
@@ -117,7 +118,7 @@ class DownloadCommitTest {
         db.chapterDao().cancelDownloads(listOf(1))
         assertTrue(repository.commit(attempt, pages) is DownloadCommit.NotApplied)
         assertEquals(before, db.chapterDao().getContent(1))
-        assertEquals(metadata.copy(downloadStatus = 3), db.chapterDao().getByUrl(1, key.url))
+        assertEquals(migrated.copy(downloadStatus = 3), db.chapterDao().getByUrl(1, key.url))
     }
 
     @Test fun commitReplayConflictPositiveAndZeroCountsSurviveReopen() = runBlocking {

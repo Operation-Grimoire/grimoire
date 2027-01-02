@@ -32,6 +32,20 @@ class ContinueResetsTest {
         return selectContinueChapter(chapters, resolved)?.url
     }
 
+    @Test fun markAllUnreadStartsAtTheFirstUnlockedChapterEvenWithAnAnchoredFirstParagraph() {
+        phone.open(id, "/4", 1000)
+        phone.exec("UPDATE chapters SET read=1")
+        phone.exec("UPDATE chapters SET readProgress=0,readAnchorItemIndex=1 WHERE url='/4'")
+        phone.checkpoint(phone.long("SELECT id FROM chapters WHERE url='/4'")!!)
+        phone.exec("UPDATE chapters SET read=0")
+        ContinueResets.remember(sql, id, 2000L)
+        val timing = ContinueResets.times(sql, id, 7, "/book")
+        assertEquals(2000L, timing.markedAt)
+        val rows = chapters.map { if (it.url == "/4") it.copy(readAnchorItemIndex = 1) else it }
+        val resume = resolveResume(7, "/book", rows, "/4", 1000, null, timing = timing)
+        assertEquals("/2", selectContinueChapter(rows, resume)?.url)
+    }
+
     @Test fun signedOutResetOneByOneSurvivesBackupAndLeavesHistoryIntact() {
         phone.open(id, "/4", 1000)
         phone.exec("UPDATE chapters SET read=1, readProgress=1")

@@ -14,7 +14,10 @@ import io.grimoire.app.data.book.passedPages
 import io.grimoire.app.data.book.readOnlyHere
 import io.grimoire.app.data.book.sourceChapterPlace
 import io.grimoire.app.data.local.AppDatabase
+import io.grimoire.app.data.local.dao.CHAPTERS_WITH_READING_QUERY
 import io.grimoire.app.data.local.dao.ChapterDao
+import io.grimoire.app.data.local.dao.OLD_READING_PLACE
+import io.grimoire.app.data.local.dao.oldPlaceIds
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.ChapterCopy
 import io.grimoire.app.data.sync.ExchangeBook
@@ -55,9 +58,10 @@ internal suspend fun AppDatabase.backupChapters(
     val private = SyncIncognito.kept(openHelper.writableDatabase, novelId)
     val known = SourceChapters(sql)
     val passed = passedPages(sql, novelId)
+    val oldPlaces = if (passed.isEmpty()) emptySet() else sql.oldPlaceIds(novelId)
     chapterDao().getBackupChaptersOnce(novelId).mapNotNull { c ->
         // What may have been meant for another chapter, or nobody read, is not handed on.
-        if (known.isDoubted(c.id) || c.id in passed && c.readProgress <= 0) return@mapNotNull null
+        if (known.isDoubted(c.id) || c.id in passed && c.readProgress <= 0 && c.id !in oldPlaces) return@mapNotNull null
         val decision = decideBackup(Direction.OUT, book.evidence(c.url, expected = c.id,
             privateValue = c.id in private.marks || c.id in private.places))
         if (decision.outcome == Outcome.HOLD || decision.outcome == Outcome.REJECT) {
@@ -104,7 +108,30 @@ internal data class RestoreOrigin(
     val app: NumberingApp? = null,
     /** Whether the source of the novel has whole EPUB files. Null when it is not installed. */
     val epub: Boolean? = null,
+    val progressKind: BackupProgress = BackupProgress.TEXT,
 )
+
+internal enum class BackupProgress { LAST_VISIBLE, LAST_VISIBLE_OR_SYNCED, TEXT }
+
+// Format 2 spans both meanings. A local beta build can carry the regular release's code.
+internal val BackupFile.progressKind: BackupProgress
+    get() {
+        val code = if (appVersionCode == 10_006_000 && appVersionName != "1.0.6") {
+            val name = appVersionName.substringBefore('+')
+            if (!name.startsWith("1.0.6-beta.")) return BackupProgress.TEXT
+            val beta = name.substringAfter("1.0.6-beta.").toIntOrNull()?.takeIf { it in 1..999 } ?: return BackupProgress.TEXT
+            10_006_000 + beta
+        } else appVersionCode
+        return when (code) {
+            in 1 until 10_006_369 -> BackupProgress.LAST_VISIBLE
+            in 10_006_369 until 10_006_415 -> BackupProgress.LAST_VISIBLE_OR_SYNCED
+            else -> BackupProgress.TEXT
+        }
+    }
+
+// The Android backup format has no checkpoints. A restored item is all it can supply at zero.
+private val BackupChapter.hasItem: Boolean
+    get() = (readAnchorItemIndex ?: 0) != 0 || (readAnchorItemOffset ?: 0) != 0
 
 private val copyCodec = Json { allowSpecialFloatingPointValues = true }
 
@@ -151,6 +178,7 @@ private suspend fun ChapterDao.restoreRows(
     val here = getChaptersOnce(novelId).associateBy { it.url }
     // Only the chapters of an EPUB were numbered by an app.
     val app = origin.app.takeIf { isNumberedEpub(sql, novelId, here.values, safe, origin.epub) }
+    val oldPlaces = if (app == null) emptySet() else sql.oldPlaceIds(novelId)
     val matched = inThisEdition(sql, novelId, here.values, safe, app)
     // A backup leaves out what is in doubt, so a mark or place under a lasting address is certain. An old number can hold
     // the same mistake as the mark here. What was read in Incognito does not make the mark here one that others may see.
@@ -158,7 +186,10 @@ private suspend fun ChapterDao.restoreRows(
         val public = saved.withoutPrivate(isHere = true)
         if (hasLastingAddress(saved.url) && (public.read || public.readProgress > 0)) certain += chapter.url
     }
-    val chapters = onceEach(matched)
+    val distinct = onceEach(matched)
+    val chapters = if (origin.progressKind == BackupProgress.TEXT) distinct else {
+        book.restoreOldPlaces(sql, distinct, here, origin.progressKind)
+    }
     val public = chapters.map { c -> mergeBackupChapter(c.withoutPrivate(isHere = c.url in here), here[c.url], novelId) }
     LibraryMirror.supersedeMarkActions(sql, public.mapNotNull { merged ->
         here[merged.url]?.takeIf { it.read != merged.read || it.firstReadAt != merged.firstReadAt }?.id
@@ -167,7 +198,7 @@ private suspend fun ChapterDao.restoreRows(
     LibraryMirror.placesRestored(sql, public.mapNotNull { merged -> here[merged.url]?.takeIf { it.readProgress != merged.readProgress }?.id })
     keepUnlisted(sql, novelId)
     ExchangeBook.read(sql, novelId)
-    noteNumbers(sql, novelId, here.values, safe, app)
+    noteNumbers(sql, novelId, here.values, safe, app, oldPlaces)
     val private = chapters.filter { it.isPrivate }.ifEmpty { return chapters.size }
     val rows = getChaptersOnce(novelId).associateBy { it.url }
     val beforePrivateChangeId = LibraryMirror.maxChangeId(sql)
@@ -197,6 +228,32 @@ private suspend fun ChapterDao.restoreRows(
         SyncIncognito.keepUnread(db, rows.getValue(it.url).id)
     }
     return chapters.size
+}
+
+/**
+ * As in MIGRATION_34_35, prefer the old item and pixels to a last-visible percentage.
+ * A newer place can be at the title (all three numbers zero). Only fill untouched rows.
+ */
+private fun ExchangeBook.restoreOldPlaces(
+    sql: SyncSql, chapters: List<BackupChapter>, here: Map<String, ChapterEntity>, kind: BackupProgress,
+): List<BackupChapter> {
+    val touched = sql.query(CHAPTERS_WITH_READING_QUERY.replace(":novelId", "?"), listOf(localId)) { it.long(0)!! }.toHashSet()
+    // A place received from another device can have neither history nor a local checkpoint.
+    val synced = sql.query(
+        "SELECT chapterUrl FROM sync_chapter_states WHERE novelId=? AND progress IS NOT NULL", listOf(wireId),
+    ) { it.text(0)!! }.toHashSet()
+    return chapters.map { c ->
+        val row = here[c.url]
+        when {
+            // Read marks and dates still merge, even when the local place wins.
+            (row != null && row.id in touched) || c.url in synced ->
+                c.copy(readProgress = 0f, readAnchorItemIndex = null, readAnchorItemOffset = null)
+            c.read && c.readProgress == 1f -> c
+            // These betas could receive a place from another device without a local item.
+            kind == BackupProgress.LAST_VISIBLE_OR_SYNCED && !c.hasItem -> c
+            else -> c.copy(readProgress = 0f)
+        }
+    }
 }
 
 /**
@@ -269,21 +326,25 @@ private fun inThisEdition(
 
 /** An earlier version could list one document twice. Of its two entries the one that was read further says how far that was. */
 private fun onceEach(backup: List<BackupChapter>): List<BackupChapter> = backup.groupBy { it.url }.values.map { same ->
-    same.maxWith(compareBy<BackupChapter> { it.read }.thenBy { !it.isPrivate }.thenBy { it.readProgress })
+    same.maxWith(compareBy<BackupChapter> { it.read }.thenBy { !it.isPrivate }.thenBy { it.readProgress }
+        .thenBy { it.readProgress == 0f && it.hasItem })
 }
 
 /**
  * What a backup with old chapter numbers leaves to be known: that this app counted them, for the day the file of the book
  * comes, or with the file here already, the pages that its app did not list and the reader was past.
  */
-private fun noteNumbers(sql: SyncSql, novelId: Long, before: Collection<ChapterEntity>, backup: List<BackupChapter>, app: NumberingApp?) {
+private fun noteNumbers(
+    sql: SyncSql, novelId: Long, before: Collection<ChapterEntity>, backup: List<BackupChapter>,
+    app: NumberingApp?, oldPlaces: Set<Long>,
+) {
     val known = SourceChapters(sql)
     val novelUrl = sql.query("SELECT url FROM novels WHERE id = ?", listOf(novelId)) { it.text(0)!! }.single()
     val numbered = backup.filter { sourceChapterPlace(novelUrl, it.url) != null }
     if (app == null || numbered.isEmpty()) return
     if (!known.hasMoved(novelId)) {
         if (app == NumberingApp.COMPUTER) return
-        val here = before.filter { it.read || it.readProgress > 0 }.mapTo(HashSet()) { it.url }
+        val here = before.filter { it.read || it.readProgress > 0 || it.id in oldPlaces }.mapTo(HashSet()) { it.url }
         for (chapter in numbered) if (chapter.url !in here) sql.execute(
             "INSERT OR REPLACE INTO numbered_marks (chapterId, app) SELECT id, ? FROM chapters WHERE novelId = ? AND url = ?",
             listOf(PHONE, novelId, chapter.url),
@@ -292,7 +353,8 @@ private fun noteNumbers(sql: SyncSql, novelId: Long, before: Collection<ChapterE
     }
     val listed = savedNumbers(sql, novelId)?.of(app)?.mapNotNullTo(HashSet()) { it.address } ?: return
     val rows = sql.query(
-        "SELECT c.id, c.url, c.read, c.readProgress > 0 OR c.firstReadAt IS NOT NULL FROM chapters c JOIN source_chapter_identities k ON k.chapterId = c.id " +
+        "SELECT c.id, c.url, c.read, c.readProgress > 0 OR $OLD_READING_PLACE " +
+            "OR c.firstReadAt IS NOT NULL FROM chapters c JOIN source_chapter_identities k ON k.chapterId = c.id " +
             "WHERE c.novelId = ? AND k.listed = 1 ORDER BY c.chapterNumber, c.id", listOf(novelId),
     ) { NumberedRow(it.long(0)!!, it.text(1)!!, it.long(2) == 1L, it.long(3) == 1L) }
     readOnlyHere(sql, rows.newPagesRead { row -> if (row.url in listed) row.read else null }.filter { !it.read && !it.touched }.map { it.id })

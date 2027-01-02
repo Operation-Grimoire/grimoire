@@ -154,6 +154,9 @@ class BookFileMismatchException(message: String) : BookLockerException(message)
 /** A presigned upload or download failed: [status] is the store's answer, null when none came. Try again later. */
 class BookTransferException(val status: Int?, message: String, cause: Throwable? = null) : BookLockerException(message, cause)
 
+/** The file could not be written on this device, as on a full disk ([cause]). Nothing was kept. */
+class BookNotWrittenException(cause: java.io.IOException) : BookLockerException("The book file could not be written", cause)
+
 /**
  * Carries a Book Locker file to or from a presigned URL. It sends no header the caller
  * did not give, and never the account's token. It follows no redirect.
@@ -220,6 +223,12 @@ interface BookLockerRemote {
      * the locker must hold that one. Required for source novels. Returns the file.
      */
     suspend fun download(novelId: String, target: File, expected: NovelFile? = null): NovelFile
+
+    /** As above. [beforeRequest] runs right before each request it sends, and what it throws ends the download. */
+    suspend fun download(novelId: String, target: File, expected: NovelFile?, beforeRequest: suspend () -> Unit): NovelFile {
+        beforeRequest()
+        return download(novelId, target, expected)
+    }
 
     /** `DELETE /v1/books/{novelId}/file`: deletes the cloud copy. The novel and every device's copy stay. */
     suspend fun deleteFile(novelId: String): DeletedBookFile

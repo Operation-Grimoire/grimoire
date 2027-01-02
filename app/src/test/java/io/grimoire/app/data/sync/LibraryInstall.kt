@@ -1,5 +1,7 @@
 package io.grimoire.app.data.sync
 
+import io.grimoire.api.model.novel.NovelPage
+import io.grimoire.api.model.novel.PageContent
 import io.grimoire.app.data.book.LOCAL_PKG
 import io.grimoire.app.data.book.LOCAL_SOURCE_ID
 import io.grimoire.app.data.book.ParsedBook
@@ -17,6 +19,17 @@ import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.SourceChapterEntity
 import io.grimoire.app.data.local.entity.encodeChapterContent
+import io.grimoire.reading.ChapterKey
+import io.grimoire.reading.NovelKey
+import io.grimoire.reading.anchor.AnchorPosition
+import io.grimoire.reading.anchor.AnchorPrecision
+import io.grimoire.reading.anchor.CanonicalDocument
+import io.grimoire.reading.anchor.ReadingAnchor
+import io.grimoire.reading.storage.ChapterContentPresence
+import io.grimoire.reading.storage.ChapterStorageObservation
+import io.grimoire.reading.storage.ReadingCheckpointState
+import io.grimoire.reading.storage.ReadingSessionBinding
+import io.grimoire.reading.storage.encodeReadingCheckpoint
 import io.grimoire.reading.sync.QueuedEdit
 import io.grimoire.reading.sync.SqlSyncStore
 import io.grimoire.reading.sync.SyncClock
@@ -57,7 +70,9 @@ internal open class LibraryInstall(
     clock: TestClock? = null,
 ) {
     val time: SyncClock = clock ?: SyncClock.SYSTEM
-    val database = LibraryDatabase(version, clock?.let { it::wallMillis }).also { SYNC_SCHEMA_CALLBACK.onCreate(it.support) }
+    val database = LibraryDatabase(version, clock?.let { it::wallMillis }).also {
+        if (version != 34) SYNC_SCHEMA_CALLBACK.onCreate(it.support)
+    }
     val mirror = LibraryMirror(
         random = mirrorRandom,
         clock = time,
@@ -165,6 +180,23 @@ internal open class LibraryInstall(
             exec("INSERT INTO chapter_content (chapterId, content, contentVersion) VALUES (?, ?, ?)", id, content.content, content.version)
             database.sql.put(sourceChapterIdentity(id, chapter, listOf(old.title), ""))
         }
+    }
+
+    /** State after registering a page, optionally with a previously saved first paragraph. */
+    fun checkpoint(id: Long, anchored: Boolean = true, changedText: Boolean = false) {
+        val key = database.sql.query(
+            "SELECT n.sourceId,n.url,c.url FROM chapters c JOIN novels n ON c.novelId=n.id WHERE c.id=?", listOf(id),
+        ) { ChapterKey(NovelKey(it.long(0)!!, it.text(1)!!), it.text(2)!!) }.single()
+        fun document(text: String) = CanonicalDocument.fromPages(key, listOf(NovelPage(0, PageContent.Text(text))))
+        val original = document("First paragraph")
+        val current = if (changedText) document("An edited paragraph") else original
+        val observed = ChapterStorageObservation(key, "phone", "one", ChapterContentPresence.SAVED)
+        val binding = ReadingSessionBinding("session", observed, current.logicalRevision)
+        val anchor = if (!anchored) null else ReadingAnchor(
+            key, original.logicalRevision, AnchorPosition.Block(0, original.blockFingerprint(0), 0, AnchorPrecision.BLOCK_START),
+        )
+        exec("INSERT OR REPLACE INTO reading_checkpoints (chapterId,state) VALUES (?,?)",
+            id, encodeReadingCheckpoint(ReadingCheckpointState(binding, anchor = anchor)))
     }
 
     /** The reader opens a chapter: the app's history takes it. */

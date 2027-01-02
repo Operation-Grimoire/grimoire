@@ -1,5 +1,6 @@
 package io.grimoire.app.data.book
 
+import io.grimoire.app.data.local.dao.oldPlaceIds
 import io.grimoire.app.data.local.entity.ChapterEntity
 import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.local.entity.SourceChapterEntity
@@ -20,6 +21,9 @@ internal class ChapterRows(val url: String, val title: String, val number: Float
  * transaction. Sync sends what moved by the notes of its triggers, as of the time the reader did it.
  */
 internal class ChapterMove(private val sql: SyncSql, private val novel: NovelEntity) {
+    // Only needed when several old addresses refer to the same chapter. Read before joining.
+    val oldPlaces by lazy { sql.oldPlaceIds(novel.id) }
+
     class Moved(
         /** The one row left of each chapter that had one, by the address of the chapter. It still has its old address. */
         val rows: Map<String, ChapterEntity>,
@@ -64,7 +68,8 @@ internal class ChapterMove(private val sql: SyncSql, private val novel: NovelEnt
         if (rows.size == 1) return rows.single()
         val private = sql.query("SELECT chapterId FROM ${LibraryMirror.READ_REQUESTS} WHERE onlyHere > 0") { it.long(0)!! }.toHashSet()
         val row = rows.sortedWith(
-            compareByDescending<ChapterEntity> { it.read }.thenBy { it.id in private }.thenByDescending { it.readProgress }.thenByDescending { it.downloadStatus },
+            compareByDescending<ChapterEntity> { it.read }.thenBy { it.id in private }
+                .thenByDescending { it.readProgress }.thenByDescending { it.id in oldPlaces }.thenByDescending { it.downloadStatus },
         ).first()
         val others = rows.filter { it.id != row.id }
         val places = rows.joinToString { "?" }

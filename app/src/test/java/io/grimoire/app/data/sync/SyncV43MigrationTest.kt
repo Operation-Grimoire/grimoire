@@ -75,6 +75,8 @@ class SyncV43MigrationTest {
                 MIGRATION_43_44.migrate(db.support)
                 MIGRATION_44_45.migrate(db.support)
                 MIGRATION_45_46.migrate(db.support)
+                // Room does this before anything else gets the database.
+                SYNC_SCHEMA_CALLBACK.onOpen(db.support)
                 assertNull(db.roomAccepts())
                 val names = (2L..3L).map { id ->
                     add(id, 17, "/book/$id")
@@ -143,6 +145,8 @@ class SyncV43MigrationTest {
         sql.execute("UPDATE sync_novels SET inLibrary = 0")
         sql.execute("DELETE FROM sync_changes")
         db.transaction { MIGRATION_42_43.migrate(db.support) }
+        // Made when the app opens its database, before any sync.
+        LockerMarks.install(sql)
         val store = SqlSyncStore(db, LibraryMirror())
         val other = Hlc(1_700_000_045_000L, 0, "dev_other")
         val chapter = SyncRecord.ChapterState(
@@ -787,6 +791,7 @@ class SyncV43MigrationTest {
         MIGRATION_43_44.migrate(db.support)
         MIGRATION_44_45.migrate(db.support)
         MIGRATION_45_46.migrate(db.support)
+        SYNC_SCHEMA_CALLBACK.onOpen(db.support)
         assertNull(db.roomAccepts())
         val ch205Id = SyncIds.chapterId(novelId, "/c/205")
         val novelRec = SyncRecord.Novel(novelId, 17L, "/n/1", true, 1, NovelSnapshot("One"), seq = 11, hlc = stamp)

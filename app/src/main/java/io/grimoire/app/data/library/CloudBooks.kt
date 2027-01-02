@@ -9,6 +9,7 @@ import io.grimoire.app.data.local.entity.NovelEntity
 import io.grimoire.app.data.sync.BookFileProblem
 import io.grimoire.app.data.sync.BookLockerSync
 import io.grimoire.app.data.sync.BookTransfer
+import io.grimoire.app.data.sync.LockerMarks
 import io.grimoire.app.data.sync.RoomSyncDatabase
 import io.grimoire.reading.sync.LocalBooks
 import io.grimoire.reading.sync.SyncSqlDatabase
@@ -48,7 +49,7 @@ class CloudBooks internal constructor(
     private val fetch: suspend (novelUrl: String) -> Boolean,
 ) {
     @Inject constructor(favorites: LibraryFavorites, books: BookLockerSync, database: AppDatabase, files: BookFileStore) : this(
-        favorites.favorites, books.version, books.transfers, RoomSyncDatabase(database), { files.original(it) != null }, fetch = books::download,
+        favorites.favorites, books.version, books.transfers, RoomSyncDatabase(database), { files.original(it) != null }, fetch = { books.download(it, isNoted = true) },
     )
 
     private data class Book(val source: Long, val url: String, val key: String)
@@ -89,15 +90,32 @@ class CloudBooks internal constructor(
         }
     }
 
-    /** Downloads the books at [urls], one after another. Null, or why the first of them that failed did. */
-    suspend fun download(urls: List<String>, visible: suspend (String) -> Boolean = { true }): BookFileProblem? =
-        downloads.async { fetchAll(urls, visible) }.await()
+    /**
+     * Downloads the books at [urls], one after another. Null, or why the first of them that failed did. The tap is for
+     * the books that are not here now: one that can be read by its turn, or that was deleted since, is left alone.
+     */
+    suspend fun download(urls: List<String>, visible: suspend (String) -> Boolean = { true }): BookFileProblem? = downloads.async {
+        database.transaction { sql -> urls.forEach { LockerMarks.byHand(sql, LocalBooks.parse(it)?.novelId ?: it) } }
+        fetchAll(urls, visible)
+    }.await()
+
+    private suspend fun isSettled(key: String): Boolean = hasFile(key) || database.transaction { sql ->
+        val id = LocalBooks.parse(key)?.novelId ?: key
+        LockerMarks.isDeletedHere(sql, id) || sql.query(
+            "SELECT f.storedAs, EXISTS (SELECT 1 FROM chapters c JOIN chapter_content t ON t.chapterId=c.id WHERE c.novelId=n.id) " +
+                "FROM sync_novels s JOIN novels n ON n.url=s.url AND " +
+                "n.sourceId=CASE s.sourceId WHEN ${LocalBooks.SOURCE_ID} THEN $LOCAL_SOURCE_ID ELSE s.sourceId END " +
+                "LEFT JOIN novel_files f ON f.novelId=n.id WHERE s.id=?", listOf(id),
+        ) { it.long(1) == 1L || it.text(0)?.let(hasFile) == true }.any { it }
+    }
 
     private suspend fun fetchAll(urls: List<String>, visible: suspend (String) -> Boolean): BookFileProblem? {
         var first: BookFileProblem? = null
         for (url in urls) {
-            if (!visible(url)) continue
-            if (transfers.value[url] == BookTransfer.Downloading || fetch(url)) continue
+            if (!visible(url) || isSettled(url)) continue
+            // One on its way by itself is the person's from now on, and how it ends is for them. One they asked for before goes on.
+            val moving = transfers.value[url] == BookTransfer.Downloading
+            if (fetch(url) || moving && transfers.value[url] !is BookTransfer.Failed) continue
             // Without a reason nobody is signed in, and the Book Locker is out of reach.
             val problem = (transfers.value[url] as? BookTransfer.Failed)?.problem ?: BookFileProblem.FAILED
             if (problem.pause != null) return problem

@@ -20,3 +20,7 @@ val NovelPage.isSeparator: Boolean get() = content is PageContent.Separator
 internal fun NovelPage.readableText(): String = text.ifBlank {
     formattedText?.takeIf { it.isNotBlank() }?.let { Jsoup.parseBodyFragment(it).text() }.orEmpty()
 }
+
+/** One item below the chapter title, in the same order for the screen and Listen. */
+internal fun NovelPage.isReaderItem(prose: String = readableText()): Boolean =
+    prose.isNotBlank() || imageUrl != null || isSeparator

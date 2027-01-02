@@ -1589,6 +1589,87 @@ class LibraryMirrorTest {
         a.assertQuiet()
     }
 
+    @Test fun aBookEnteringLaterAdoptsOnlyPlacesNewerThanItsKeptItems() {
+        val a = Device()
+        try {
+            a.pulledAll()
+            val id = a.save(novel(1, favorite = false))
+            for (c in 1..2) {
+                a.save(chapter(id, c).copy(readAnchorItemOffset = 37))
+                a.open(id, "/c/$c", T)
+            }
+            a.assertQuiet()
+            fun there(c: Int, at: Long) = chapterRecord(1, c, read = false)
+                .copy(progress = ChapterProgress(.25), hlc = Hlc(at, 0, "dev_other"))
+            a.pull(there(1, T - 1000), there(2, T + 1000))
+            assertEquals(2L, a.long("SELECT COUNT(*) FROM chapters WHERE readAnchorItemOffset = 37"))
+            a.exec("UPDATE novels SET favorite = 1")
+            assertTrue(a.edits().filterIsInstance<SyncEdit.PutChapterState>().none { it.progress != null })
+            assertEquals(1L, a.long("SELECT COUNT(*) FROM chapters WHERE url='/c/1' AND readProgress=0 AND readAnchorItemOffset=37"))
+            assertEquals(1L, a.long("SELECT COUNT(*) FROM chapters WHERE url='/c/2' AND readProgress=0.25 AND readAnchorItemOffset=0"))
+            assertEquals(1L, a.long("SELECT COUNT(*) FROM kept_places p JOIN chapters c ON c.id=p.chapterId " +
+                "WHERE c.url='/c/1' AND p.fraction=0.25"))
+        } finally {
+            a.database.close()
+        }
+    }
+
+    @Test fun openingAnAnchoredFirstParagraphOfflineDoesNotBlockAFurtherAccountPlace() {
+        val a = Device()
+        try {
+            a.pulledAll()
+            val book = a.save(novel(1))
+            val chapter = a.save(chapter(book, 1).copy(readAnchorItemIndex = 1))
+            a.checkpoint(chapter)
+            a.sent()
+            a.open(book, "/c/1", T)
+            a.pull(chapterRecord(1, 1, read = false).copy(progress = ChapterProgress(.6), hlc = Hlc(T - 1000, 0, "dev_other")))
+            assertEquals(.6, a.placeIn(1), 1e-6)
+            assertEquals(0L, a.long("SELECT readAnchorItemIndex FROM chapters WHERE id=?", chapter))
+            assertNull(a.long("SELECT 1 FROM reading_checkpoints WHERE chapterId=?", chapter))
+        } finally {
+            a.database.close()
+        }
+    }
+
+    @Test fun returningToAnAnchoredFirstParagraphWhileSignedOutSendsZeroOnSignIn() {
+        val a = Device()
+        try {
+            a.pulledAll()
+            val book = a.save(novel(1))
+            val id = a.save(chapter(book, 1).copy(readProgress = .6f))
+            a.sent()
+            assertEquals(.6, accountPlace(1), 1e-6)
+
+            // Leave the same account baseline in place, as the runner restores it on return.
+            a.uninstall()
+            val since = a.long("SELECT since FROM sync_signed_out")!!
+            a.open(book, "/c/1", since + 1)
+            a.exec("UPDATE chapters SET readProgress=0, readAnchorItemIndex=1 WHERE id=?", id)
+            a.checkpoint(id)
+            a.exec("UPDATE sync_state SET fullResync=1")
+            a.install()
+            val sent = a.edits().filterIsInstance<SyncEdit.PutChapterState>()
+            assertTrue(sent.any { it.chapterUrl == "/c/1" && it.progress?.fraction == 0.0 })
+        } finally {
+            a.database.close()
+        }
+    }
+
+    @Test fun aNewMoveToTheFirstParagraphStillSendsZero() {
+        val a = Device()
+        try {
+            a.pulledAll()
+            val id = a.save(novel(1))
+            a.save(chapter(id, 1).copy(readProgress = .5f))
+            a.sent()
+            a.exec("UPDATE chapters SET readProgress=0, readAnchorItemIndex=1")
+            assertEquals(listOf(state(1, 1).copy(progress = ChapterProgress(0.0))), a.edits())
+        } finally {
+            a.database.close()
+        }
+    }
+
     @Test fun incomingProgressAndResumesAreAppliedWhileLabelsStayLocal() {
         val a = Device()
         val novel = a.save(novel(1))
@@ -1671,6 +1752,23 @@ class LibraryMirrorTest {
             "SELECT sourcePackage, chapterUrl, openedAt FROM reading_history WHERE novelId = 1",
         ) { "${it.text(0)}|${it.text(1)}|${it.long(2)}" })
         assertEquals(resumeAt, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
+    }
+
+    /** That its file came is no news for History or the order of the library. Reading it is. */
+    @Test fun aBookThatCameByItselfStaysWhereItIsUntilItIsReadAgain() {
+        val a = Device()
+        fun resume(at: Long) = SyncRecord.Resume(novelId(1), chapterId(1, 2), null, ++seq, Hlc(at, 0, "dev_other"), "Chapter 2", 2.0)
+        a.pull(novelRecord(1), chapterRecord(1, 2, read = false).copy(progress = ChapterProgress(0.65)), resume(T + 5_000))
+        LockerMarks.arrived(a.database.sql, novelId(1))
+        for (c in 1..3) a.save(chapter(1, c).copy(chapterNumber = c.toFloat()))
+        a.assertQuiet()
+        assertEquals(0.65, a.database.sql.query("SELECT readProgress FROM chapters WHERE url = '/c/2'") { it.double(0)!! }.single(), 1e-6)
+        assertEquals(0L, a.long("SELECT COUNT(*) FROM reading_history"))
+        assertEquals(0L, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
+
+        a.pull(resume(T + 9_000))
+        assertEquals(T + 9_000, a.long("SELECT openedAt FROM reading_history"))
+        assertEquals(T + 9_000, a.long("SELECT lastReadAt FROM novels WHERE id = 1"))
     }
 
     /** Two devices with different files of one source EPUB: number 2 is "Two" here and "One" there. */

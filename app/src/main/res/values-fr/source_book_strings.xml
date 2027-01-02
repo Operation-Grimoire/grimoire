@@ -6,4 +6,6 @@
     <string name="source_book_delete_other_edition">Votre Book Locker contient une autre édition de ce livre. Votre position de lecture et vos marques seront conservées.</string>
     <string name="source_book_missing">Le fichier de ce livre est introuvable</string>
     <string name="source_book_no_space">Libérez de l’espace sur cet appareil et réessayez.</string>
+    <string name="book_locker_auto_download">Télécharger automatiquement les livres du Book Locker</string>
+    <string name="book_locker_auto_download_full">Téléchargements automatiques arrêtés. Cet appareil est presque plein.</string>
 </resources>
